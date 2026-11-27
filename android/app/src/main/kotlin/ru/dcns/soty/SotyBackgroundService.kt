@@ -5,6 +5,7 @@
 // (Android requires a foreground service to announce itself in the tray).
 package ru.dcns.soty
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,10 +13,12 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 class SotyBackgroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -26,26 +29,71 @@ class SotyBackgroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startAsForeground()
-        return START_STICKY
+        // START_NOT_STICKY when even the fallback type was refused: a sticky
+        // restart would only loop through the same refusal.
+        return if (startAsForeground()) START_STICKY else START_NOT_STICKY
     }
 
-    private fun startAsForeground() {
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // The mesh is the always-on part (BLE/Wi-Fi Direct), so the
-            // service starts as connectedDevice: this type has no time cap,
-            // unlike dataSync (Android 15+ caps dataSync at 6 hours).
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        } else {
-            0
-        }
+    /**
+     * Promotes the service, choosing a type the process is actually allowed to
+     * claim. Returns false only when no type could be started at all.
+     */
+    private fun startAsForeground(): Boolean {
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(notifId, notification, type)
-        } else {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             startForeground(notifId, notification)
+            return true
         }
+        val preferred = preferredForegroundType()
+        if (tryStartForeground(notification, preferred)) return true
+        // The preferred type was refused (the permission was revoked between
+        // the check and the call). dataSync needs no runtime permission, so it
+        // keeps the notification and the process alive without crashing.
+        if (preferred != ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC &&
+            tryStartForeground(notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        ) {
+            return true
+        }
+        return false
     }
+
+    private fun tryStartForeground(notification: Notification, type: Int): Boolean =
+        try {
+            startForeground(notifId, notification, type)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+
+    /**
+     * Android 14+ enforces the connected-device permission per foreground
+     * service type: promoting with [ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE]
+     * while the user has denied nearby devices throws [SecurityException] and
+     * takes the whole process down. The mesh is the always-on part and that
+     * type has no time cap, so it stays the preferred one; without a
+     * permission, only [ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC] may be
+     * claimed (it is capped at six hours on Android 15+).
+     */
+    private fun preferredForegroundType(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            canUseConnectedDevice()
+        ) {
+            return ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        }
+        return ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+    }
+
+    /**
+     * Whether at least one permission the platform accepts for the
+     * connectedDevice type is granted. Only the permissions this app declares
+     * are relevant; [Manifest.permission.NEARBY_WIFI_DEVICES] is not one of
+     * them for foreground-service purposes.
+     */
+    private fun canUseConnectedDevice(): Boolean =
+        connectedDevicePermissions.any {
+            ContextCompat.checkSelfPermission(this, it) ==
+                PackageManager.PERMISSION_GRANTED
+        }
 
     // Android 15+ calls this when the dataSync part of the service outlives
     // its 6-hour budget. The mesh (connectedDevice) keeps running-owned; a
@@ -91,8 +139,16 @@ class SotyBackgroundService : Service() {
         private const val channelId = "soty_bg"
         private const val notifId = 0x2a17
 
+        private val connectedDevicePermissions = arrayOf(
+            Manifest.permission.BLUETOOTH_ADVERTISE,
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN,
+        )
+
         fun start(context: Context) {
-            context.startForegroundService(Intent(context, SotyBackgroundService::class.java))
+            context.startForegroundService(
+                Intent(context, SotyBackgroundService::class.java),
+            )
         }
 
         fun stop(context: Context) {

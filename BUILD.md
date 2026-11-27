@@ -206,6 +206,35 @@ dart run tool/decrypt_stored.dart /tmp/opencode/emu/a    # verify + decrypt
 
 Подводные камни UI-скриптинга: используйте `KEYCODE_TAB` для перемещения между полями диалога (IME сдвигает диалог и ломает захардкоженные тапы), `%s` для пробелов в `input text`, и заново снимайте bounds через `uiautomator` после открытия клавиатуры.
 
+### 4.0a Фоновый сервис и отказ в разрешении nearby devices
+
+Android 14+ проверяет разрешение на каждый тип foreground service. `SotyBackgroundService` обязан запускаться без `connectedDevice`, когда пользователь отказал в nearby-разрешениях, иначе процесс падает в цикле `SecurityException: Starting FGS with type connectedDevice` (T-131).
+
+```bash
+# Отказ: сервис должен подняться как dataSync (types=0x1), без crash-loop.
+for p in NEARBY_WIFI_DEVICES BLUETOOTH_SCAN BLUETOOTH_CONNECT BLUETOOTH_ADVERTISE; do
+  adb -s emulator-5554 shell pm revoke ru.dcns.soty android.permission.$p
+done
+adb -s emulator-5554 shell am force-stop ru.dcns.soty
+adb -s emulator-5554 shell am start -n ru.dcns.soty/.MainActivity
+sleep 8
+adb -s emulator-5554 logcat -d -b crash | grep -c 'FATAL EXCEPTION'   # 0
+adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
+  | grep -E 'isForeground|types='                                     # types=0x00000001
+
+# Разрешение выдано: сервис снова connectedDevice (types=0x10).
+for p in NEARBY_WIFI_DEVICES BLUETOOTH_SCAN BLUETOOTH_CONNECT BLUETOOTH_ADVERTISE; do
+  adb -s emulator-5554 shell pm grant ru.dcns.soty android.permission.$p
+done
+adb -s emulator-5554 shell am force-stop ru.dcns.soty
+adb -s emulator-5554 shell am start -n ru.dcns.soty/.MainActivity
+sleep 8
+adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
+  | grep -E 'isForeground|types='                                     # types=0x00000010
+```
+
+Тип выбирается на каждом `onStartCommand`: `connectedDevice`, если выдано хотя бы одно из `BLUETOOTH_ADVERTISE`/`CONNECT`/`SCAN`, иначе `dataSync`. Смена разрешения без перезапуска приложения тип не меняет — это осознанно, чтобы не стартовать сервис, который пользователь выключил.
+
 ### 4.1 Media e2e (голосовые заметки + фото)
 
 У composer есть кнопка **mic** (удерживать для записи) и кнопка **photo**. Обе управляются обычными жестами `adb input`; баннер записи показывает оставшиеся секунды, например `content-desc="Recording… 24 s left"`.
