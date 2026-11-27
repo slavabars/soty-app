@@ -269,6 +269,8 @@ const Map<String, String> _hi = {
 'About': 'ऐप के बारे में',
 'Version': 'संस्करण',
 'Source and releases': 'स्रोत और रिलीज़',
+'Source code': 'स्रोत कोड',
+'Release page {v}': 'रिलीज़ पृष्ठ {v}',
 'Link copied to clipboard': 'लिंक क्लिपबोर्ड पर कॉपी हो गया',
   'Active peers limit': 'सक्रिय पीयर सीमा',
   'Keep at most {n} direct peers connected.': 'अधिकतम {n} सीधे पीयर कनेक्ट '

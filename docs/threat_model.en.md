@@ -45,6 +45,10 @@ This document describes what Soty protects, against whom, and what it explicitly
 | Relay → client | only envelopes addressed to the subscriber's key |
 | App → OS | seeds live in Android Keystore / iOS Keychain, not in SQLite |
 
+## Network requests
+
+The app has no accounts and talks to no server of its own. Its only optional internet egress is the public changelog and updates on GitHub. Tapping the version in Settings fetches the release body of the installed tag (`releases/tags/vX.Y.Z+N`) with a bounded response size and a timeout; the text is cached in local settings, so with no network the last successful copy is shown. The Play build has this path too, but no APK download or install: it only reads public text. The site build additionally checks the latest release once a day and may download the APK from GitHub after verifying the SHA-256 published in the release body.
+
 ## Cryptographic choices
 
 - Ed25519 for identity and envelope signatures;

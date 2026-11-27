@@ -277,6 +277,8 @@ const Map<String, String> _pt = {
 'About': 'Sobre',
 'Version': 'Versão',
 'Source and releases': 'Código e versões',
+'Source code': 'Código-fonte',
+'Release page {v}': 'Página da versão {v}',
 'Link copied to clipboard': 'Link copiado para a área de transferência',
   'Active peers limit': 'Limite de pares ativos',
   'Keep at most {n} direct peers connected.': 'Mantenha no máximo {n} pares '

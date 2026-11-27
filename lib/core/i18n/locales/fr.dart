@@ -279,6 +279,8 @@ const Map<String, String> _fr = {
 'About': 'À propos',
 'Version': 'Version',
 'Source and releases': 'Code source et versions',
+'Source code': 'Code source',
+'Release page {v}': 'Page de la version {v}',
 'Link copied to clipboard': 'Lien copié dans le presse-papiers',
   'Active peers limit': 'Limite de pairs actifs',
   'Keep at most {n} direct peers connected.': 'Gardez au plus {n} pairs '

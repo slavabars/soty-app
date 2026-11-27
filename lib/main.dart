@@ -41,6 +41,7 @@ import 'core/transport/host/host_transport.dart';
 import 'core/transport/mesh/mesh_transport.dart';
 import 'core/transport/p2p/p2p_transport.dart';
 import 'core/transport/transport.dart';
+import 'core/update/release_notes.dart';
 import 'core/update/update_client.dart';
 import 'core/update/update_controller.dart';
 import 'features/identity/identity_controller.dart';
@@ -149,6 +150,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   P2PTransport? _p2pTransport;
   MeshTransport? _meshTransport;
   UpdateController? _update;
+  ReleaseNotesService? _releaseNotes;
   Object? _bootstrapError;
 
   /// Set when the identity seeds cannot be decrypted (usually a system-backup
@@ -477,6 +479,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     _meshTransport = null;
     _update?.dispose();
     _update = null;
+    _releaseNotes = null;
     _settingsDao = null;
     _appLock = null;
     _locked = false;
@@ -633,17 +636,19 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       );
       await appLock.load();
 
+      final releaseFeed = UpdateClient(
+        currentVersion: kSotyVersion,
+        releaseUrl: _updateUrlDefine.isEmpty
+            ? null
+            : Uri.tryParse(_updateUrlDefine),
+      );
+      final releaseNotes = ReleaseNotesService(
+        feed: releaseFeed,
+        settings: settingsDao,
+      );
       final update = !kSelfUpdate
           ? null
-          : UpdateController(
-              client: UpdateClient(
-                currentVersion: kSotyVersion,
-                releaseUrl: _updateUrlDefine.isEmpty
-                    ? null
-                    : Uri.tryParse(_updateUrlDefine),
-              ),
-              settings: settingsDao,
-            );
+          : UpdateController(client: releaseFeed, settings: settingsDao);
       if (update != null) {
         await update.load();
         unawaited(update.checkIfDue());
@@ -659,6 +664,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         _settingsDao = settingsDao;
         _p2pTransport = p2p;
         _update = update;
+        _releaseNotes = releaseNotes;
         _locked = appLock.isEnabled;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1280,6 +1286,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
               appLock: _appLock!,
               settingsDao: _settingsDao,
               update: _update,
+              releaseNotes: _releaseNotes,
               p2pTransport: _p2pTransport,
               meshTransport: _meshTransport,
               notifications: _notificationService,

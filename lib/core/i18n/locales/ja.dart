@@ -268,6 +268,8 @@ const Map<String, String> _ja = {
   'About': '情報',
   'Version': 'バージョン',
   'Source and releases': 'ソースとリリース',
+  'Source code': 'ソースコード',
+  'Release page {v}': 'リリースページ {v}',
   'Link copied to clipboard': 'リンクをクリップボードにコピーしました',
   'Active peers limit': 'アクティブピアの上限',
   'Keep at most {n} direct peers connected.': '同時に接続する直接ピアは最大 {n} です。',

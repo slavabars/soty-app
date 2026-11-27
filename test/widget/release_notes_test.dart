@@ -4,6 +4,7 @@ import 'package:dtm_app/core/build_info.dart';
 import 'package:dtm_app/core/i18n/app_prefs.dart';
 import 'package:dtm_app/core/storage/identity_dao.dart';
 import 'package:dtm_app/core/storage/settings_dao.dart';
+import 'package:dtm_app/core/update/release_notes.dart';
 import 'package:dtm_app/features/identity/identity_controller.dart';
 import 'package:dtm_app/features/settings/app_lock_controller.dart';
 import 'package:dtm_app/features/settings/settings_screen.dart';
@@ -95,12 +96,12 @@ void main() {
   testWidgets('the version dialog shows that build\'s notes, not just a number',
       (tester) async {
     final f = await makeFixture();
-    final cache = Directory('${Directory.systemTemp.path}/soty-version-notes');
-    final feed = FakeFeed(fakeRelease('9.9.9+99'))
+    final feed = FakeFeed(null)
       ..tagNotes = '## Что нового\n\n- Исправление из этой версии\n';
-    final update = updateController(feed, SettingsDao(f.db), cache);
-    addTearDown(update.dispose);
-    await update.check();
+    final notes = ReleaseNotesService(
+      feed: feed,
+      settings: SettingsDao(f.db),
+    );
 
     tester.view.physicalSize = const Size(600, 3200);
     tester.view.devicePixelRatio = 1;
@@ -116,7 +117,7 @@ void main() {
           messenger: f.controller,
           appLock: AppLockController(SettingsDao(f.db)),
           prefs: AppPrefs()..attach(SettingsDao(f.db)),
-          update: update,
+          releaseNotes: notes,
         ),
       ),
     );
@@ -127,5 +128,48 @@ void main() {
 
     expect(find.textContaining('Исправление из этой версии'), findsOneWidget);
     expect(find.text(kSotyVersion), findsWidgets);
+    // A Play build has no update controller, so nothing may offer an APK.
+    expect(find.text('Download'), findsNothing);
+  });
+
+  testWidgets('offline keeps the cached notes and says so', (tester) async {
+    final f = await makeFixture();
+    final settings = SettingsDao(f.db);
+    await settings.set(
+      ReleaseNotesService.cacheKey(kSotyVersion),
+      '## Что нового\n\n- Текст из прошлого запуска',
+    );
+    final notes = ReleaseNotesService(
+      feed: FakeFeed(null),
+      settings: settings,
+    );
+
+    tester.view.physicalSize = const Size(600, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final identity = IdentityController(IdentityDao(f.db));
+    await identity.createNew(displayName: 'Me');
+    await tester.pumpWidget(
+      wrap(
+        SettingsScreen(
+          identity: identity,
+          messenger: f.controller,
+          appLock: AppLockController(settings),
+          prefs: AppPrefs()..attach(settings),
+          releaseNotes: notes,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Version').first);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Текст из прошлого запуска'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Download'), findsNothing);
   });
 }

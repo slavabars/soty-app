@@ -250,6 +250,8 @@ const Map<String, String> _zh = {
 'About': '关于',
 'Version': '版本',
 'Source and releases': '源码与发布',
+'Source code': '源代码',
+'Release page {v}': '发布页面 {v}',
 'Link copied to clipboard': '链接已复制到剪贴板',
   'Active peers limit': '活动对端上限',
   'Keep at most {n} direct peers connected.': '最多保持 {n} 个直接对端在线。',

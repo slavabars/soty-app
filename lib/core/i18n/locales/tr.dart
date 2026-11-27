@@ -267,6 +267,8 @@ const Map<String, String> _tr = {
   'About': 'Hakkında',
   'Version': 'Sürüm',
   'Source and releases': 'Kaynak kodu ve sürümler',
+  'Source code': 'Kaynak kodu',
+  'Release page {v}': 'Sürüm sayfası {v}',
   'Link copied to clipboard': 'Bağlantı panoya kopyalandı',
   'Active peers limit': 'Etkin eş sınırı',
   'Keep at most {n} direct peers connected.':

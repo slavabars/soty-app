@@ -91,25 +91,6 @@ void main() {
     await db.close();
   });
 
-  group('running version notes', () {
-    test('the notes of the running tag are fetched when the feed is newer',
-        () async {
-      final feed = _FakeFeed(release: _release('9.9.9+99'))
-        ..tagNotes = '## Что нового\n- fix';
-      final c = controllerFor(feed);
-      await c.check();
-      expect(await c.notesForRunningVersion(), '## Что нового\n- fix');
-    });
-
-    test('a failed tag lookup yields null instead of throwing', () async {
-      final feed = _FakeFeed(release: _release('9.9.9+99'))
-        ..tagNotes = null;
-      final c = controllerFor(feed);
-      await c.check();
-      expect(await c.notesForRunningVersion(), isNull);
-    });
-  });
-
   group('check', () {
     test('a newer release becomes available and is reported', () async {
       final feed = _FakeFeed(release: _release('9.9.9+99'));

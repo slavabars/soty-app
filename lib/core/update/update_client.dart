@@ -117,14 +117,21 @@ class UpdateChecksumException extends UpdateCheckException {
   const UpdateChecksumException() : super('checksum mismatch');
 }
 
-/// The two operations the update controller needs from a release feed.
-abstract interface class ReleaseFeed {
+/// The read-only part of a release feed: the public changelog of one tag.
+///
+/// Settings needs the notes in both channels, including Play, where the app
+/// must never download or install an APK. Keeping this interface separate from
+/// [ReleaseFeed] makes that guarantee visible in the type system.
+abstract interface class ReleaseNotesFeed {
+  /// Release notes for one specific tag (the running version), or `null`.
+  Future<String?> fetchTagNotes(String version);
+}
+
+/// The operations the update controller needs from a release feed.
+abstract interface class ReleaseFeed implements ReleaseNotesFeed {
   /// The latest advertised release, or `null` when the feed has nothing
   /// installable. Throws [UpdateCheckException] when the request failed.
   Future<UpdateRelease?> fetchLatest();
-
-  /// Release notes for one specific tag (the running version), or `null`.
-  Future<String?> fetchTagNotes(String version);
 
   /// Downloads [release] to [target], reporting a 0..1 fraction.
   Future<int> download(

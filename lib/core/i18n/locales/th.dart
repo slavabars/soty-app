@@ -265,6 +265,8 @@ const Map<String, String> _th = {
   'About': 'เกี่ยวกับ',
   'Version': 'เวอร์ชัน',
   'Source and releases': 'ซอร์สโค้ดและรุ่นเผยแพร่',
+  'Source code': 'ซอร์สโค้ด',
+  'Release page {v}': 'หน้าการเผยแพร่ {v}',
   'Link copied to clipboard': 'คัดลอกลิงก์ไปยังคลิปบอร์ดแล้ว',
   'Active peers limit': 'ขีดจำกัดเพียร์ที่ใช้งาน',
   'Keep at most {n} direct peers connected.':

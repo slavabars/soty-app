@@ -273,6 +273,8 @@ const Map<String, String> _it = {
   'About': 'Informazioni',
   'Version': 'Version',
   'Source and releases': 'Codice sorgente e versioni',
+  'Source code': 'Codice sorgente',
+  'Release page {v}': 'Pagina della versione {v}',
   'Link copied to clipboard': 'Link copiato negli appunti',
   'Active peers limit': 'Limite di peer attivi',
   'Keep at most {n} direct peers connected.':

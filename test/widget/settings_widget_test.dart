@@ -23,6 +23,7 @@ import 'package:dtm_app/core/transport/host/host_transport.dart'
 import 'package:dtm_app/core/transport/mesh/mesh_transport.dart';
 import 'package:dtm_app/core/transport/p2p/p2p_transport.dart';
 import 'package:dtm_app/core/transport/transport.dart';
+import 'package:dtm_app/core/update/release_notes.dart';
 import 'package:dtm_app/core/update/update_client.dart';
 import 'package:dtm_app/core/update/update_controller.dart';
 import 'package:dtm_app/features/identity/identity_controller.dart';
@@ -365,7 +366,7 @@ void main() {
             messenger: messenger,
             appLock: lock,
             prefs: AppPrefs(),
-            legalOpener: (uri) async {
+            externalOpener: (uri) async {
               opened.add(uri);
               return true;
             },
@@ -889,6 +890,8 @@ Future<void> pumpTallSettings(
     Future<void> pumpSettings(
       WidgetTester tester, {
       UpdateController? update,
+      ReleaseNotesService? releaseNotes,
+      Future<bool> Function(Uri)? externalOpener,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -899,6 +902,8 @@ Future<void> pumpTallSettings(
             prefs: AppPrefs(),
             p2pTransport: p2p,
             update: update,
+            releaseNotes: releaseNotes,
+            externalOpener: externalOpener,
           ),
         ),
       );
@@ -915,36 +920,50 @@ Future<void> pumpTallSettings(
       expect(find.text(kSotyGitUrl), findsOneWidget);
     });
 
-    testWidgets('copies the git link instead of opening a browser',
+    testWidgets('the source link opens the repository, it does not copy',
         (tester) async {
-      // The real clipboard channel has no handler under flutter_test, and the
-      // write would then never complete; capture what was handed to it.
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            final args = call.arguments as Map<Object?, Object?>;
-            copied = args['text'] as String;
-          }
-          return null;
+      final opened = <Uri>[];
+      await pumpSettings(
+        tester,
+        externalOpener: (uri) async {
+          opened.add(uri);
+          return true;
         },
       );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-
-      await pumpSettings(tester);
       await tester.scrollUntilVisible(find.text('Source and releases'), 300);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Source and releases'));
       await tester.pumpAndSettle();
 
-      expect(copied, kSotyGitUrl);
-      expect(find.text('Link copied to clipboard'), findsOneWidget);
+      expect(opened, [Uri.parse('https://github.com/slavabars/soty-app')]);
+      expect(find.text('Link copied to clipboard'), findsNothing);
+    });
+
+    testWidgets('the version dialog links to the source and this release',
+        (tester) async {
+      final opened = <Uri>[];
+      await pumpSettings(
+        tester,
+        externalOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      );
+      await tester.scrollUntilVisible(find.text('Version'), 300);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Version'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Source code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Release page $kSotyVersion'));
+      await tester.pumpAndSettle();
+
+      expect(opened, [
+        Uri.parse('https://github.com/slavabars/soty-app'),
+        Uri.parse('https://github.com/slavabars/soty/releases/tag/'
+            'v$kSotyVersion'),
+      ]);
     });
 
     testWidgets('counts registered, online and direct connections',

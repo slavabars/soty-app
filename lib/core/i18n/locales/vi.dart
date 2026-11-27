@@ -270,6 +270,8 @@ const Map<String, String> _vi = {
   'About': 'Giới thiệu',
   'Version': 'Phiên bản',
   'Source and releases': 'Mã nguồn và bản phát hành',
+  'Source code': 'Mã nguồn',
+  'Release page {v}': 'Trang phát hành {v}',
   'Link copied to clipboard': 'Đã sao chép liên kết vào bộ nhớ tạm',
   'Active peers limit': 'Giới hạn thiết bị hoạt động',
   'Keep at most {n} direct peers connected.':

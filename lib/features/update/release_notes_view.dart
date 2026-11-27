@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/i18n/soty_l10n.dart';
+
 /// Renders the small markdown subset used by release notes: headings, lists,
 /// emphasis, code spans, rules and the file table.
 ///
@@ -230,5 +232,50 @@ class ReleaseNotesView extends StatelessWidget {
       spans.add(TextSpan(text: s, style: style));
     }
     return spans;
+  }
+}
+
+/// Whether the release body already opens with a title of its own, so the
+/// dialog must not print a second "Release notes" heading above it.
+bool releaseNotesHaveTitle(String text) {
+  final firstNonEmpty = text.split('\n').firstWhere(
+    (line) => line.trim().isNotEmpty,
+    orElse: () => '',
+  );
+  final trimmed = firstNonEmpty.trim();
+  if (trimmed.isEmpty) return false;
+  if (trimmed.startsWith('#')) return true;
+  final lower = trimmed.toLowerCase();
+  const titles = {'что нового', 'release notes', "what's new", 'whats new'};
+  return titles.contains(lower);
+}
+
+/// The changelog block shared by the update and version dialogs.
+///
+/// Renders the notes and adds the translated heading only when the release
+/// body does not carry one itself, so both dialogs look the same.
+class ReleaseNotesSection extends StatelessWidget {
+  const ReleaseNotesSection(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = text.trim();
+    if (notes.isEmpty) return const SizedBox.shrink();
+    final view = ReleaseNotesView(notes);
+    if (releaseNotesHaveTitle(notes)) return view;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          SotyL10n.tr(context, 'Release notes'),
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: 4),
+        view,
+      ],
+    );
   }
 }

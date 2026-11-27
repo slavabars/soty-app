@@ -275,6 +275,8 @@ const Map<String, String> _id = {
 'About': 'Tentang',
 'Version': 'Versi',
 'Source and releases': 'Sumber dan rilis',
+'Source code': 'Kode sumber',
+'Release page {v}': 'Halaman rilis {v}',
 'Link copied to clipboard': 'Tautan disalin ke papan klip',
   'Active peers limit': 'Batas peer aktif',
   'Keep at most {n} direct peers connected.': 'Pertahankan paling banyak {n} '

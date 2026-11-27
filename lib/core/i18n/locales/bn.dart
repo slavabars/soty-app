@@ -271,6 +271,8 @@ const Map<String, String> _bn = {
 'About': 'অ্যাপ সম্পর্কে',
 'Version': 'সংস্করণ',
 'Source and releases': 'সোর্স ও রিলিজ',
+'Source code': 'সোর্স কোড',
+'Release page {v}': 'রিলিজ পৃষ্ঠা {v}',
 'Link copied to clipboard': 'লিঙ্ক ক্লিপবোর্ডে কপি হয়েছে',
   'Active peers limit': 'সক্রিয় পিয়ারের সীমা',
   'Keep at most {n} direct peers connected.': 'সর্বোচ্চ {n}টি সরাসরি পিয়ার '

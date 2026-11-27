@@ -266,6 +266,8 @@ const Map<String, String> _ar = {
 'About': 'حول التطبيق',
 'Version': 'الإصدار',
 'Source and releases': 'الشيفرة والإصدارات',
+'Source code': 'الشيفرة المصدرية',
+'Release page {v}': 'صفحة الإصدار {v}',
 'Link copied to clipboard': 'نُسخ الرابط إلى الحافظة',
   'Active peers limit': 'حد الأقران النشطين',
   'Keep at most {n} direct peers connected.': 'احتفظ بما يصل إلى {n} قرين '

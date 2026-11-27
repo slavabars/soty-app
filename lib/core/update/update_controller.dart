@@ -254,20 +254,6 @@ class UpdateController extends ChangeNotifier {
     await _settings.set(snoozeUntilKey, '$until');
   }
 
-  /// Release notes for the running version: cached when the last check
-  /// fetched that same tag, otherwise fetched on demand.
-  Future<String?> notesForRunningVersion() async {
-    final release = _release;
-    if (release != null && release.version == kSotyVersion) {
-      return release.notes;
-    }
-    try {
-      return await _client.fetchTagNotes(kSotyVersion);
-    } catch (_) {
-      return release?.notes;
-    }
-  }
-
   /// Downloads the APK into the app cache. A second call while the file is
   /// already there is a no-op.
   Future<void> download() async {

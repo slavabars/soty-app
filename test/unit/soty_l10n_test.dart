@@ -85,6 +85,8 @@ void main() {
         'You have the latest version',
         'Current version: {v}',
         'Release notes',
+        'Source code',
+        'Release page {v}',
         'Close',
       ];
       for (final locale in supportedLocales) {

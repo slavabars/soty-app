@@ -12,9 +12,19 @@ const String kSotyVersion = String.fromEnvironment(
   defaultValue: '1.7.21+39',
 );
 
-/// Public binaries+docs mirror. The source of truth is a private workspace
-/// repository, so this is the only git link that can be put in front of users.
-const String kSotyGitUrl = 'https://github.com/slavabars/soty';
+/// Public client source repository.
+const String kSotyGitUrl = 'https://github.com/slavabars/soty-app';
+
+/// Public relay source repository.
+const String kSotyRelayGitUrl = 'https://github.com/slavabars/soty-relay';
+
+/// Release page of the installer mirror: APK, bundle, Linux build, relay host
+/// and router packages.
+const String kSotyReleasesUrl = 'https://github.com/slavabars/soty/releases';
+
+/// Direct page of the running release, e.g.
+/// `.../releases/tag/v1.7.21+39`.
+String get kSotyReleaseUrl => '$kSotyReleasesUrl/tag/v$kSotyVersion';
 
 /// Version without the build number, for one-line footers.
 String get kSotyVersionName => kSotyVersion.split('+').first;

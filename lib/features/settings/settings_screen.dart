@@ -30,6 +30,7 @@ import '../../core/storage/settings_dao.dart';
 import '../../core/transport/host/host_transport.dart';
 import '../../core/transport/mesh/mesh_transport.dart';
 import '../../core/transport/p2p/p2p_transport.dart';
+import '../../core/update/release_notes.dart';
 import '../../core/update/update_controller.dart';
 import '../identity/identity_controller.dart';
 import '../messenger/messenger_controller.dart';
@@ -62,6 +63,10 @@ class SettingsScreen extends StatefulWidget {
   /// on builds without an update feed.
   final UpdateController? update;
 
+  /// Loads the running build's changelog for the About card. Works without
+  /// [update], so the Play build shows "what's new" too.
+  final ReleaseNotesService? releaseNotes;
+
   /// Backup/restore wiring; `null` builds the real service from the live
   /// database, tests inject their own.
   final BackupService? backup;
@@ -71,8 +76,9 @@ class SettingsScreen extends StatefulWidget {
   /// success and the caller is responsible for the restart.
   final Future<void> Function()? onIdentityRestored;
 
-  /// Opens the legal pages; tests inject a spy, a device uses the browser.
-  final Future<bool> Function(Uri)? legalOpener;
+  /// Opens external pages (the project links and the legal pages); tests
+  /// inject a spy, a device uses the browser.
+  final Future<bool> Function(Uri)? externalOpener;
 
   const SettingsScreen({
     super.key,
@@ -85,9 +91,10 @@ class SettingsScreen extends StatefulWidget {
     this.meshTransport,
     this.notifications,
     this.update,
+    this.releaseNotes,
     this.backup,
     this.onIdentityRestored,
-    this.legalOpener,
+    this.externalOpener,
   });
 
   @override
@@ -1225,8 +1232,8 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   leading: const Icon(Icons.code),
                   title: Text(tr('Source and releases')),
                   subtitle: const Text(kSotyGitUrl),
-                  trailing: const Icon(Icons.copy_outlined),
-                  onTap: () => unawaited(_copyGitLink()),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => unawaited(_openExternal(Uri.parse(kSotyGitUrl))),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -1234,7 +1241,7 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: Text(tr('Privacy policy')),
                   trailing: const Icon(Icons.open_in_new),
-                  onTap: () => unawaited(_openLegal(_privacyUri())),
+                  onTap: () => unawaited(_openExternal(_privacyUri())),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -1242,27 +1249,12 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   leading: const Icon(Icons.gavel_outlined),
                   title: Text(tr('Terms of use')),
                   trailing: const Icon(Icons.open_in_new),
-                  onTap: () => unawaited(_openLegal(_termsUri())),
+                  onTap: () => unawaited(_openExternal(_termsUri())),
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// Copies the git link rather than opening a browser: the app ships no
-  /// url_launcher, and a messenger that works offline should not need a
-  /// platform browser to show you where its release lives.
-  Future<void> _copyGitLink() async {
-    await Clipboard.setData(
-      const ClipboardData(text: kSotyGitUrl),
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(SotyL10n.tr(context, 'Link copied to clipboard')),
       ),
     );
   }
@@ -1275,10 +1267,11 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
         languageCode: Localizations.localeOf(context).languageCode,
       );
 
-  /// Opens a legal page in the platform browser, falling back to copying the
-  /// link when no browser can handle it.
-  Future<void> _openLegal(Uri uri) async {
-    final opener = widget.legalOpener ??
+  /// Opens an external web page in the platform browser, falling back to
+  /// copying the link when no browser can handle it. Only https is accepted.
+  Future<void> _openExternal(Uri uri) async {
+    if (uri.scheme != 'https') return;
+    final opener = widget.externalOpener ??
         (target) => launchUrl(target, mode: LaunchMode.externalApplication);
     var opened = false;
     try {
@@ -1294,42 +1287,155 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     );
   }
 
-  Future<void> _showVersionInfo() async {
-    final controller = widget.update;
-    var notes = await controller?.notesForRunningVersion();
-    if (notes != null) notes = notes.trim();
-    if (!mounted) return;
-    await showDialog<void>(
+  Future<void> _showVersionInfo() {
+    return showDialog<void>(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: Text(SotyL10n.tr(ctx, 'Version')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(kSotyVersion),
-                if (notes != null && notes.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    SotyL10n.tr(ctx, 'Release notes'),
-                    style: Theme.of(ctx).textTheme.labelLarge,
+      builder: (_) => _VersionInfoDialog(
+        notes: widget.releaseNotes,
+        onOpen: _openExternal,
+      ),
+    );
+  }
+}
+
+/// Shows the installed build, its changelog and the links to the source and
+/// the release page. The notes load after the dialog opens, so a slow or
+/// offline network never blocks the tap; a cached copy appears immediately.
+class _VersionInfoDialog extends StatefulWidget {
+  const _VersionInfoDialog({required this.notes, required this.onOpen});
+
+  final ReleaseNotesService? notes;
+  final Future<void> Function(Uri) onOpen;
+
+  @override
+  State<_VersionInfoDialog> createState() => _VersionInfoDialogState();
+}
+
+class _VersionInfoDialogState extends State<_VersionInfoDialog> {
+  String? _notes;
+  bool _loading = true;
+  bool _unavailable = false;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final service = widget.notes;
+    final request = ++_request;
+    if (service == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final cached = await service.cached(kSotyVersion);
+    if (!mounted || request != _request) return;
+    if (cached != null) {
+      setState(() {
+        _notes = cached;
+        _loading = false;
+      });
+    }
+    final fresh = await service.fetch(kSotyVersion);
+    if (!mounted || request != _request) return;
+    setState(() {
+      _loading = false;
+      _unavailable = fresh == null;
+      if (fresh != null) _notes = fresh;
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _loading = _notes == null;
+      _unavailable = false;
+    });
+    unawaited(_load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final notes = _notes;
+    return AlertDialog(
+      title: Text(SotyL10n.tr(context, 'Version')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(kSotyVersion, style: theme.textTheme.bodyMedium),
+            if (_loading) ...[
+              const SizedBox(height: 12),
+              const Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ],
+            if (notes != null) ...[
+              const SizedBox(height: 12),
+              ReleaseNotesSection(notes),
+            ],
+            if (_unavailable) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 4),
-                  ReleaseNotesView(notes),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      SotyL10n.tr(context, 'Offline'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _retry,
+                    child: Text(SotyL10n.tr(context, 'Retry')),
+                  ),
                 ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () =>
+                      unawaited(widget.onOpen(Uri.parse(kSotyGitUrl))),
+                  icon: const Icon(Icons.code, size: 18),
+                  label: Text(SotyL10n.tr(context, 'Source code')),
+                ),
+                TextButton.icon(
+                  onPressed: () =>
+                      unawaited(widget.onOpen(Uri.parse(kSotyReleaseUrl))),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: Text(
+                    SotyL10n.tr(context, 'Release page {v}', {
+                      'v': kSotyVersion,
+                    }),
+                  ),
+                ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(SotyL10n.tr(ctx, 'Close')),
-            ),
           ],
-        );
-      },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(SotyL10n.tr(context, 'Close')),
+        ),
+      ],
     );
   }
 }

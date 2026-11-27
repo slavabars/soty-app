@@ -271,6 +271,8 @@ const Map<String, String> _ko = {
   'About': '정보',
   'Version': '버전',
   'Source and releases': '소스 및 릴리스',
+  'Source code': '소스 코드',
+  'Release page {v}': '릴리스 페이지 {v}',
   'Link copied to clipboard': '링크를 클립보드에 복사했어요',
   'Active peers limit': '활성 피어 한도',
   'Keep at most {n} direct peers connected.':

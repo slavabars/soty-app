@@ -166,13 +166,7 @@ Future<void> showUpdateDialog(
               ),
               if (notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                if (!_hasLeadingTitle(notes))
-                  Text(
-                    SotyL10n.tr(ctx, 'Release notes'),
-                    style: Theme.of(ctx).textTheme.labelLarge,
-                  ),
-                if (!_hasLeadingTitle(notes)) const SizedBox(height: 4),
-                ReleaseNotesView(notes),
+                ReleaseNotesSection(notes),
               ],
               const SizedBox(height: 12),
               UpdateBanner(
@@ -192,18 +186,4 @@ Future<void> showUpdateDialog(
       );
     },
   );
-}
-
-bool _hasLeadingTitle(String text) {
-  final firstNonEmpty = text.split('\n').firstWhere(
-    (l) => l.trim().isNotEmpty,
-    orElse: () => '',
-  );
-  final trimmed = firstNonEmpty.trim();
-  if (trimmed.isEmpty) return false;
-  if (trimmed.startsWith('#')) return true;
-  final lower = trimmed.toLowerCase();
-  const titles = {'что нового', 'release notes', "what's new", 'whats new'};
-  if (titles.contains(lower)) return true;
-  return false;
 }

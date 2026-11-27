@@ -293,6 +293,8 @@ const Map<String, String> _ru = {
 'About': 'О приложении',
 'Version': 'Версия',
 'Source and releases': 'Исходный код и релизы',
+'Source code': 'Исходный код',
+'Release page {v}': 'Страница релиза {v}',
 'Link copied to clipboard':
     'Ссылка скопирована в буфер обмена',
   'Active peers limit': 'Лимит активных пиров',
