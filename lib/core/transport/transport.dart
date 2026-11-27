@@ -61,7 +61,9 @@ class SendOutcome {
 
   final String envelopeId;
 
-  /// Channels that accepted the envelope, in attempt order.
+  /// Channels that accepted the envelope, in the order they accepted it:
+  /// [firstChannel] is the one that actually carried it first, so a badge can
+  /// name it while slower transports are still dialling.
   final List<Channel> channels;
 
   bool get accepted => channels.isNotEmpty;

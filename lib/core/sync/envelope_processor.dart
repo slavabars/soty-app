@@ -287,12 +287,26 @@ class EnvelopeProcessor implements EnvelopeSink {
   Future<SendOutcome> redispatch(Envelope envelope) =>
       _dispatchAndRecord(envelope);
 
+  /// Persists the channels accepted so far and nudges the UI, so an early
+  /// acceptance is visible before the slowest transport finishes. The status
+  /// advances with it: once a transport took the envelope it is sent, even if
+  /// another transport is still dialling.
+  Future<void> _recordChannels(String id, List<Channel> channels) async {
+    try {
+      await dao.setChannels(id, channels);
+      await dao.setStatus(id, MessageStatus.sent);
+    } catch (_) {
+      return;
+    }
+    if (!_onStatusChanged.isClosed) _onStatusChanged.add(id);
+  }
+
   Future<SendOutcome> _dispatchAndRecord(Envelope envelope) async {
     final outcome = await _dispatchOutbound(envelope);
     if (_disposed) return outcome;
     if (outcome.accepted) {
       try {
-        await dao.setChannels(envelope.id, outcome.channels);
+        await _recordChannels(envelope.id, outcome.channels);
       } catch (_) {
         // Delivery metadata must never fail a send that already happened.
       }
@@ -378,32 +392,41 @@ class EnvelopeProcessor implements EnvelopeSink {
       }
       return SendOutcome(envelopeId: envelope.id, channels: const []);
     }
-    final results = await Future.wait(
-      running.map((transport) async {
-        try {
-          final channel = await transport
-              .send(envelope, directOnly: directOnly)
-              .timeout(
-            timeout,
-            onTimeout: () {
-              debugPrint('[dispatch] ${transport.name} timed out');
-              return null;
-            },
-          );
-          debugPrint(
-            '[dispatch] ${transport.name} channel=${channel?.wireName}',
-          );
-          return channel;
-        } catch (e) {
-          debugPrint('[dispatch] ${transport.name} error=$e');
-          return null;
+    final acceptedNow = <Channel>[];
+    Future<Channel?> deliver(Transport transport) async {
+      try {
+        final channel = await transport
+            .send(envelope, directOnly: directOnly)
+            .timeout(
+          timeout,
+          onTimeout: () {
+            debugPrint('[dispatch] ${transport.name} timed out');
+            return null;
+          },
+        );
+        debugPrint(
+          '[dispatch] ${transport.name} channel=${channel?.wireName}',
+        );
+        if (channel != null) {
+          acceptedNow.add(channel);
+          // The message may already be delivered (and its receipt back) while
+          // a slower transport is still dialling. Record the first acceptor
+          // now so the bubble does not sit without a badge for the send
+          // timeout; later acceptors only widen the tooltip, so the badge
+          // never flips to another icon.
+          if (acceptedNow.length == 1) {
+            await _recordChannels(envelope.id, List.of(acceptedNow));
+          }
         }
-      }),
-    );
-    final accepted = <Channel>[
-      for (final channel in results)
-        if (channel != null) channel,
-    ];
+        return channel;
+      } catch (e) {
+        debugPrint('[dispatch] ${transport.name} error=$e');
+        return null;
+      }
+    }
+
+    await Future.wait([for (final transport in running) deliver(transport)]);
+    final accepted = List<Channel>.of(acceptedNow);
     debugPrint(
       '[dispatch] env=${envelope.id} '
       'channels=${accepted.map((c) => c.wireName).join(',')}',

@@ -493,6 +493,38 @@ void main() {
       );
     });
 
+    test('records the first channel before a slow transport settles', () async {
+      final processor = EnvelopeProcessor(
+        identity: recipient,
+        dao: dao,
+        sendTimeout: const Duration(milliseconds: 400),
+      );
+      processor
+        ..registerTransport(NamedTransport('mesh'))
+        ..registerTransport(HangingTransport());
+      final peer = await DtmKeyPair.generate();
+      final envelope = await processor.sendText(
+        recipientXPubKey: await peer.x25519PublicKeyHex,
+        plaintext: 'early badge',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(
+        await dao.channelsFor([envelope.id]),
+        {
+          envelope.id: [Channel.mesh],
+        },
+        reason: 'the badge must not wait for a dialling transport',
+      );
+      expect(
+        await dao.statusFor(envelope.id),
+        MessageStatus.sent,
+        reason: 'a transport already took it, so it is not still queued',
+      );
+      // Let the hanging dial time out so the test leaves no pending send.
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+
     test('marks a media envelope so a text-only channel refuses it', () async {
       final processor = EnvelopeProcessor(identity: recipient, dao: dao);
       final peer = await DtmKeyPair.generate();
