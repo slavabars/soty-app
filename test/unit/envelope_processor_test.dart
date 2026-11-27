@@ -437,6 +437,44 @@ void main() {
       expect(await dao.statusFor(envelope.id), MessageStatus.sent);
     });
 
+    test('reports every channel that accepted the envelope', () async {
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      final mesh = NamedTransport('mesh');
+      final host = NamedTransport('host');
+      processor
+        ..registerTransport(mesh)
+        ..registerTransport(host);
+      final peer = await DtmKeyPair.generate();
+      final envelope = await processor.sendText(
+        recipientXPubKey: await peer.x25519PublicKeyHex,
+        plaintext: 'two channels',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final outcome = await processor.redispatch(envelope);
+
+      expect(outcome.envelopeId, envelope.id);
+      expect(outcome.channels, [Channel.mesh, Channel.host]);
+      expect(outcome.firstChannel, Channel.mesh);
+    });
+
+    test('reports no channel when every transport refuses', () async {
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor.registerTransport(NamedTransport('mesh', accept: false));
+      final peer = await DtmKeyPair.generate();
+      final envelope = await processor.sendText(
+        recipientXPubKey: await peer.x25519PublicKeyHex,
+        plaintext: 'nobody listens',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final outcome = await processor.redispatch(envelope);
+
+      expect(outcome.accepted, isFalse);
+      expect(outcome.channels, isEmpty);
+      expect(await dao.statusFor(envelope.id), MessageStatus.queued);
+    });
+
     test('a transition is announced on onStatusChanged', () async {
       final processor = EnvelopeProcessor(identity: recipient, dao: dao);
       processor.registerTransport(RecordingTransport());
@@ -585,7 +623,7 @@ void main() {
 
       expect(await dao.statusFor(envelope.id), MessageStatus.queued);
 
-      expect(await processor.redispatch(envelope), isTrue);
+      expect((await processor.redispatch(envelope)).accepted, isTrue);
       expect(await dao.statusFor(envelope.id), MessageStatus.sent);
       expect(transport.attempts, 2);
     });
@@ -733,7 +771,13 @@ class RecordingTransport implements Transport {
   bool get isRunning => true;
 
   @override
+  Channel get channel => Channel.mesh;
+
+  @override
   String get name => 'recorder';
+
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   void setEnvelopeSink(EnvelopeSink sink) {}
@@ -749,9 +793,9 @@ class RecordingTransport implements Transport {
   Future<void> stop() async {}
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
     sent.add(envelope.id);
-    return true;
+    return channel;
   }
 }
 
@@ -761,12 +805,15 @@ class HangingTransport extends RecordingTransport {
   int attempts = 0;
 
   @override
+  Channel get channel => Channel.p2p;
+
+  @override
   String get name => 'p2p';
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) {
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) {
     attempts++;
-    return Completer<bool>().future;
+    return Completer<Channel?>().future;
   }
 }
 
@@ -777,13 +824,16 @@ class NamedTransport extends RecordingTransport {
   final bool accept;
 
   @override
+  Channel get channel => Channel.fromWireName(label) ?? Channel.mesh;
+
+  @override
   String get name => label;
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
-    if (!accept) return false;
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
+    if (!accept) return null;
     sent.add(envelope.id);
-    return true;
+    return channel;
   }
 }
 
@@ -802,7 +852,13 @@ class FlakyTransport implements Transport {
   bool get isRunning => true;
 
   @override
+  Channel get channel => Channel.mesh;
+
+  @override
   String get name => 'flaky';
+
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   void setEnvelopeSink(EnvelopeSink sink) {}
@@ -818,9 +874,9 @@ class FlakyTransport implements Transport {
   Future<void> stop() async {}
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
     attempts++;
-    return attempts > failures;
+    return attempts > failures ? channel : null;
   }
 }
 
@@ -838,7 +894,13 @@ class SlowTransport implements Transport {
   bool get isRunning => true;
 
   @override
+  Channel get channel => Channel.mesh;
+
+  @override
   String get name => 'slow';
+
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   void setEnvelopeSink(EnvelopeSink sink) {}
@@ -854,10 +916,10 @@ class SlowTransport implements Transport {
   Future<void> stop() async {}
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
     started = true;
     await _gate.future;
-    return true;
+    return channel;
   }
 
   void complete() {

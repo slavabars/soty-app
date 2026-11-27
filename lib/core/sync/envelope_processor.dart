@@ -283,30 +283,31 @@ class EnvelopeProcessor implements EnvelopeSink {
 
   /// Re-pushes an already stored envelope whose status is still below `sent`
   /// (the retry pass). Never re-inserts; only advances the status.
-  Future<bool> redispatch(Envelope envelope) => _dispatchAndRecord(envelope);
+  Future<SendOutcome> redispatch(Envelope envelope) =>
+      _dispatchAndRecord(envelope);
 
-  Future<bool> _dispatchAndRecord(Envelope envelope) async {
-    final sent = await _dispatchOutbound(envelope);
-    if (_disposed) return sent;
+  Future<SendOutcome> _dispatchAndRecord(Envelope envelope) async {
+    final outcome = await _dispatchOutbound(envelope);
+    if (_disposed) return outcome;
     try {
       await dao.setStatus(
         envelope.id,
-        sent ? MessageStatus.sent : MessageStatus.queued,
+        outcome.accepted ? MessageStatus.sent : MessageStatus.queued,
       );
     } catch (_) {
-      return sent;
+      return outcome;
     }
     if (!_onStatusChanged.isClosed) _onStatusChanged.add(envelope.id);
-    return sent;
+    return outcome;
   }
 
   /// Pushes an envelope to every running transport concurrently, ignoring
-  /// per-transport failures. Returns whether at least one accepted it.
+  /// per-transport failures. Returns which channels accepted it.
   ///
   /// Concurrency matters for perceived latency: a stalled p2p dial must not
   /// hold the relay copy (and the delivery status) behind it. Each transport is
   /// given [_sendTimeout]; a slow one is treated as a miss for this attempt.
-  Future<bool> _dispatchOutbound(Envelope envelope) async {
+  Future<SendOutcome> _dispatchOutbound(Envelope envelope) async {
     // A direct-only envelope (a media slice) must never be *stored* by a relay
     // host: hosts keep envelopes for offline delivery, and a file would then
     // sit on the relay instead of waiting for the sender to come online.
@@ -321,7 +322,7 @@ class EnvelopeProcessor implements EnvelopeSink {
     }
     if (running.isEmpty) {
       debugPrint('[dispatch] env=${envelope.id} accepted=false');
-      return false;
+      return SendOutcome(envelopeId: envelope.id, channels: const []);
     }
     final bulk = directOnly && envelope.ciphertext.length > 4096;
     final timeout = bulk ? transportBulkSendTimeout : _sendTimeout;
@@ -339,49 +340,67 @@ class EnvelopeProcessor implements EnvelopeSink {
           if (!known.contains(t.name)) t,
       ];
       for (final transport in ordered) {
-        final isP2p = transport.name == 'p2p';
+        final isP2p = transport.channel == Channel.p2p;
         if (isP2p &&
             !_mayProbeDirect(envelope.recipientPubKey, DateTime.now())) {
           debugPrint('[dispatch] p2p direct skipped (recently unreachable)');
           continue;
         }
         try {
-          final ok = await transport
+          final channel = await transport
               .send(envelope, directOnly: true)
               .timeout(isP2p ? _directProbeTimeout : timeout);
-          if (isP2p) _noteDirectProbe(envelope.recipientPubKey, ok);
-          debugPrint('[dispatch] ${transport.name} direct accepted=$ok');
-          if (ok) return true;
+          if (isP2p) {
+            _noteDirectProbe(envelope.recipientPubKey, channel != null);
+          }
+          debugPrint(
+            '[dispatch] ${transport.name} direct '
+            'channel=${channel?.wireName}',
+          );
+          if (channel != null) {
+            return SendOutcome(
+              envelopeId: envelope.id,
+              channels: [channel],
+            );
+          }
         } catch (e) {
           if (isP2p) _noteDirectProbe(envelope.recipientPubKey, false);
           debugPrint('[dispatch] ${transport.name} direct error=$e');
         }
       }
-      return false;
+      return SendOutcome(envelopeId: envelope.id, channels: const []);
     }
     final results = await Future.wait(
       running.map((transport) async {
         try {
-          final ok = await transport
+          final channel = await transport
               .send(envelope, directOnly: directOnly)
               .timeout(
             timeout,
             onTimeout: () {
               debugPrint('[dispatch] ${transport.name} timed out');
-              return false;
+              return null;
             },
           );
-          debugPrint('[dispatch] ${transport.name} accepted=$ok');
-          return ok;
+          debugPrint(
+            '[dispatch] ${transport.name} channel=${channel?.wireName}',
+          );
+          return channel;
         } catch (e) {
           debugPrint('[dispatch] ${transport.name} error=$e');
-          return false;
+          return null;
         }
       }),
     );
-    final accepted = results.any((ok) => ok);
-    debugPrint('[dispatch] env=${envelope.id} accepted=$accepted');
-    return accepted;
+    final accepted = <Channel>[
+      for (final channel in results)
+        if (channel != null) channel,
+    ];
+    debugPrint(
+      '[dispatch] env=${envelope.id} '
+      'channels=${accepted.map((c) => c.wireName).join(',')}',
+    );
+    return SendOutcome(envelopeId: envelope.id, channels: accepted);
   }
 
   /// Whether this slice may start a direct p2p attempt. Only one attempt is

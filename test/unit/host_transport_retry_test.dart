@@ -33,7 +33,7 @@ void main() {
     addTearDown(transport.stop);
 
     // No host is connected, so nothing can be handed off — twice in a row.
-    expect(await transport.send(envelope(hex32)), isFalse);
-    expect(await transport.send(envelope(hex32)), isFalse);
+    expect(await transport.send(envelope(hex32)), isNull);
+    expect(await transport.send(envelope(hex32)), isNull);
   });
 }

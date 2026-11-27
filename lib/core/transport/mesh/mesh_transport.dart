@@ -97,7 +97,15 @@ class MeshTransport implements Transport {
        _isKnownPeer = isKnownPeer;
 
   @override
-  String get name => 'mesh';
+  Channel get channel => Channel.mesh;
+
+  @override
+  String get name => channel.wireName;
+
+  /// The mesh carries any envelope that fits [maxFrameBytes]; it has no
+  /// per-message media class, so text and media share the same ceiling.
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   bool get isRunning => _running;
@@ -160,18 +168,18 @@ class MeshTransport implements Transport {
   }
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
-    if (!_running) return false;
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
+    if (!_running) return null;
     if (directOnly && !_nodeIds.contains(envelope.recipientPubKey)) {
       // Mesh is a broadcast medium: sendText succeeds even when nobody in
       // radio range holds the file. Claiming a direct-only slice was delivered
       // would stop the caller before it tries the relay's live channel, so
       // only a recipient that actually announced itself over the mesh counts.
-      return false;
+      return null;
     }
     if (_seenIds.contains(envelope.id)) {
       // Already relayed through the mesh — do not flood the network.
-      return true;
+      return Channel.mesh;
     }
     _seenIds.add(envelope.id);
     final payload = envelope.encode();
@@ -185,11 +193,11 @@ class MeshTransport implements Transport {
       debugPrint(
         '[mesh] send dispatched id=${envelope.id} bytes=${payload.length}',
       );
-      return true;
+      return Channel.mesh;
     } catch (e) {
       debugPrint('[mesh] send FAILED id=${envelope.id} err=$e');
       _seenIds.remove(envelope.id);
-      return false;
+      return null;
     }
   }
 

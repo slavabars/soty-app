@@ -46,7 +46,13 @@ class SpyTransport implements Transport, PeerImportable {
   bool running = false;
 
   @override
+  Channel get channel => Channel.fromWireName(label) ?? Channel.p2p;
+
+  @override
   String get name => label;
+
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   bool get isRunning => running;
@@ -72,10 +78,10 @@ class SpyTransport implements Transport, PeerImportable {
   }
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
     sent.add(envelope);
     this.directOnly[envelope.id] = directOnly;
-    return true;
+    return channel;
   }
 
   @override

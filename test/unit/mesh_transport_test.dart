@@ -107,34 +107,34 @@ void main() {
 
   group('send', () {
     test('is a no-op before start', () async {
-      expect(await transport.send(envelope), isFalse);
+      expect(await transport.send(envelope), isNull);
       expect(session.sent, isEmpty);
     });
 
     test('wraps the envelope in the mesh payload once', () async {
       await start();
-      expect(await transport.send(envelope), isTrue);
+      expect(await transport.send(envelope), Channel.mesh);
       expect(session.sent, hasLength(1));
       expect(Envelope.decode(session.sent.single).id, envelope.id);
 
-      expect(await transport.send(envelope), isTrue);
+      expect(await transport.send(envelope), Channel.mesh);
       expect(session.sent, hasLength(1), reason: 'dedup by envelope id');
     });
 
     test('a failed send clears dedup so a retry can succeed', () async {
       await start();
       session.failSend = true;
-      expect(await transport.send(envelope), isFalse);
+      expect(await transport.send(envelope), isNull);
 
       session.failSend = false;
-      expect(await transport.send(envelope), isTrue);
+      expect(await transport.send(envelope), Channel.mesh);
       expect(session.sent, hasLength(1));
     });
 
     test('a direct-only slice is refused when the recipient is not in the mesh',
         () async {
       await start();
-      expect(await transport.send(envelope, directOnly: true), isFalse);
+      expect(await transport.send(envelope, directOnly: true), isNull);
       expect(
         session.sent,
         isEmpty,
@@ -153,7 +153,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(await transport.send(envelope, directOnly: true), isTrue);
+      expect(await transport.send(envelope, directOnly: true), Channel.mesh);
       expect(session.sent, hasLength(1));
     });
   });

@@ -246,7 +246,7 @@ Future<HostTransport> makeTransport({
         recipientX25519PubKeyHex: await peer.x25519PublicKeyHex,
         plaintext: 'ack me',
       );
-      expect(await transport.send(ok), isTrue);
+      expect(await transport.send(ok), Channel.host);
 
       fake.acceptPublished = false;
       final rejected = await createEnvelopeForPubKey(
@@ -254,7 +254,7 @@ Future<HostTransport> makeTransport({
         recipientX25519PubKeyHex: await peer.x25519PublicKeyHex,
         plaintext: 'reject me',
       );
-      expect(await transport.send(rejected), isFalse);
+      expect(await transport.send(rejected), isNull);
     });
 
     test('a direct-only slice is published live, never stored', () async {
@@ -270,7 +270,7 @@ Future<HostTransport> makeTransport({
         plaintext: 'live slice',
       );
 
-      expect(await transport.send(envelope, directOnly: true), isTrue);
+      expect(await transport.send(envelope, directOnly: true), Channel.host);
       expect(
         fake.inbounds.whereType<PublishLiveMessage>(),
         hasLength(1),
@@ -286,7 +286,7 @@ Future<HostTransport> makeTransport({
         recipientX25519PubKeyHex: await peer.x25519PublicKeyHex,
         plaintext: 'nobody home',
       );
-      expect(await transport.send(envelope), isFalse);
+      expect(await transport.send(envelope), isNull);
     });
 
     test('a pinned host whose identity mismatches is dropped', () async {
@@ -309,7 +309,7 @@ Future<HostTransport> makeTransport({
         recipientX25519PubKeyHex: await peer.x25519PublicKeyHex,
         plaintext: 'dropped',
       );
-      expect(await transport.send(envelope), isFalse);
+      expect(await transport.send(envelope), isNull);
     });
 
     test('persisted hosts reconnect on a later start', () async {
@@ -365,7 +365,7 @@ Future<HostTransport> makeTransport({
         recipientX25519PubKeyHex: await peer.x25519PublicKeyHex,
         plaintext: 'garbage',
       );
-      expect(await transport.send(envelope), isFalse);
+      expect(await transport.send(envelope), isNull);
     });
 
     test('requests PEER_LIST only from tracker-capable hosts', () async {

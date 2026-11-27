@@ -143,7 +143,13 @@ class SpyTransport implements Transport, PeerImportable {
       StreamController<DtmPeer>.broadcast();
 
   @override
+  Channel get channel => Channel.p2p;
+
+  @override
   String get name => 'spy';
+
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   bool get isRunning => false;
@@ -168,7 +174,8 @@ class SpyTransport implements Transport, PeerImportable {
   Future<void> stop() async {}
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async => true;
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async =>
+      channel;
 
   @override
   void importPeer(DtmPeer peer) => imported.add(peer);

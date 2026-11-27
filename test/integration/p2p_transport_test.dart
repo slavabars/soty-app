@@ -141,7 +141,7 @@ void main() {
         recipientX25519PubKeyHex: xB,
         plaintext: 'hello over p2p',
       );
-      expect(await a.send(env), isTrue);
+      expect(await a.send(env), Channel.p2p);
 
       // A delivered direct send must leave a live connection on both ends:
       // the settings screen's "active connections" counter reads this, so 0
@@ -219,7 +219,7 @@ void main() {
         plaintext: 'stalled',
       );
       final stopwatch = Stopwatch()..start();
-      expect(await a.send(env), isFalse);
+      expect(await a.send(env), isNull);
       stopwatch.stop();
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 40)));
     },
@@ -273,7 +273,7 @@ void main() {
       recipientX25519PubKeyHex: xB,
       plaintext: 'nobody home',
     );
-    expect(await a.send(env), isFalse);
+    expect(await a.send(env), isNull);
     await _until(() => seen.any((p) => p.pubKey == xB && !p.online));
     expect(
       a.knownPeers.firstWhere((p) => p.pubKey == xB).online,

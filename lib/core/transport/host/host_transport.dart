@@ -162,7 +162,15 @@ class HostTransport implements Transport {
   }
 
   @override
-  String get name => 'host';
+  Channel get channel => Channel.host;
+
+  @override
+  String get name => channel.wireName;
+
+  /// A relay stores text envelopes for offline delivery and forwards a media
+  /// slice live (`directOnly`), so it can carry media without keeping it.
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   bool get isRunning => _running;
@@ -383,7 +391,7 @@ class HostTransport implements Transport {
   }
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
     if (directOnly) {
       // Direct-only slices are never stored by a relay. A relay that
       // advertises dtm-live may forward one to an online subscriber.
@@ -396,17 +404,17 @@ class HostTransport implements Transport {
                 !c.closing,
           )
           .toList(growable: false);
-      if (live.isEmpty) return false;
+      if (live.isEmpty) return null;
       final answers = await Future.wait(
         live.map((conn) => _publishAndWait(conn, envelope, live: true)),
       );
-      return answers.any((ok) => ok);
+      return answers.any((ok) => ok) ? Channel.host : null;
     }
-    if (_ledger.isDelivered(envelope.id)) return true;
+    if (_ledger.isDelivered(envelope.id)) return Channel.host;
     final candidates = _conns.values
         .where((c) => c.connected)
         .toList(growable: false);
-    if (candidates.isEmpty) return false;
+    if (candidates.isEmpty) return null;
     // Publish to every connected relay at once: waiting for a dead host's ack
     // before trying the healthy one is exactly the 30-second stall we had.
     final answers = await Future.wait(
@@ -414,7 +422,7 @@ class HostTransport implements Transport {
     );
     final acceptedAny = answers.any((ok) => ok);
     if (acceptedAny) _ledger.markDelivered(envelope.id);
-    return acceptedAny;
+    return acceptedAny ? Channel.host : null;
   }
 
   Future<bool> _publishAndWait(

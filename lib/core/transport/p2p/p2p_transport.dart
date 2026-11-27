@@ -26,7 +26,13 @@ import '../../util/capped_set.dart';
 import '../length_prefixed.dart';
 import '../send_ledger.dart';
 import '../transport.dart'
-    show EnvelopeSink, PeerImportable, Transport, TransportSource;
+    show
+        Channel,
+        EnvelopeSink,
+        PeerImportable,
+        Transport,
+        TransportCapabilities,
+        TransportSource;
 
 /// libp2p protocol id for direct envelope delivery.
 const String envelopeProtocolId = '/dtm/envelope/2.0.0';
@@ -141,7 +147,15 @@ class P2PTransport implements Transport, PeerImportable {
   int get activeConnections => _connMgr?.activeConnections ?? 0;
 
   @override
-  String get name => 'p2p';
+  Channel get channel => Channel.p2p;
+
+  @override
+  String get name => channel.wireName;
+
+  /// A direct stream carries the full envelope frame, media containers
+  /// included.
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   bool get isRunning => _running;
@@ -434,9 +448,9 @@ class P2PTransport implements Transport, PeerImportable {
   // -------------------------------------------------------------------------
 
   @override
-  Future<bool> send(Envelope envelope, {bool directOnly = false}) async {
-    if (!_hostReady) return false;
-    if (_ledger.isDelivered(envelope.id)) return true;
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
+    if (!_hostReady) return null;
+    if (_ledger.isDelivered(envelope.id)) return Channel.p2p;
 
     final direct = findPeerByPubKey(envelope.recipientPubKey);
     if (direct != null) {
@@ -446,7 +460,7 @@ class P2PTransport implements Transport, PeerImportable {
       );
       if (ok) {
         _rememberDelivered(envelope.id);
-        return true;
+        return Channel.p2p;
       }
     } else {
       debugPrint(
@@ -458,7 +472,7 @@ class P2PTransport implements Transport, PeerImportable {
 
     // A media slice is never handed to an uninvolved peer: it would be stored
     // on a device that is not part of the transfer and could leak the file.
-    if (directOnly) return false;
+    if (directOnly) return null;
 
     // Relay best-effort to every reachable online peer.
     for (final peer in _peersByPubKey.values) {
@@ -466,10 +480,10 @@ class P2PTransport implements Transport, PeerImportable {
       if (peer.pubKey == envelope.senderPubKey) continue;
       if (await _sendToPeer(peer, envelope)) {
         _rememberDelivered(envelope.id);
-        return true;
+        return Channel.p2p;
       }
     }
-    return false;
+    return null;
   }
 
   /// Marks a hand-off as delivered and suppresses the echo of our own frame on
