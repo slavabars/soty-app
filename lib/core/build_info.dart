@@ -9,7 +9,7 @@ library;
 /// `major.minor.patch+build`, e.g. `1.1.0+2`.
 const String kSotyVersion = String.fromEnvironment(
   'SOTY_APP_VERSION',
-  defaultValue: '1.7.21+39',
+  defaultValue: '1.7.22+40',
 );
 
 /// Public client source repository.
@@ -23,7 +23,7 @@ const String kSotyRelayGitUrl = 'https://github.com/slavabars/soty-relay';
 const String kSotyReleasesUrl = 'https://github.com/slavabars/soty/releases';
 
 /// Direct page of the running release, e.g.
-/// `.../releases/tag/v1.7.21+39`.
+/// `.../releases/tag/v1.7.22+40`.
 String get kSotyReleaseUrl => '$kSotyReleasesUrl/tag/v$kSotyVersion';
 
 /// Version without the build number, for one-line footers.
