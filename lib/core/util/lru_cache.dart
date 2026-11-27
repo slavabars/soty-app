@@ -29,5 +29,8 @@ class LruCache<K, V> {
     }
   }
 
+  /// Drops [key] without touching the rest of the recency order.
+  void remove(K key) => _entries.remove(key);
+
   void clear() => _entries.clear();
 }

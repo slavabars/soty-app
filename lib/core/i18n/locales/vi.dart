@@ -441,4 +441,19 @@ const Map<String, String> _vi = {
       '«Bắt đầu lại» sẽ xóa cơ sở dữ liệu cục bộ và tệp media '
       'trên thiết bị này. Nếu bạn có tệp sao lưu Soty, hãy khôi '
       'phục trong Cài đặt sau khi ứng dụng khởi động.',
+  'Peer-to-peer': 'Ngang hàng',
+  'Mesh': 'Lưới',
+  'Relay': 'Chuyển tiếp',
+  'Radio': 'Vô tuyến',
+  'Sent via {channels}': 'Đã gửi qua {channels}',
+  'Waiting for confirmation': 'Đang chờ xác nhận',
+  'Leave in queue': 'Giữ trong hàng đợi',
+  'No channel can carry this message ({n})':
+      'Không có kênh nào chở được tin nhắn này ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty sẽ giữ và gửi khi có kênh chở được.',
+  'Waiting for the peer ({n})':
+      'Đang chờ người nhận ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Soty sẽ gửi ngay khi người nhận liên lạc được.',
 };

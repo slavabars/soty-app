@@ -136,14 +136,19 @@ void main() {
     final pending = await controller.pendingOutgoing(remoteX, now: later);
     expect(pending, hasLength(1));
     expect(
-      await dao.statusFor(pending.single),
+      pending.single.reason,
+      PendingReason.blockedNoChannel,
+      reason: 'no transport is running, so nothing could carry it',
+    );
+    expect(
+      await dao.statusFor(pending.single.id),
       MessageStatus.queued,
       reason: 'a failed dispatch must never look sent',
     );
 
     await controller.retryPending();
     expect(
-      await dao.statusFor(pending.single),
+      await dao.statusFor(pending.single.id),
       MessageStatus.queued,
       reason: 'still no transport, so still queued',
     );

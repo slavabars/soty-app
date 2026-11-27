@@ -475,4 +475,19 @@ const Map<String, String> _de = {
       'auf diesem Gerät. Wenn du eine Soty-Sicherungsdatei '
       'hast, stelle sie nach dem Start in den Einstellungen '
       'wieder her.',
+  'Peer-to-peer': 'Peer-to-Peer',
+  'Mesh': 'Mesh',
+  'Relay': 'Relay',
+  'Radio': 'Funk',
+  'Sent via {channels}': 'Gesendet über {channels}',
+  'Waiting for confirmation': 'Warten auf Bestätigung',
+  'Leave in queue': 'In der Warteschlange lassen',
+  'No channel can carry this message ({n})':
+      'Kein Kanal kann diese Nachricht tragen ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty behält sie und sendet sie, sobald ein geeigneter Kanal erscheint.',
+  'Waiting for the peer ({n})':
+      'Warten auf den Kontakt ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Soty sendet, sobald der Kontakt erreichbar ist.',
 };

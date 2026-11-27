@@ -438,4 +438,19 @@ const Map<String, String> _ko = {
       'Settings after the app starts.':
       '"처음부터 시작"하면 이 기기의 로컬 데이터베이스와 미디어가 삭제됩니다. Soty 백업 파일이 있으면 '
       '앱을 시작한 뒤 설정에서 복원하세요.',
+  'Peer-to-peer': '피어 투 피어',
+  'Mesh': '메시',
+  'Relay': '릴레이',
+  'Radio': '무선',
+  'Sent via {channels}': '{channels} 통해 전송됨',
+  'Waiting for confirmation': '확인 대기 중',
+  'Leave in queue': '대기열에 두기',
+  'No channel can carry this message ({n})':
+      '이 메시지를 전달할 채널이 없습니다 ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty가 보관하고 전달할 수 있는 채널이 생기면 보냅니다.',
+  'Waiting for the peer ({n})':
+      '상대를 기다리는 중 ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      '상대에게 닿는 즉시 Soty가 보냅니다.',
 };

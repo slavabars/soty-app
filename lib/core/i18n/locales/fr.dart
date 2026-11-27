@@ -463,4 +463,20 @@ const Map<String, String> _fr = {
       '« Recommencer » supprime la base locale et les médias de '
       'cet appareil. Si vous avez un fichier de sauvegarde '
       'Soty, restaurez-le dans les Réglages après le démarrage.',
+  'Peer-to-peer': 'Pair-à-pair',
+  'Mesh': 'Maillage',
+  'Relay': 'Relais',
+  'Radio': 'Radio',
+  'Sent via {channels}': 'Envoyé via {channels}',
+  'Waiting for confirmation': 'En attente de confirmation',
+  'Leave in queue': 'Laisser en file',
+  'No channel can carry this message ({n})':
+      'Aucun canal ne peut transporter ce message ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      "Soty le garde et l'enverra dès qu'un canal capable de "
+      'le transporter apparaît.',
+  'Waiting for the peer ({n})':
+      'En attente du contact ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      "Soty l'enverra dès que le contact sera joignable.",
 };

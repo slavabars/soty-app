@@ -25,6 +25,7 @@ import '../../core/security_limits.dart'
         minVoiceMs,
         pendingBannerGraceMs;
 import '../../core/share/share_service.dart';
+import '../../core/transport/transport.dart' show Channel;
 import '../../models/message_payload.dart' show MediaKind, MessagePayload, QuoteRef;
 import '../../models/message_status.dart';
 import '../../models/peer.dart';
@@ -75,6 +76,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Unsent envelopes of this chat; drives the failure banner.
   int _pendingOutgoing = 0;
+
+  /// Of those, the ones no running transport can carry at all.
+  int _pendingBlocked = 0;
+
+  /// The user chose to leave the queue alone; the banner stays hidden until a
+  /// new envelope is queued.
+  bool _queueBannerDismissed = false;
 
   /// Debounce for persisting the composer as a draft.
   Timer? _draftTimer;
@@ -292,9 +300,11 @@ class _ChatScreenState extends State<ChatScreen> {
     // A page-size change while the query was in flight (the user scrolled to
     // the archive) makes this result stale; the newer pass wins.
     if (!mounted || requestedLimit != _pageLimit) return;
-    final pending = (await widget.messenger.pendingOutgoing(
+    final pending = await widget.messenger.pendingOutgoing(
       widget.conversationId,
-    ))
+    );
+    final blocked = pending
+        .where((entry) => entry.reason == PendingReason.blockedNoChannel)
         .length;
     final anyQueued = (await widget.messenger.pendingOutgoing(
       widget.conversationId,
@@ -302,13 +312,20 @@ class _ChatScreenState extends State<ChatScreen> {
     ))
         .length;
     if (!mounted) return;
-    if (anyQueued > pending) {
+    if (anyQueued > pending.length) {
       _schedulePendingCheck();
     } else {
       _pendingTimer?.cancel();
     }
-    if (pending != _pendingOutgoing) {
-      setState(() => _pendingOutgoing = pending);
+    if (pending.length != _pendingOutgoing) {
+      final grew = pending.length > _pendingOutgoing;
+      setState(() {
+        _pendingOutgoing = pending.length;
+        _pendingBlocked = blocked;
+        if (grew) _queueBannerDismissed = false;
+      });
+    } else if (blocked != _pendingBlocked) {
+      setState(() => _pendingBlocked = blocked);
     }
     // Every envelope, receipt and presence tick nudges the app to refresh, and
     // an unrelated conversation must not rebuild this list. A cheap structural
@@ -363,12 +380,22 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _refreshPendingBanner() async {
-    final pending = (await widget.messenger.pendingOutgoing(
+    final pending = await widget.messenger.pendingOutgoing(
       widget.conversationId,
-    ))
+    );
+    if (!mounted) return;
+    final blocked = pending
+        .where((entry) => entry.reason == PendingReason.blockedNoChannel)
         .length;
-    if (!mounted || pending == _pendingOutgoing) return;
-    setState(() => _pendingOutgoing = pending);
+    if (pending.length == _pendingOutgoing && blocked == _pendingBlocked) {
+      return;
+    }
+    final grew = pending.length > _pendingOutgoing;
+    setState(() {
+      _pendingOutgoing = pending.length;
+      _pendingBlocked = blocked;
+      if (grew) _queueBannerDismissed = false;
+    });
   }
 
   /// Fetches one more page of older history. Called when the oldest rendered
@@ -1682,51 +1709,103 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _unsentBanner() {
+  Widget _queueBanner() {
     final theme = Theme.of(context);
+    // A blocked envelope has no channel that could carry it; a waiting one
+    // has a channel but no reachable peer. The two are shown apart so media
+    // that never had a capable channel is not called "not delivered".
+    final blocked = _pendingBlocked > 0;
+    final count = blocked ? _pendingBlocked : _pendingOutgoing;
+    final background = blocked
+        ? theme.colorScheme.errorContainer
+        : theme.colorScheme.secondaryContainer;
+    final foreground = blocked
+        ? theme.colorScheme.onErrorContainer
+        : theme.colorScheme.onSecondaryContainer;
+    final title = blocked
+        ? SotyL10n.tr(
+            context,
+            'No channel can carry this message ({n})',
+            {'n': '$count'},
+          )
+        : SotyL10n.tr(
+            context,
+            'Waiting for the peer ({n})',
+            {'n': '$count'},
+          );
+    final body = blocked
+        ? SotyL10n.tr(
+            context,
+            'Soty keeps it and sends it when a channel that can carry it '
+            'appears.',
+          )
+        : SotyL10n.tr(
+            context,
+            'Soty will send it as soon as the peer is reachable.',
+          );
     return Material(
-      color: theme.colorScheme.errorContainer,
+      color: background,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.schedule_send_outlined,
-              color: theme.colorScheme.onErrorContainer,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    SotyL10n.tr(
-                      context,
-                      'Not delivered yet ({n})',
-                      {'n': '$_pendingOutgoing'},
-                    ),
+            Row(
+              children: [
+                Icon(
+                  blocked
+                      ? Icons.cloud_off_outlined
+                      : Icons.schedule_send_outlined,
+                  color: foreground,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
                     style: TextStyle(
-                      color: theme.colorScheme.onErrorContainer,
+                      color: foreground,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    SotyL10n.tr(
-                      context,
-                      'Message not delivered yet — Soty will retry when the '
-                      'peer is reachable.',
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                body,
+                style: TextStyle(color: foreground, fontSize: 12),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  if (!blocked)
+                    TextButton(
+                      onPressed: _retryPending,
+                      child: Text(
+                        SotyL10n.tr(context, 'Retry'),
+                        style: TextStyle(color: foreground),
+                      ),
                     ),
-                    style: TextStyle(
-                      color: theme.colorScheme.onErrorContainer,
-                      fontSize: 12,
+                  TextButton(
+                    onPressed: _cancelPending,
+                    child: Text(
+                      SotyL10n.tr(context, 'Cancel'),
+                      style: TextStyle(color: foreground),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _leaveInQueue,
+                    child: Text(
+                      SotyL10n.tr(context, 'Leave in queue'),
+                      style: TextStyle(color: foreground),
                     ),
                   ),
                 ],
               ),
-            ),
-            TextButton(
-              onPressed: _retryPending,
-              child: Text(SotyL10n.tr(context, 'Retry')),
             ),
           ],
         ),
@@ -1734,15 +1813,18 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  void _leaveInQueue() => setState(() => _queueBannerDismissed = true);
+
+  Future<void> _cancelPending() async {
+    await widget.messenger.cancelPending(widget.conversationId);
+    if (!mounted) return;
+    await _reload();
+  }
+
   Future<void> _retryPending() async {
     await widget.messenger.retryPending();
     if (!mounted) return;
-    final pending = (await widget.messenger.pendingOutgoing(
-      widget.conversationId,
-    ))
-        .length;
-    if (!mounted) return;
-    setState(() => _pendingOutgoing = pending);
+    await _refreshPendingBanner();
   }
 
   Widget _securityBanner() {
@@ -1935,7 +2017,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (_transferCancel != null) _transferBanner(),
           if (_canSend && _recording) _recordingBanner(),
           if (_canSend && _replyingTo != null) _replyBanner(),
-          if (_pendingOutgoing > 0) _unsentBanner(),
+          if (!_queueBannerDismissed && _pendingOutgoing > 0) _queueBanner(),
           if (_isBlocked) _blockedBanner(),
           if (_canSend && _emojiOpen) _emojiPanel(),
           SafeArea(
@@ -2100,8 +2182,19 @@ class _MessageBubble extends StatelessWidget {
                 style: const TextStyle(fontSize: 15),
                 onSotyLink: onSotyLink,
               ),
-            if (message.outgoing && message.status != null)
-              _StatusTick(status: message.status!),
+            if (message.outgoing &&
+                (message.status != null || message.channels.isNotEmpty))
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (message.channels.isNotEmpty)
+                    _ChannelBadge(channels: message.channels),
+                  if (message.channels.isNotEmpty && message.status != null)
+                    const SizedBox(width: 4),
+                  if (message.status != null)
+                    _StatusTick(status: message.status!),
+                ],
+              ),
           ],
         ),
       ),
@@ -2176,7 +2269,7 @@ class _StatusTick extends StatelessWidget {
 
   static String _label(MessageStatus status) => switch (status) {
         MessageStatus.queued => 'Sending',
-        MessageStatus.sent => 'Sent',
+        MessageStatus.sent => 'Waiting for confirmation',
         MessageStatus.delivered => 'Delivered',
         MessageStatus.read => 'Read',
       };
@@ -2197,6 +2290,50 @@ class _StatusTick extends StatelessWidget {
   }
 }
 
+
+/// The channel that carried one of our own bubbles first, with every channel
+/// in its tooltip. The icon stays at text size so the mark never widens a
+/// bubble.
+class _ChannelBadge extends StatelessWidget {
+  final List<Channel> channels;
+
+  const _ChannelBadge({required this.channels});
+
+  static IconData _icon(Channel channel) => switch (channel) {
+        Channel.p2p => Icons.link,
+        Channel.mesh => Icons.device_hub,
+        Channel.host => Icons.cloud_outlined,
+        Channel.lora => Icons.cell_tower,
+      };
+
+  static String _label(BuildContext context, Channel channel) =>
+      switch (channel) {
+        Channel.p2p => SotyL10n.tr(context, 'Peer-to-peer'),
+        Channel.mesh => SotyL10n.tr(context, 'Mesh'),
+        Channel.host => SotyL10n.tr(context, 'Relay'),
+        Channel.lora => SotyL10n.tr(context, 'Radio'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final names = channels.map((channel) => _label(context, channel)).join(
+          ', ',
+        );
+    return Tooltip(
+      message: SotyL10n.tr(
+        context,
+        'Sent via {channels}',
+        {'channels': names},
+      ),
+      child: Icon(
+        _icon(channels.first),
+        size: 13,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
 
 /// An inbound chunked file that is still assembling: the kind, the progress
 /// bar and the bytes received so far. It becomes a normal media bubble the

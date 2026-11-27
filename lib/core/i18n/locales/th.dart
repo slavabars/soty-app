@@ -434,4 +434,19 @@ const Map<String, String> _th = {
       '"เริ่มใหม่" จะลบฐานข้อมูลและไฟล์สื่อในเครื่องนี้ '
       'หากคุณมีไฟล์สำรอง Soty '
       'ให้กู้คืนในการตั้งค่าหลังแอปเริ่มทำงาน',
+  'Peer-to-peer': 'เพียร์ทูเพียร์',
+  'Mesh': 'เมช',
+  'Relay': 'รีเลย์',
+  'Radio': 'วิทยุ',
+  'Sent via {channels}': 'ส่งผ่าน {channels}',
+  'Waiting for confirmation': 'กำลังรอการยืนยัน',
+  'Leave in queue': 'เก็บไว้ในคิว',
+  'No channel can carry this message ({n})':
+      'ไม่มีช่องทางใดส่งข้อความนี้ได้ ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty จะเก็บไว้และส่งเมื่อมีช่องทางที่ส่งได้',
+  'Waiting for the peer ({n})':
+      'กำลังรอคู่สนทนา ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Soty จะส่งทันทีที่ติดต่อคู่สนทนาได้',
 };

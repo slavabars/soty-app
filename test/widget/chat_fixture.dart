@@ -57,7 +57,9 @@ Future<String> makeSecondConversation(Fixture f) async {
   return otherX;
 }
 
-Future<Fixture> makeFixture() async {
+Future<Fixture> makeFixture({
+  List<Transport> transports = const <Transport>[],
+}) async {
   final db = AppDatabase.inMemory();
   final dao = MessageDao(db);
   final keyPair = await DtmKeyPair.generate();
@@ -69,7 +71,7 @@ Future<Fixture> makeFixture() async {
     conversationDao: ConversationDao(db),
     prunedRootsDao: PrunedRootsDao(db),
     identity: keyPair,
-    transports: const <Transport>[],
+    transports: transports,
     storeOutgoing: () => true,
   );
   addTearDown(() async {

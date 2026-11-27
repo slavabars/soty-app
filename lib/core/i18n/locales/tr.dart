@@ -444,4 +444,19 @@ const Map<String, String> _tr = {
       '«Baştan başla» bu cihazdaki yerel veritabanını ve '
       'medyayı siler. Soty yedek dosyanız varsa uygulama '
       'açıldıktan sonra Ayarlar’dan geri yükleyin.',
+  'Peer-to-peer': 'Eşten eşe',
+  'Mesh': 'Mesh',
+  'Relay': 'Aktarıcı',
+  'Radio': 'Telsiz',
+  'Sent via {channels}': '{channels} üzerinden gönderildi',
+  'Waiting for confirmation': 'Onay bekleniyor',
+  'Leave in queue': 'Kuyrukta bırak',
+  'No channel can carry this message ({n})':
+      'Bu mesajı taşıyabilecek kanal yok ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty mesajı saklar ve taşıyabilecek bir kanal göründüğünde gönderir.',
+  'Waiting for the peer ({n})':
+      'Karşı taraf bekleniyor ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Karşı taraf ulaşılabilir olur olmaz Soty gönderir.',
 };

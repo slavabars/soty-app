@@ -497,4 +497,19 @@ const Map<String, String> _ru = {
       'этом устройстве. Если у вас есть файл резервной копии '
       'Soty, восстановите его в Настройках после запуска '
       'приложения.',
+  'Peer-to-peer': 'Напрямую',
+  'Mesh': 'Меш',
+  'Relay': 'Релей',
+  'Radio': 'Радио',
+  'Sent via {channels}': 'Отправлено через {channels}',
+  'Waiting for confirmation': 'Ожидание подтверждения',
+  'Leave in queue': 'Оставить в очереди',
+  'No channel can carry this message ({n})':
+      'Нет канала для этого сообщения ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty сохранит его и отправит, когда появится подходящий канал.',
+  'Waiting for the peer ({n})':
+      'Ожидание получателя ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Soty отправит, как только получатель станет доступен.',
 };

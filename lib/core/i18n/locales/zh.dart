@@ -410,4 +410,18 @@ const Map<String, String> _zh = {
       'device. If you have a Soty backup file, restore it in '
       'Settings after the app starts.':
       '“重新开始”会删除此设备上的本地数据库和媒体文件。如果你有 Soty 备份文件，请在应用启动后在设置中恢复它。',
+  'Peer-to-peer': '点对点',
+  'Mesh': '网状网络',
+  'Relay': '中继',
+  'Radio': '无线电',
+  'Sent via {channels}': '经由 {channels} 发送',
+  'Waiting for confirmation': '等待确认',
+  'Leave in queue': '留在队列中',
+  'No channel can carry this message ({n})':
+      '没有可承载此消息的通道（{n}）',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty 会保留它，并在出现可承载的通道时发送。',
+  'Waiting for the peer ({n})':
+      '等待对方（{n}）',
+  'Soty will send it as soon as the peer is reachable.': '对方可达后 Soty 会立即发送。',
 };

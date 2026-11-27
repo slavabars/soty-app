@@ -1,4 +1,5 @@
 import 'package:dtm_app/core/i18n/app_prefs.dart';
+import 'package:dtm_app/core/transport/transport.dart' show Channel;
 import 'package:dtm_app/models/message_status.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -385,6 +386,32 @@ void main() {
 
     expect(find.byIcon(Icons.schedule), findsOneWidget);
     expect(find.byTooltip('Sending'), findsOneWidget);
+  });
+
+  testWidgets('an outgoing bubble names the channel that carried it', (
+    tester,
+  ) async {
+    final f = await makeFixture();
+    await f.controller.sendText(recipientPubKey: f.peerX, plaintext: 'hi');
+    final message = (await f.controller.messagesFor(f.peerX)).single;
+    await f.controller.dao.setStatus(message.id, MessageStatus.sent);
+    await f.controller.dao.setChannels(
+      message.id,
+      [Channel.p2p, Channel.host],
+    );
+
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+
+    // The badge shows the first channel; the tooltip lists all of them.
+    final badge = find.byTooltip('Sent via Peer-to-peer, Relay');
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.byIcon(Icons.link)),
+      findsOneWidget,
+    );
+    // A handed-over message waits for the peer's receipt, not "sent".
+    expect(find.byTooltip('Waiting for confirmation'), findsOneWidget);
   });
 
   testWidgets('a read outgoing message renders the read mark', (

@@ -448,4 +448,19 @@ const Map<String, String> _ar = {
       '«البدء من جديد» يحذف قاعدة البيانات المحلية والوسائط على '
       'هذا الجهاز. إن كانت لديك نسخة احتياطية من Soty فاستعدها '
       'من الإعدادات بعد تشغيل التطبيق.',
+  'Peer-to-peer': 'نظير إلى نظير',
+  'Mesh': 'شبكة متداخلة',
+  'Relay': 'مرحّل',
+  'Radio': 'راديو',
+  'Sent via {channels}': 'أُرسل عبر {channels}',
+  'Waiting for confirmation': 'في انتظار التأكيد',
+  'Leave in queue': 'اتركها في قائمة الانتظار',
+  'No channel can carry this message ({n})':
+      'لا توجد قناة يمكنها حمل هذه الرسالة ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'سيحتفظ بها Soty ويرسلها عندما تظهر قناة قادرة على حملها.',
+  'Waiting for the peer ({n})':
+      'في انتظار الطرف الآخر ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'سيرسلها Soty بمجرد أن يصبح الطرف الآخر متاحًا.',
 };

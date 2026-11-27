@@ -433,4 +433,19 @@ const Map<String, String> _ja = {
       'Settings after the app starts.':
       '「最初からやり直す」と、この端末のローカルデータベースとメディアが削除されます。Soty '
       'のバックアップファイルがある場合は、アプリ起動後に設定から復元してください。',
+  'Peer-to-peer': 'ピアツーピア',
+  'Mesh': 'メッシュ',
+  'Relay': 'リレー',
+  'Radio': '無線',
+  'Sent via {channels}': '{channels} 経由で送信',
+  'Waiting for confirmation': '確認待ち',
+  'Leave in queue': 'キューに残す',
+  'No channel can carry this message ({n})':
+      'このメッセージを運べるチャンネルがありません（{n}）',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty は保持し、運べるチャンネルが現れたら送信します。',
+  'Waiting for the peer ({n})':
+      '相手を待っています（{n}）',
+  'Soty will send it as soon as the peer is reachable.':
+      '相手に到達でき次第 Soty が送信します。',
 };

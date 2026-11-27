@@ -274,6 +274,7 @@ class EnvelopeProcessor implements EnvelopeSink {
     await dao.insertIfAbsent(envelope, source: 'local', hops: 0);
     if (control) await dao.markControl(envelope.id);
     if (directOnly) await dao.markDirectOnly(envelope.id);
+    await dao.markMedia(envelope.id);
     await dao.setStatus(envelope.id, MessageStatus.queued);
     _onEnvelopeStored.add(envelope);
 
@@ -289,6 +290,13 @@ class EnvelopeProcessor implements EnvelopeSink {
   Future<SendOutcome> _dispatchAndRecord(Envelope envelope) async {
     final outcome = await _dispatchOutbound(envelope);
     if (_disposed) return outcome;
+    if (outcome.accepted) {
+      try {
+        await dao.setChannels(envelope.id, outcome.channels);
+      } catch (_) {
+        // Delivery metadata must never fail a send that already happened.
+      }
+    }
     try {
       await dao.setStatus(
         envelope.id,

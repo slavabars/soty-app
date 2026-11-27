@@ -475,6 +475,35 @@ void main() {
       expect(await dao.statusFor(envelope.id), MessageStatus.queued);
     });
 
+    test('records the channel that accepted an envelope', () async {
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor.registerTransport(NamedTransport('mesh'));
+      final peer = await DtmKeyPair.generate();
+      final envelope = await processor.sendText(
+        recipientXPubKey: await peer.x25519PublicKeyHex,
+        plaintext: 'channel',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        await dao.channelsFor([envelope.id]),
+        {
+          envelope.id: [Channel.mesh],
+        },
+      );
+    });
+
+    test('marks a media envelope so a text-only channel refuses it', () async {
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      final peer = await DtmKeyPair.generate();
+      final envelope = await processor.sendMedia(
+        recipientXPubKey: await peer.x25519PublicKeyHex,
+        plaintext: 'a photo container',
+      );
+
+      expect(await dao.isMedia(envelope.id), isTrue);
+    });
+
     test('a transition is announced on onStatusChanged', () async {
       final processor = EnvelopeProcessor(identity: recipient, dao: dao);
       processor.registerTransport(RecordingTransport());

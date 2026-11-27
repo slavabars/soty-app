@@ -448,4 +448,19 @@ const Map<String, String> _hi = {
       '“फिर से शुरू करें” इस डिवाइस का स्थानीय डेटाबेस और '
       'मीडिया हटा देगा। यदि आपके पास Soty बैकअप फ़ाइल है, तो ऐप '
       'शुरू होने के बाद उसे सेटिंग्स में बहाल करें।',
+  'Peer-to-peer': 'पीयर-टू-पीयर',
+  'Mesh': 'मेश',
+  'Relay': 'रिले',
+  'Radio': 'रेडियो',
+  'Sent via {channels}': '{channels} के ज़रिए भेजा गया',
+  'Waiting for confirmation': 'पुष्टि की प्रतीक्षा',
+  'Leave in queue': 'कतार में छोड़ें',
+  'No channel can carry this message ({n})':
+      'इस संदेश को ले जाने वाला कोई चैनल नहीं ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty इसे रखेगा और जब इसे ले जाने वाला चैनल दिखेगा तब भेजेगा।',
+  'Waiting for the peer ({n})':
+      'साथी की प्रतीक्षा ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'साथी के पहुँचते ही Soty इसे भेज देगा।',
 };

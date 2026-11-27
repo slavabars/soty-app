@@ -18,6 +18,7 @@ import 'package:dtm_app/core/security_limits.dart'
         maxUnsolicitedConversations,
         maxMediaBlobBytes,
         maxOutstandingChunkRequests,
+        pendingBannerGraceMs,
         senderPushBytes,
         transferChunkBytes;
 import 'package:dtm_app/core/storage/conversation_dao.dart';
@@ -36,9 +37,16 @@ import 'package:dtm_app/models/peer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class SpyTransport implements Transport, PeerImportable {
-  SpyTransport([this.label = 'spy']);
+  SpyTransport([
+    this.label = 'spy',
+    this.capabilities = const TransportCapabilities(),
+  ]);
 
   final String label;
+
+  @override
+  final TransportCapabilities capabilities;
+
   final _peers = StreamController<DtmPeer>.broadcast();
   final List<Envelope> sent = [];
   final Map<String, bool> directOnly = {};
@@ -50,9 +58,6 @@ class SpyTransport implements Transport, PeerImportable {
 
   @override
   String get name => label;
-
-  @override
-  TransportCapabilities get capabilities => const TransportCapabilities();
 
   @override
   bool get isRunning => running;
@@ -2668,5 +2673,155 @@ void main() {
 
     await controller.setPeerBlocked(senderX, false);
     expect(controller.isPeerBlocked(senderX), isFalse);
+  });
+
+  group('delivery queue', () {
+    DateTime aged() => DateTime.now().add(
+          const Duration(milliseconds: pendingBannerGraceMs + 1000),
+        );
+
+    test('a capable transport turns a queued text into waitingForPeer',
+        () async {
+      final remote = await importRemote('Queue peer');
+      final remoteX = await remote.x25519PublicKeyHex;
+      await transport.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Self',
+      );
+
+      await controller.sendText(
+        recipientPubKey: remoteX,
+        plaintext: 'waiting',
+      );
+
+      final pending = await controller.pendingOutgoing(
+        remoteX,
+        now: aged(),
+      );
+      expect(pending, hasLength(1));
+      expect(pending.single.reason, PendingReason.waitingForPeer);
+    });
+
+    test('media is blocked when only a text-only channel runs', () async {
+      final textOnly = SpyTransport(
+        'lora',
+        const TransportCapabilities(media: false, maxTextBytes: 200),
+      );
+      addTearDown(textOnly.dispose);
+      await textOnly.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Radio',
+      );
+      final radioProcessor = EnvelopeProcessor(identity: identity, dao: dao);
+      addTearDown(radioProcessor.dispose);
+      final radioController = MessengerController(
+        processor: radioProcessor,
+        dao: dao,
+        peerDao: PeerDao(db),
+        conversationDao: conversationDao,
+        prunedRootsDao: rootsDao,
+        identity: identity,
+        transports: [textOnly],
+        storeOutgoing: () => true,
+      );
+      await radioController.init();
+      addTearDown(radioController.dispose);
+      final remote = await DtmKeyPair.generate();
+      final remoteX = await remote.x25519PublicKeyHex;
+      await radioController.importPeer(
+        DtmPeer(
+          pubKey: remoteX,
+          edPubKey: await remote.ed25519PublicKeyHex,
+          displayName: 'Radio peer',
+          lastSeen: DateTime.now(),
+        ),
+      );
+
+      await radioController.sendMediaToConversation(
+        conversationId: remoteX,
+        kind: MediaKind.photo,
+        mime: 'image/jpeg',
+        dataBase64: mediaBytes(16),
+        durationMs: 0,
+      );
+
+      final pending = await radioController.pendingOutgoing(
+        remoteX,
+        now: aged(),
+      );
+      expect(pending, hasLength(1));
+      expect(pending.single.reason, PendingReason.blockedNoChannel);
+    });
+
+    test('a text that fits the radio still waits for the peer', () async {
+      final textOnly = SpyTransport(
+        'lora',
+        const TransportCapabilities(media: false, maxTextBytes: 200),
+      );
+      addTearDown(textOnly.dispose);
+      await textOnly.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Radio',
+      );
+      final radioProcessor = EnvelopeProcessor(identity: identity, dao: dao);
+      addTearDown(radioProcessor.dispose);
+      final radioController = MessengerController(
+        processor: radioProcessor,
+        dao: dao,
+        peerDao: PeerDao(db),
+        conversationDao: conversationDao,
+        prunedRootsDao: rootsDao,
+        identity: identity,
+        transports: [textOnly],
+        storeOutgoing: () => true,
+      );
+      await radioController.init();
+      addTearDown(radioController.dispose);
+      final remote = await DtmKeyPair.generate();
+      final remoteX = await remote.x25519PublicKeyHex;
+      await radioController.importPeer(
+        DtmPeer(
+          pubKey: remoteX,
+          edPubKey: await remote.ed25519PublicKeyHex,
+          displayName: 'Short text peer',
+          lastSeen: DateTime.now(),
+        ),
+      );
+
+      await radioController.sendText(
+        recipientPubKey: remoteX,
+        plaintext: 'short',
+      );
+
+      final pending = await radioController.pendingOutgoing(
+        remoteX,
+        now: aged(),
+      );
+      expect(pending, hasLength(1));
+      expect(pending.single.reason, PendingReason.waitingForPeer);
+    });
+
+    test('cancelling drops only rows nothing accepted', () async {
+      final remote = await importRemote('Cancel peer');
+      final remoteX = await remote.x25519PublicKeyHex;
+      await controller.sendText(
+        recipientPubKey: remoteX,
+        plaintext: 'cancel me',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        await controller.pendingOutgoing(remoteX, includeRecent: true),
+        hasLength(1),
+      );
+
+      final removed = await controller.cancelPending(remoteX);
+
+      expect(removed, 1);
+      expect(await controller.pendingOutgoing(remoteX), isEmpty);
+      expect(await controller.messagesFor(remoteX), isEmpty);
+    });
   });
 }

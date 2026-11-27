@@ -449,4 +449,19 @@ const Map<String, String> _id = {
       '«Mulai dari awal» menghapus basis data lokal dan media '
       'di perangkat ini. Jika Anda punya berkas cadangan Soty, '
       'pulihkan di Pengaturan setelah aplikasi berjalan.',
+  'Peer-to-peer': 'Peer-ke-peer',
+  'Mesh': 'Mesh',
+  'Relay': 'Relai',
+  'Radio': 'Radio',
+  'Sent via {channels}': 'Dikirim melalui {channels}',
+  'Waiting for confirmation': 'Menunggu konfirmasi',
+  'Leave in queue': 'Biarkan dalam antrean',
+  'No channel can carry this message ({n})':
+      'Tidak ada kanal yang dapat membawa pesan ini ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty menyimpannya dan mengirim saat kanal yang mampu muncul.',
+  'Waiting for the peer ({n})':
+      'Menunggu lawan bicara ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Soty akan mengirim begitu lawan bicara terjangkau.',
 };

@@ -165,6 +165,10 @@ class UiMessage {
   final String systemActor;
   final String systemTarget;
 
+  /// Delivery channels that accepted this envelope, in attempt order. Empty
+  /// for inbound messages and while nothing has taken it yet.
+  final List<Channel> channels;
+
   bool get isSystem => systemAction.isNotEmpty;
 
   const UiMessage({
@@ -181,6 +185,7 @@ class UiMessage {
     this.senderX = '',
     this.media,
     this.transfer,
+    this.channels = const [],
   });
 
   /// Whether the bubble would show anything at all: a media bubble or a
@@ -202,13 +207,46 @@ class UiMessage {
         senderX: senderX,
         media: media ?? other.media,
         transfer: transfer ?? other.transfer,
+        channels: _mergedChannels(channels, other.channels),
       );
+
+  /// Union of the channels that carried each copy of a group fan-out: the
+  /// first bubble's order wins, channels only the other copy saw are appended.
+  static List<Channel> _mergedChannels(
+    List<Channel> a,
+    List<Channel> b,
+  ) {
+    if (b.isEmpty) return a;
+    final out = [...a];
+    for (final channel in b) {
+      if (!out.contains(channel)) out.add(channel);
+    }
+    return out;
+  }
 
   static MessageStatus? _lowerStatus(MessageStatus? a, MessageStatus? b) {
     if (a == null) return b;
     if (b == null) return a;
     return a.index <= b.index ? a : b;
   }
+}
+
+/// Why a queued outgoing envelope has not left the device yet.
+enum PendingReason {
+  /// At least one running transport could carry it; the peer is not reachable.
+  waitingForPeer,
+
+  /// No running transport can carry this payload at all: nothing is up, or
+  /// only a channel that admits short text is available for media.
+  blockedNoChannel,
+}
+
+/// One queued outgoing envelope plus the reason it is still waiting.
+class PendingOutgoing {
+  final String id;
+  final PendingReason reason;
+
+  const PendingOutgoing({required this.id, required this.reason});
 }
 
 /// Coordinates the chat features against the processor, storage and transports.
@@ -1581,10 +1619,16 @@ class MessengerController {
       peerEdPubKey: _peers[peerPubKey]?.edPubKey,
       limit: limit,
     );
-    final statuses = await dao.statusesFor(_outgoingIds(envelopes));
+    final outgoingIds = _outgoingIds(envelopes);
+    final statuses = await dao.statusesFor(outgoingIds);
+    final channels = await dao.channelsFor(outgoingIds);
     final out = <UiMessage>[];
     for (final envelope in envelopes) {
-      final message = await _render(envelope, statuses[envelope.id]);
+      final message = await _render(
+        envelope,
+        statuses[envelope.id],
+        channels: channels[envelope.id] ?? const [],
+      );
       if (message != null) out.add(message);
     }
     return out;
@@ -1606,13 +1650,16 @@ class MessengerController {
       memberEdKeys: memberEdKeys,
       limit: limit,
     );
-    final statuses = await dao.statusesFor(_outgoingIds(envelopes));
+    final outgoingIds = _outgoingIds(envelopes);
+    final statuses = await dao.statusesFor(outgoingIds);
+    final channels = await dao.channelsFor(outgoingIds);
     final out = <UiMessage>[];
     final byCorr = <String, int>{};
     for (final envelope in envelopes) {
       final message = await _renderGroupMessage(
         envelope,
         statuses[envelope.id],
+        channels: channels[envelope.id] ?? const [],
       );
       if (message == null || message.isEmpty) continue;
       if (message.corrId.isEmpty) {
@@ -1668,8 +1715,9 @@ class MessengerController {
 
   Future<UiMessage?> _render(
     Envelope envelope,
-    MessageStatus? status,
-  ) async {
+    MessageStatus? status, {
+    List<Channel> channels = const [],
+  }) async {
     final outgoing = envelope.senderPubKey == myEdPubKey;
     final raw = outgoing
         ? (_sentPlaintext[envelope.id] ??
@@ -1682,11 +1730,18 @@ class MessengerController {
         timestamp: envelope.timestamp,
         body: encryptedPlaceholder,
         status: outgoing ? status : null,
+        channels: outgoing ? channels : const [],
       );
     }
     final payload = MessagePayload.parse(raw);
     if (payload is FileManifestPayload) {
-      return _renderFileManifest(envelope, payload, status, outgoing: outgoing);
+      return _renderFileManifest(
+        envelope,
+        payload,
+        status,
+        outgoing: outgoing,
+        channels: channels,
+      );
     }
     if (payload is MediaPayload) {
       final media = await _attachMedia(payload);
@@ -1702,6 +1757,7 @@ class MessengerController {
             ? myXPubKey
             : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
         media: media,
+        channels: outgoing ? channels : const [],
       );
     }
     final body = switch (payload) {
@@ -1721,6 +1777,7 @@ class MessengerController {
       senderX: outgoing
           ? myXPubKey
           : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
+      channels: outgoing ? channels : const [],
     );
   }
 
@@ -1742,8 +1799,9 @@ class MessengerController {
   /// non-member or a foreign group slipped in renders as nothing.
   Future<UiMessage?> _renderGroupMessage(
     Envelope envelope,
-    MessageStatus? status,
-  ) async {
+    MessageStatus? status, {
+    List<Channel> channels = const [],
+  }) async {
     final outgoing = envelope.senderPubKey == myEdPubKey;
     final raw = outgoing
         ? (_sentPlaintext[envelope.id] ??
@@ -1752,7 +1810,13 @@ class MessengerController {
     if (raw == null) return null;
     final payload = MessagePayload.parse(raw);
     if (payload is FileManifestPayload) {
-      return _renderFileManifest(envelope, payload, status, outgoing: outgoing);
+      return _renderFileManifest(
+        envelope,
+        payload,
+        status,
+        outgoing: outgoing,
+        channels: channels,
+      );
     }
     if (payload is MediaPayload) {
       final media = await _attachMedia(payload);
@@ -1769,6 +1833,7 @@ class MessengerController {
             ? myXPubKey
             : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
         media: media,
+        channels: outgoing ? channels : const [],
       );
     }
     if (payload is! GroupMessagePayload) return null;
@@ -1799,6 +1864,7 @@ class MessengerController {
       senderX: outgoing
           ? myXPubKey
           : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
+      channels: outgoing ? channels : const [],
     );
   }
 
@@ -1970,6 +2036,7 @@ class MessengerController {
     FileManifestPayload payload,
     MessageStatus? status, {
     required bool outgoing,
+    List<Channel> channels = const [],
   }) async {
     final senderX = outgoing
         ? myXPubKey
@@ -1985,6 +2052,7 @@ class MessengerController {
         status: outgoing ? status : null,
         quote: payload.quote,
         senderX: senderX,
+        channels: outgoing ? channels : const [],
         media: MediaAttachment(
           blobId: stored.blobId,
           kind: stored.kind,
@@ -2638,11 +2706,12 @@ class MessengerController {
     _notifyChange();
   }
 
-  /// Unsent envelopes of one 1:1 chat, oldest first.
+  /// Unsent envelopes of one 1:1 chat, oldest first, each with the reason it
+  /// is still waiting.
   ///
   /// Group copies are not attributed to a chat here: one container fans out to
   /// every member, so the chat-level retry panel would double count them.
-  Future<List<String>> pendingOutgoing(
+  Future<List<PendingOutgoing>> pendingOutgoing(
     String conversationId, {
     DateTime? now,
     bool includeRecent = false,
@@ -2652,7 +2721,7 @@ class MessengerController {
     final cutoff = (now ?? DateTime.now())
         .subtract(const Duration(milliseconds: pendingBannerGraceMs))
         .millisecondsSinceEpoch;
-    final out = <String>[];
+    final out = <PendingOutgoing>[];
     for (final id in ids) {
       final envelope = await dao.envelopeById(id);
       if (envelope == null || envelope.recipientPubKey != conversationId) {
@@ -2663,9 +2732,63 @@ class MessengerController {
       // still-queued slice must not put a "not delivered" banner under a
       // photo whose read receipt already arrived.
       if (await dao.isControl(id)) continue;
-      if (includeRecent || envelope.timestamp <= cutoff) out.add(id);
+      if (!includeRecent && envelope.timestamp > cutoff) continue;
+      out.add(PendingOutgoing(id: id, reason: await _pendingReason(id)));
     }
     return out;
+  }
+
+  /// Whether some running transport could carry [id] if the peer were
+  /// reachable. A media container needs a channel that admits media; a text
+  /// needs a channel with room for it. With nothing capable the envelope is
+  /// blocked rather than "not delivered", so the UI never calls a photo
+  /// undelivered when the only link is a text-only radio.
+  Future<PendingReason> _pendingReason(String id) async {
+    final media = await dao.isMedia(id);
+    final bytes = media ? 0 : await _outgoingTextBytes(id);
+    for (final transport in _transports) {
+      if (!transport.isRunning) continue;
+      if (media) {
+        if (transport.capabilities.media) return PendingReason.waitingForPeer;
+      } else if (transport.capabilities.canCarryText(bytes)) {
+        return PendingReason.waitingForPeer;
+      }
+    }
+    return PendingReason.blockedNoChannel;
+  }
+
+  /// Plaintext size of one of our own envelopes while it is still known.
+  /// Zero means "unknown"; no channel refuses a zero-length text, so an
+  /// unmeasured message is never reported as blocked.
+  Future<int> _outgoingTextBytes(String id) async {
+    final cached = _sentPlaintext[id];
+    if (cached != null) return utf8.encode(cached).length;
+    if (!storeOutgoing()) return 0;
+    final body = await dao.bodyFor(id);
+    return body == null ? 0 : utf8.encode(body).length;
+  }
+
+  /// Drops queued outgoing envelopes the user chose to cancel. Only envelopes
+  /// still below `sent` are removed: once a transport accepted one it is on
+  /// the wire and must not be silently rewritten.
+  Future<int> cancelPending(String conversationId) async {
+    final pending = await pendingOutgoing(
+      conversationId,
+      includeRecent: true,
+    );
+    final ids = <String>[];
+    for (final entry in pending) {
+      if (await dao.statusFor(entry.id) == MessageStatus.queued) {
+        ids.add(entry.id);
+      }
+    }
+    if (ids.isEmpty) return 0;
+    await dao.deleteMessages(ids);
+    for (final id in ids) {
+      _sentPlaintext.remove(id);
+    }
+    _notifyChange();
+    return ids.length;
   }
 
   static const String draftKeyPrefix = 'soty.draft.';

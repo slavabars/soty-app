@@ -59,6 +59,11 @@ class Messages extends Table {
   /// recipient show a "wait for the sender" placeholder.
   IntColumn get directOnly => integer().withDefault(const Constant(0))();
 
+  /// Local-only: the envelope carries a media container or a file slice, so a
+  /// channel with `TransportCapabilities.media == false` (the radio) must
+  /// never take it. Not part of the wire format.
+  IntColumn get media => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -269,6 +274,11 @@ class MessageStatuses extends Table {
   IntColumn get status => integer().withDefault(const Constant(0))();
   IntColumn get updatedAt => integer().withDefault(const Constant(0))();
 
+  /// Local-only: delivery channels that accepted this outgoing envelope, in
+  /// attempt order (`Channel.wireName`, comma-separated). Empty until a
+  /// transport takes it. Not part of the wire format.
+  TextColumn get channels => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -292,7 +302,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -356,6 +366,23 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 21 && from >= 17) {
         await m.addColumn(transfers, transfers.completed);
+      }
+      if (from < 22) {
+        await m.addColumn(messages, messages.media);
+        // Most databases reach v22 with message_statuses already present, but
+        // a hand-built or partially upgraded file may lack it entirely, so
+        // look at the actual columns instead of trusting the version number.
+        final statusColumns = await customSelect(
+          'PRAGMA table_info(message_statuses)',
+        ).get();
+        final statusNames = {
+          for (final row in statusColumns) row.read<String>('name'),
+        };
+        if (statusNames.isEmpty) {
+          await m.createTable(messageStatuses);
+        } else if (!statusNames.contains('channels')) {
+          await m.addColumn(messageStatuses, messageStatuses.channels);
+        }
       }
       if (from < 18 && from >= 17) {
         await m.addColumn(transfers, transfers.started);

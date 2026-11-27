@@ -443,4 +443,19 @@ const Map<String, String> _bn = {
       '«নতুন করে শুরু করুন» এই ডিভাইসের স্থানীয় ডেটাবেস ও '
       'মিডিয়া মুছে ফেলবে। Soty ব্যাকআপ ফাইল থাকলে অ্যাপ চালু '
       'হওয়ার পর সেটিংসে পুনরুদ্ধার করুন।',
+  'Peer-to-peer': 'পিয়ার-টু-পিয়ার',
+  'Mesh': 'মেশ',
+  'Relay': 'রিলে',
+  'Radio': 'রেডিও',
+  'Sent via {channels}': '{channels} দিয়ে পাঠানো',
+  'Waiting for confirmation': 'নিশ্চিতকরণের অপেক্ষায়',
+  'Leave in queue': 'সারিতে রাখুন',
+  'No channel can carry this message ({n})':
+      'এই বার্তা বহন করতে পারে এমন কোনো চ্যানেল নেই ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty এটি রাখবে এবং বহনযোগ্য চ্যানেল এলে পাঠাবে।',
+  'Waiting for the peer ({n})':
+      'সহকর্মীর অপেক্ষায় ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'সহকর্মী পৌঁছালেই Soty এটি পাঠাবে।',
 };

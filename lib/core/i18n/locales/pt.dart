@@ -460,4 +460,19 @@ const Map<String, String> _pt = {
       'ficheiros multimédia deste dispositivo. Se tiver um '
       'ficheiro de cópia de segurança do Soty, restaure-o nas '
       'Definições depois de a aplicação arrancar.',
+  'Peer-to-peer': 'Ponto a ponto',
+  'Mesh': 'Malha',
+  'Relay': 'Retransmissor',
+  'Radio': 'Rádio',
+  'Sent via {channels}': 'Enviado via {channels}',
+  'Waiting for confirmation': 'Aguardando confirmação',
+  'Leave in queue': 'Deixar na fila',
+  'No channel can carry this message ({n})':
+      'Nenhum canal consegue levar esta mensagem ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'O Soty guarda e envia quando aparecer um canal capaz de levá-la.',
+  'Waiting for the peer ({n})':
+      'Aguardando o contato ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'O Soty envia assim que o contato estiver disponível.',
 };

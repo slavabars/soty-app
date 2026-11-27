@@ -5,6 +5,7 @@ import '../../models/envelope.dart';
 import '../../models/message_status.dart';
 import '../crypto/keypair.dart';
 import '../security_limits.dart' show maxPendingOutbound;
+import '../transport/transport.dart' show Channel;
 import 'database.dart';
 import 'merkle.dart';
 import 'pruned_roots_dao.dart' show rootSignatureData;
@@ -216,6 +217,53 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
     };
   }
 
+  /// Records which channels accepted an outgoing envelope, in attempt order.
+  /// Local-only delivery metadata; the envelope itself is untouched.
+  Future<void> setChannels(String id, Iterable<Channel> channels) async {
+    final encoded = channels.map((channel) => channel.wireName).join(',');
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await into(db.messageStatuses).insert(
+      MessageStatusesCompanion.insert(
+        id: id,
+        channels: Value(encoded),
+        updatedAt: Value(now),
+      ),
+      onConflict: DoUpdate(
+        (_) => MessageStatusesCompanion(
+          channels: Value(encoded),
+          updatedAt: Value(now),
+        ),
+      ),
+    );
+  }
+
+  /// Channels that accepted each outgoing envelope. Ids with no channel yet
+  /// (still queued) and unknown wire names are omitted, so a forward-compatible
+  /// row can never break a render.
+  Future<Map<String, List<Channel>>> channelsFor(Iterable<String> ids) async {
+    final list = ids.toList(growable: false);
+    if (list.isEmpty) return const {};
+    final rows = await (select(db.messageStatuses)
+          ..where((s) => s.id.isIn(list)))
+        .get();
+    final out = <String, List<Channel>>{};
+    for (final row in rows) {
+      if (row.channels.isEmpty) continue;
+      final decoded = _decodeChannels(row.channels);
+      if (decoded.isNotEmpty) out[row.id] = decoded;
+    }
+    return out;
+  }
+
+  static List<Channel> _decodeChannels(String raw) {
+    final out = <Channel>[];
+    for (final name in raw.split(',')) {
+      final channel = Channel.fromWireName(name);
+      if (channel != null) out.add(channel);
+    }
+    return out;
+  }
+
   /// Outgoing envelope ids no transport has accepted yet (status below
   /// `sent`), oldest first, for the retry pass. Bounded by [limit].
   Future<List<String>> pendingOutboundIds({
@@ -263,6 +311,32 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
     final row = await (select(db.messages)..where((m) => m.id.equals(id)))
         .getSingleOrNull();
     return row?.directOnly == 1;
+  }
+
+  /// Flags an envelope as carrying media (a container or a file slice), so a
+  /// text-only channel never takes it. Local-only; the wire format is
+  /// untouched.
+  Future<void> markMedia(String id) async {
+    await (update(db.messages)..where((m) => m.id.equals(id)))
+        .write(const MessagesCompanion(media: Value(1)));
+  }
+
+  /// Whether [id] carries media rather than text.
+  Future<bool> isMedia(String id) async {
+    final row = await (select(db.messages)..where((m) => m.id.equals(id)))
+        .getSingleOrNull();
+    return row?.media == 1;
+  }
+
+  /// Deletes stored rows for [ids]: the envelope, its outgoing body cache and
+  /// its delivery status. Used by the queue "Cancel" action, which only offers
+  /// envelopes no transport has accepted.
+  Future<void> deleteMessages(Iterable<String> ids) async {
+    final list = ids.toList(growable: false);
+    if (list.isEmpty) return;
+    await (delete(db.messages)..where((m) => m.id.isIn(list))).go();
+    await (delete(db.outgoingBodies)..where((b) => b.id.isIn(list))).go();
+    await (delete(db.messageStatuses)..where((s) => s.id.isIn(list))).go();
   }
 
   /// Flags a stored envelope as a group container and records the group it

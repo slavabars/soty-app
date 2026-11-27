@@ -74,13 +74,21 @@ void main() {
     );
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final cols = await _columns(db, 'messages');
     expect(
       cols,
-      containsAll(['chain_link', 'forked', 'control', 'group_id']),
+      containsAll([
+        'chain_link',
+        'forked',
+        'control',
+        'group_id',
+        'media',
+      ]),
     );
+    final statusCols = await _columns(db, 'message_statuses');
+    expect(statusCols, contains('channels'));
     final memberCols = await _columns(db, 'conversation_members');
     expect(memberCols, contains('role'));
 
@@ -103,7 +111,7 @@ void main() {
     );
   });
 
-  test('a v2 database is upgraded to v21 in eleven hops', () async {
+  test('a v2 database is upgraded to v22 in eleven hops', () async {
     _writeV2Schema('${tempDir.path}/dtm.sqlite');
 
     final db = await AppDatabase.open(tempDir.path);
@@ -122,7 +130,7 @@ void main() {
     );
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final cols = await _columns(db, 'messages');
     expect(
@@ -157,14 +165,14 @@ void main() {
     );
   });
 
-  test('a v3 database is upgraded to v21 with chain tracking', () async {
+  test('a v3 database is upgraded to v22 with chain tracking', () async {
     _writeV3Schema('${tempDir.path}/dtm.sqlite');
 
     final db = await AppDatabase.open(tempDir.path);
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final cols = await _columns(db, 'messages');
     expect(
@@ -199,14 +207,14 @@ void main() {
     );
   });
 
-  test('a v7 database is upgraded to v21 with peers.is_contact', () async {
+  test('a v7 database is upgraded to v22 with peers.is_contact', () async {
     _writeV7Schema('${tempDir.path}/dtm.sqlite');
 
     final db = await AppDatabase.open(tempDir.path);
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final cols = await _columns(db, 'peers');
     expect(
@@ -236,7 +244,7 @@ void main() {
     expect(conversations.single.read<int>('read_at'), 100);
   });
 
-  test('a v8 database is upgraded to v21 and backfills read_at with last_ts',
+  test('a v8 database is upgraded to v22 and backfills read_at with last_ts',
       () async {
     _writeV8Schema('${tempDir.path}/dtm.sqlite');
 
@@ -244,7 +252,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final rows = await db.customSelect(
       'SELECT id, last_ts, read_at FROM conversations',
@@ -266,7 +274,7 @@ void main() {
   });
 
   test(
-      'a v9 database is upgraded to v21 with the control flag and '
+      'a v9 database is upgraded to v22 with the control flag and '
       'message_statuses, keeping existing messages plain', () async {
     _writeV9Schema('${tempDir.path}/dtm.sqlite');
 
@@ -274,22 +282,30 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final cols = await _columns(db, 'messages');
     expect(cols, contains('control'));
     expect(cols, contains('group_payload'));
+    expect(cols, contains('media'));
 
     final tables = await _tables(db);
     expect(tables, contains('message_statuses'));
+    final statusCols = await _columns(db, 'message_statuses');
+    expect(statusCols, contains('channels'));
 
     final rows = await db.customSelect(
-      'SELECT id, control, group_payload FROM messages',
+      'SELECT id, control, group_payload, media FROM messages',
     ).get();
     expect(rows, hasLength(1));
     expect(rows.single.read<String>('id'), 'a' * 64);
     expect(rows.single.read<int>('control'), 0);
     expect(rows.single.read<int>('group_payload'), 0);
+    expect(
+      rows.single.read<int>('media'),
+      0,
+      reason: 'an old text message is not turned into media',
+    );
   });
 
   test(
@@ -301,7 +317,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     final cols = await _columns(db, 'messages');
     expect(cols, contains('group_payload'));
@@ -321,7 +337,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 21);
+    expect(versionRows.single.read<int>('user_version'), 22);
 
     expect(await _tables(db), contains('media_blobs'));
 
@@ -331,6 +347,12 @@ void main() {
     // The v11 seed predates the recipient index too; the v13 hop must add the
     // sender index without disturbing the existing rows.
     expect(names, contains('idx_messages_sender_ts'));
+
+    final seeded = await db.customSelect(
+      'SELECT media FROM messages',
+    ).get();
+    expect(seeded, hasLength(1));
+    expect(seeded.single.read<int>('media'), 0);
 
     final cols = await _columns(db, 'media_blobs');
     expect(

@@ -461,4 +461,20 @@ const Map<String, String> _es = {
       'archivos multimedia de este dispositivo. Si tienes un '
       'archivo de copia de Soty, restáuralo en Ajustes cuando '
       'la app arranque.',
+  'Peer-to-peer': 'Entre pares',
+  'Mesh': 'Malla',
+  'Relay': 'Retransmisor',
+  'Radio': 'Radio',
+  'Sent via {channels}': 'Enviado por {channels}',
+  'Waiting for confirmation': 'Esperando confirmación',
+  'Leave in queue': 'Dejar en cola',
+  'No channel can carry this message ({n})':
+      'Ningún canal puede llevar este mensaje ({n})',
+  'Soty keeps it and sends it when a channel that can carry it appears.':
+      'Soty lo guardará y lo enviará cuando aparezca un canal '
+      'que pueda llevarlo.',
+  'Waiting for the peer ({n})':
+      'Esperando al contacto ({n})',
+  'Soty will send it as soon as the peer is reachable.':
+      'Soty lo enviará en cuanto el contacto esté disponible.',
 };

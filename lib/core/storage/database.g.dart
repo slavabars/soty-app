@@ -171,6 +171,16 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _mediaMeta = const VerificationMeta('media');
+  @override
+  late final GeneratedColumn<int> media = GeneratedColumn<int>(
+    'media',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -188,6 +198,7 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     groupPayload,
     groupId,
     directOnly,
+    media,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -316,6 +327,12 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
         directOnly.isAcceptableOrUnknown(data['direct_only']!, _directOnlyMeta),
       );
     }
+    if (data.containsKey('media')) {
+      context.handle(
+        _mediaMeta,
+        media.isAcceptableOrUnknown(data['media']!, _mediaMeta),
+      );
+    }
     return context;
   }
 
@@ -385,6 +402,10 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
         DriftSqlType.int,
         data['${effectivePrefix}direct_only'],
       )!,
+      media: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}media'],
+      )!,
     );
   }
 
@@ -429,6 +450,11 @@ class Message extends DataClass implements Insertable<Message> {
   /// never store a file; the manifest still travels normally and lets the
   /// recipient show a "wait for the sender" placeholder.
   final int directOnly;
+
+  /// Local-only: the envelope carries a media container or a file slice, so a
+  /// channel with `TransportCapabilities.media == false` (the radio) must
+  /// never take it. Not part of the wire format.
+  final int media;
   const Message({
     required this.id,
     required this.senderPubKey,
@@ -445,6 +471,7 @@ class Message extends DataClass implements Insertable<Message> {
     required this.groupPayload,
     this.groupId,
     required this.directOnly,
+    required this.media,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -466,6 +493,7 @@ class Message extends DataClass implements Insertable<Message> {
       map['group_id'] = Variable<String>(groupId);
     }
     map['direct_only'] = Variable<int>(directOnly);
+    map['media'] = Variable<int>(media);
     return map;
   }
 
@@ -488,6 +516,7 @@ class Message extends DataClass implements Insertable<Message> {
           ? const Value.absent()
           : Value(groupId),
       directOnly: Value(directOnly),
+      media: Value(media),
     );
   }
 
@@ -512,6 +541,7 @@ class Message extends DataClass implements Insertable<Message> {
       groupPayload: serializer.fromJson<int>(json['groupPayload']),
       groupId: serializer.fromJson<String?>(json['groupId']),
       directOnly: serializer.fromJson<int>(json['directOnly']),
+      media: serializer.fromJson<int>(json['media']),
     );
   }
   @override
@@ -533,6 +563,7 @@ class Message extends DataClass implements Insertable<Message> {
       'groupPayload': serializer.toJson<int>(groupPayload),
       'groupId': serializer.toJson<String?>(groupId),
       'directOnly': serializer.toJson<int>(directOnly),
+      'media': serializer.toJson<int>(media),
     };
   }
 
@@ -552,6 +583,7 @@ class Message extends DataClass implements Insertable<Message> {
     int? groupPayload,
     Value<String?> groupId = const Value.absent(),
     int? directOnly,
+    int? media,
   }) => Message(
     id: id ?? this.id,
     senderPubKey: senderPubKey ?? this.senderPubKey,
@@ -568,6 +600,7 @@ class Message extends DataClass implements Insertable<Message> {
     groupPayload: groupPayload ?? this.groupPayload,
     groupId: groupId.present ? groupId.value : this.groupId,
     directOnly: directOnly ?? this.directOnly,
+    media: media ?? this.media,
   );
   Message copyWithCompanion(MessagesCompanion data) {
     return Message(
@@ -598,6 +631,7 @@ class Message extends DataClass implements Insertable<Message> {
       directOnly: data.directOnly.present
           ? data.directOnly.value
           : this.directOnly,
+      media: data.media.present ? data.media.value : this.media,
     );
   }
 
@@ -618,7 +652,8 @@ class Message extends DataClass implements Insertable<Message> {
           ..write('control: $control, ')
           ..write('groupPayload: $groupPayload, ')
           ..write('groupId: $groupId, ')
-          ..write('directOnly: $directOnly')
+          ..write('directOnly: $directOnly, ')
+          ..write('media: $media')
           ..write(')'))
         .toString();
   }
@@ -640,6 +675,7 @@ class Message extends DataClass implements Insertable<Message> {
     groupPayload,
     groupId,
     directOnly,
+    media,
   );
   @override
   bool operator ==(Object other) =>
@@ -659,7 +695,8 @@ class Message extends DataClass implements Insertable<Message> {
           other.control == this.control &&
           other.groupPayload == this.groupPayload &&
           other.groupId == this.groupId &&
-          other.directOnly == this.directOnly);
+          other.directOnly == this.directOnly &&
+          other.media == this.media);
 }
 
 class MessagesCompanion extends UpdateCompanion<Message> {
@@ -678,6 +715,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
   final Value<int> groupPayload;
   final Value<String?> groupId;
   final Value<int> directOnly;
+  final Value<int> media;
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
@@ -695,6 +733,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.groupPayload = const Value.absent(),
     this.groupId = const Value.absent(),
     this.directOnly = const Value.absent(),
+    this.media = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessagesCompanion.insert({
@@ -713,6 +752,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.groupPayload = const Value.absent(),
     this.groupId = const Value.absent(),
     this.directOnly = const Value.absent(),
+    this.media = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        senderPubKey = Value(senderPubKey),
@@ -738,6 +778,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Expression<int>? groupPayload,
     Expression<String>? groupId,
     Expression<int>? directOnly,
+    Expression<int>? media,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -756,6 +797,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       if (groupPayload != null) 'group_payload': groupPayload,
       if (groupId != null) 'group_id': groupId,
       if (directOnly != null) 'direct_only': directOnly,
+      if (media != null) 'media': media,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -776,6 +818,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Value<int>? groupPayload,
     Value<String?>? groupId,
     Value<int>? directOnly,
+    Value<int>? media,
     Value<int>? rowid,
   }) {
     return MessagesCompanion(
@@ -794,6 +837,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       groupPayload: groupPayload ?? this.groupPayload,
       groupId: groupId ?? this.groupId,
       directOnly: directOnly ?? this.directOnly,
+      media: media ?? this.media,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -846,6 +890,9 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     if (directOnly.present) {
       map['direct_only'] = Variable<int>(directOnly.value);
     }
+    if (media.present) {
+      map['media'] = Variable<int>(media.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -870,6 +917,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
           ..write('groupPayload: $groupPayload, ')
           ..write('groupId: $groupId, ')
           ..write('directOnly: $directOnly, ')
+          ..write('media: $media, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3759,8 +3807,20 @@ class $MessageStatusesTable extends MessageStatuses
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _channelsMeta = const VerificationMeta(
+    'channels',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, status, updatedAt];
+  late final GeneratedColumn<String> channels = GeneratedColumn<String>(
+    'channels',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, status, updatedAt, channels];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3790,6 +3850,12 @@ class $MessageStatusesTable extends MessageStatuses
         updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     }
+    if (data.containsKey('channels')) {
+      context.handle(
+        _channelsMeta,
+        channels.isAcceptableOrUnknown(data['channels']!, _channelsMeta),
+      );
+    }
     return context;
   }
 
@@ -3811,6 +3877,10 @@ class $MessageStatusesTable extends MessageStatuses
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      channels: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}channels'],
+      )!,
     );
   }
 
@@ -3824,10 +3894,16 @@ class MessageStatuse extends DataClass implements Insertable<MessageStatuse> {
   final String id;
   final int status;
   final int updatedAt;
+
+  /// Local-only: delivery channels that accepted this outgoing envelope, in
+  /// attempt order (`Channel.wireName`, comma-separated). Empty until a
+  /// transport takes it. Not part of the wire format.
+  final String channels;
   const MessageStatuse({
     required this.id,
     required this.status,
     required this.updatedAt,
+    required this.channels,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3835,6 +3911,7 @@ class MessageStatuse extends DataClass implements Insertable<MessageStatuse> {
     map['id'] = Variable<String>(id);
     map['status'] = Variable<int>(status);
     map['updated_at'] = Variable<int>(updatedAt);
+    map['channels'] = Variable<String>(channels);
     return map;
   }
 
@@ -3843,6 +3920,7 @@ class MessageStatuse extends DataClass implements Insertable<MessageStatuse> {
       id: Value(id),
       status: Value(status),
       updatedAt: Value(updatedAt),
+      channels: Value(channels),
     );
   }
 
@@ -3855,6 +3933,7 @@ class MessageStatuse extends DataClass implements Insertable<MessageStatuse> {
       id: serializer.fromJson<String>(json['id']),
       status: serializer.fromJson<int>(json['status']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      channels: serializer.fromJson<String>(json['channels']),
     );
   }
   @override
@@ -3864,20 +3943,27 @@ class MessageStatuse extends DataClass implements Insertable<MessageStatuse> {
       'id': serializer.toJson<String>(id),
       'status': serializer.toJson<int>(status),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'channels': serializer.toJson<String>(channels),
     };
   }
 
-  MessageStatuse copyWith({String? id, int? status, int? updatedAt}) =>
-      MessageStatuse(
-        id: id ?? this.id,
-        status: status ?? this.status,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  MessageStatuse copyWith({
+    String? id,
+    int? status,
+    int? updatedAt,
+    String? channels,
+  }) => MessageStatuse(
+    id: id ?? this.id,
+    status: status ?? this.status,
+    updatedAt: updatedAt ?? this.updatedAt,
+    channels: channels ?? this.channels,
+  );
   MessageStatuse copyWithCompanion(MessageStatusesCompanion data) {
     return MessageStatuse(
       id: data.id.present ? data.id.value : this.id,
       status: data.status.present ? data.status.value : this.status,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      channels: data.channels.present ? data.channels.value : this.channels,
     );
   }
 
@@ -3886,49 +3972,56 @@ class MessageStatuse extends DataClass implements Insertable<MessageStatuse> {
     return (StringBuffer('MessageStatuse(')
           ..write('id: $id, ')
           ..write('status: $status, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('channels: $channels')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, status, updatedAt);
+  int get hashCode => Object.hash(id, status, updatedAt, channels);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MessageStatuse &&
           other.id == this.id &&
           other.status == this.status &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.channels == this.channels);
 }
 
 class MessageStatusesCompanion extends UpdateCompanion<MessageStatuse> {
   final Value<String> id;
   final Value<int> status;
   final Value<int> updatedAt;
+  final Value<String> channels;
   final Value<int> rowid;
   const MessageStatusesCompanion({
     this.id = const Value.absent(),
     this.status = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.channels = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessageStatusesCompanion.insert({
     required String id,
     this.status = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.channels = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id);
   static Insertable<MessageStatuse> custom({
     Expression<String>? id,
     Expression<int>? status,
     Expression<int>? updatedAt,
+    Expression<String>? channels,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (status != null) 'status': status,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (channels != null) 'channels': channels,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3937,12 +4030,14 @@ class MessageStatusesCompanion extends UpdateCompanion<MessageStatuse> {
     Value<String>? id,
     Value<int>? status,
     Value<int>? updatedAt,
+    Value<String>? channels,
     Value<int>? rowid,
   }) {
     return MessageStatusesCompanion(
       id: id ?? this.id,
       status: status ?? this.status,
       updatedAt: updatedAt ?? this.updatedAt,
+      channels: channels ?? this.channels,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3959,6 +4054,9 @@ class MessageStatusesCompanion extends UpdateCompanion<MessageStatuse> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (channels.present) {
+      map['channels'] = Variable<String>(channels.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3971,6 +4069,7 @@ class MessageStatusesCompanion extends UpdateCompanion<MessageStatuse> {
           ..write('id: $id, ')
           ..write('status: $status, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('channels: $channels, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5733,6 +5832,7 @@ typedef $$MessagesTableCreateCompanionBuilder =
       Value<int> groupPayload,
       Value<String?> groupId,
       Value<int> directOnly,
+      Value<int> media,
       Value<int> rowid,
     });
 typedef $$MessagesTableUpdateCompanionBuilder =
@@ -5752,6 +5852,7 @@ typedef $$MessagesTableUpdateCompanionBuilder =
       Value<int> groupPayload,
       Value<String?> groupId,
       Value<int> directOnly,
+      Value<int> media,
       Value<int> rowid,
     });
 
@@ -5836,6 +5937,11 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<int> get directOnly => $composableBuilder(
     column: $table.directOnly,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get media => $composableBuilder(
+    column: $table.media,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5923,6 +6029,11 @@ class $$MessagesTableOrderingComposer
     column: $table.directOnly,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get media => $composableBuilder(
+    column: $table.media,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MessagesTableAnnotationComposer
@@ -5990,6 +6101,9 @@ class $$MessagesTableAnnotationComposer
     column: $table.directOnly,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get media =>
+      $composableBuilder(column: $table.media, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager
@@ -6035,6 +6149,7 @@ class $$MessagesTableTableManager
                 Value<int> groupPayload = const Value.absent(),
                 Value<String?> groupId = const Value.absent(),
                 Value<int> directOnly = const Value.absent(),
+                Value<int> media = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessagesCompanion(
                 id: id,
@@ -6052,6 +6167,7 @@ class $$MessagesTableTableManager
                 groupPayload: groupPayload,
                 groupId: groupId,
                 directOnly: directOnly,
+                media: media,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6071,6 +6187,7 @@ class $$MessagesTableTableManager
                 Value<int> groupPayload = const Value.absent(),
                 Value<String?> groupId = const Value.absent(),
                 Value<int> directOnly = const Value.absent(),
+                Value<int> media = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessagesCompanion.insert(
                 id: id,
@@ -6088,6 +6205,7 @@ class $$MessagesTableTableManager
                 groupPayload: groupPayload,
                 groupId: groupId,
                 directOnly: directOnly,
+                media: media,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7730,6 +7848,7 @@ typedef $$MessageStatusesTableCreateCompanionBuilder =
       required String id,
       Value<int> status,
       Value<int> updatedAt,
+      Value<String> channels,
       Value<int> rowid,
     });
 typedef $$MessageStatusesTableUpdateCompanionBuilder =
@@ -7737,6 +7856,7 @@ typedef $$MessageStatusesTableUpdateCompanionBuilder =
       Value<String> id,
       Value<int> status,
       Value<int> updatedAt,
+      Value<String> channels,
       Value<int> rowid,
     });
 
@@ -7761,6 +7881,11 @@ class $$MessageStatusesTableFilterComposer
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get channels => $composableBuilder(
+    column: $table.channels,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7788,6 +7913,11 @@ class $$MessageStatusesTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get channels => $composableBuilder(
+    column: $table.channels,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MessageStatusesTableAnnotationComposer
@@ -7807,6 +7937,9 @@ class $$MessageStatusesTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get channels =>
+      $composableBuilder(column: $table.channels, builder: (column) => column);
 }
 
 class $$MessageStatusesTableTableManager
@@ -7849,11 +7982,13 @@ class $$MessageStatusesTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<int> status = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
+                Value<String> channels = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageStatusesCompanion(
                 id: id,
                 status: status,
                 updatedAt: updatedAt,
+                channels: channels,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7861,11 +7996,13 @@ class $$MessageStatusesTableTableManager
                 required String id,
                 Value<int> status = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
+                Value<String> channels = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageStatusesCompanion.insert(
                 id: id,
                 status: status,
                 updatedAt: updatedAt,
+                channels: channels,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
