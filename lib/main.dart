@@ -41,6 +41,7 @@ import 'core/transport/host/host_transport.dart';
 import 'core/transport/lora/lora_transport.dart';
 import 'core/transport/lora/meshtastic_discovery.dart';
 import 'core/transport/lora/meshtastic_tcp_link.dart';
+import 'core/transport/lora/serial_link.dart';
 import 'core/transport/mesh/mesh_transport.dart';
 import 'core/transport/p2p/p2p_transport.dart';
 import 'core/transport/transport.dart';
@@ -116,6 +117,12 @@ const String _loraHostDefine = String.fromEnvironment('SOTY_LORA_HOST');
 /// transport, so a message cannot be accepted by p2p, mesh or a relay first.
 /// Production builds leave this false.
 const bool _loraOnly = bool.fromEnvironment('SOTY_LORA_ONLY');
+
+/// Development override for the USB serial link: `SOTY_LORA_USB=true` uses a
+/// Heltec V3/V4 on the local USB bus instead of a Wi-Fi TCP endpoint. The
+/// optional `SOTY_LORA_USB_DEVICE` pins one tty path.
+const bool _loraUsb = bool.fromEnvironment('SOTY_LORA_USB');
+const String _loraUsbDevice = String.fromEnvironment('SOTY_LORA_USB_DEVICE');
 
 void main() {
   // A release build must not write to stdout. During a chunked transfer the
@@ -394,7 +401,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   /// has not entered an address yet. Best-effort: a failure leaves the card at
   /// "not connected" and the user can type the host.
   Future<void> _discoverLoraIfNeeded() async {
-    if (_loraHostDefine.isNotEmpty) return;
+    if (_loraUsb || _loraHostDefine.isNotEmpty) return;
     if (!_prefs.loraEnabled || _prefs.loraHost.isNotEmpty) return;
     try {
       final endpoints = await MeshtasticDiscovery().discover();
@@ -411,6 +418,16 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   /// radio off; the mode is applied even when the switch is off so a later
   /// toggle starts with the right behaviour.
   LoraTransport? _createLoraTransport() {
+    if (_loraUsb) {
+      return LoraTransport(
+        link: MeshtasticSerialLink(
+          port: _loraUsbDevice.isEmpty
+              ? null
+              : const SerialPortInfo(name: _loraUsbDevice),
+        ),
+        mode: _prefs.loraMode,
+      );
+    }
     final override = _loraHostDefine.trim();
     final raw = override.isNotEmpty ? override : _prefs.loraHost.trim();
     if (raw.isEmpty) return null;
@@ -451,7 +468,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     if (next == null) return null;
     messenger.processor.registerTransport(next);
     _transports.add(next);
-    if (_loraHostDefine.isNotEmpty || _prefs.loraEnabled) {
+    if (_loraUsb || _loraHostDefine.isNotEmpty || _prefs.loraEnabled) {
       try {
         await next.start(
           myEdPubKey: await keyPair.ed25519PublicKeyHex,
@@ -700,7 +717,9 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       }
       final activeLora = _loraTransport;
       if (activeLora != null &&
-          (_loraHostDefine.isNotEmpty || _prefs.loraEnabled)) {
+          (_loraUsb ||
+              _loraHostDefine.isNotEmpty ||
+              _prefs.loraEnabled)) {
         try {
           await activeLora.start(
             myEdPubKey: edPub,
