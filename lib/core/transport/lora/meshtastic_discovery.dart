@@ -66,6 +66,9 @@ class MeshtasticDiscovery {
     reader.u16(); // id
     reader.u16(); // flags
     final questions = reader.u16();
+    if (questions > 16) {
+      throw const FormatException('too many DNS questions');
+    }
     final answers = reader.u16();
     final authority = reader.u16();
     final additional = reader.u16();

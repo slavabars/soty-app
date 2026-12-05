@@ -196,11 +196,12 @@ class EnvelopeProcessor implements EnvelopeSink {
     if (hops >= maxRelayHops) {
       return;
     }
-    for (final transport in _transports) {
+    for (final transport in List<Transport>.of(_transports)) {
       if (transport.name == source.name) continue;
       if (!transport.isRunning) continue;
-      // A fallback transport is for our own outbound miss only; an envelope
-      // heard on a primary channel must not be re-broadcast on the radio.
+      // A fallback radio is for our own outbound miss only; an envelope
+      // heard on a primary channel must not be re-broadcast in fallback mode
+      // (`always` is an explicit opt-in and stays live).
       if (transport is FallbackTransport && transport.isFallback) continue;
       try {
         await transport.send(envelope);
