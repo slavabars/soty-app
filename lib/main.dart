@@ -111,6 +111,11 @@ const String _updateUrlDefine = String.fromEnvironment('SOTY_UPDATE_URL');
 /// radio off, which is the production default until T-110 adds the UI switch.
 const String _loraHostDefine = String.fromEnvironment('SOTY_LORA_HOST');
 
+/// Debug-only isolation for the fake-node e2e: register only the LoRa
+/// transport, so a message cannot be accepted by p2p, mesh or a relay first.
+/// Production builds leave this false.
+const bool _loraOnly = bool.fromEnvironment('SOTY_LORA_ONLY');
+
 void main() {
   // A release build must not write to stdout. During a chunked transfer the
   // transport logs several lines per slice; on desktop stdout is a socket
@@ -588,45 +593,52 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       _hostTransport = host;
       final lora = _createLoraTransport();
       if (lora != null) _loraTransport = lora;
+      final onlyLora = _loraOnly && lora != null;
 
-      processor.registerTransport(mesh);
-      processor.registerTransport(p2p);
-      processor.registerTransport(host);
-      if (lora != null) processor.registerTransport(lora);
-      _transports.add(mesh);
-      _transports.add(p2p);
-      _transports.add(host);
-      if (lora != null) _transports.add(lora);
+      if (!onlyLora) {
+        processor.registerTransport(mesh);
+        processor.registerTransport(p2p);
+        processor.registerTransport(host);
+        _transports.add(mesh);
+        _transports.add(p2p);
+        _transports.add(host);
+      }
+      if (lora != null) {
+        processor.registerTransport(lora);
+        _transports.add(lora);
+      }
 
       // Transports are best-effort: unsupported platforms stay offline.
-      try {
-        await mesh.start(
-          myEdPubKey: edPub,
-          myXPubKey: xPub,
-          displayName: displayName,
-        );
-      } catch (e, stack) {
-        debugPrint('mesh transport unavailable: $e\n$stack');
-      }
-      try {
-        await p2p.start(
-          myEdPubKey: edPub,
-          myXPubKey: xPub,
-          displayName: displayName,
-        );
-        debugPrint('Soty p2p ready: peerId ${p2p.localPeerId}');
-      } catch (e, stack) {
-        debugPrint('p2p transport unavailable: $e\n$stack');
-      }
-      await _lanAddrs.refresh();
-      try {
-        await host.start(
-          myEdPubKey: edPub,
-          myXPubKey: xPub,
-          displayName: displayName,
-        );
-      } catch (e, stack) {
-        debugPrint('host transport unavailable: $e\n$stack');
+      if (!onlyLora) {
+        try {
+          await mesh.start(
+            myEdPubKey: edPub,
+            myXPubKey: xPub,
+            displayName: displayName,
+          );
+        } catch (e, stack) {
+          debugPrint('mesh transport unavailable: $e\n$stack');
+        }
+        try {
+          await p2p.start(
+            myEdPubKey: edPub,
+            myXPubKey: xPub,
+            displayName: displayName,
+          );
+          debugPrint('Soty p2p ready: peerId ${p2p.localPeerId}');
+        } catch (e, stack) {
+          debugPrint('p2p transport unavailable: $e\n$stack');
+        }
+        await _lanAddrs.refresh();
+        try {
+          await host.start(
+            myEdPubKey: edPub,
+            myXPubKey: xPub,
+            displayName: displayName,
+          );
+        } catch (e, stack) {
+          debugPrint('host transport unavailable: $e\n$stack');
+        }
       }
       final activeLora = _loraTransport;
       if (activeLora != null) {
@@ -641,7 +653,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
           debugPrint('lora transport unavailable: $e\n$stack');
         }
       }
-      _startLanRefresh();
+      if (!onlyLora) _startLanRefresh();
 
       final messenger = MessengerController(
         processor: processor,
@@ -659,7 +671,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       messenger.startListening();
       // Peers are imported during init; probing before that sees an empty book
       // and would leave a freshly launched peer "last seen" for two minutes.
-      _startPresenceRefresh(p2p);
+      if (!onlyLora) _startPresenceRefresh(p2p);
 
       _registerDevExtensions(messenger);
 
