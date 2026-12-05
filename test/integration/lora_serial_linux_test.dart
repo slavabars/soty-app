@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -16,12 +15,24 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('Linux serial backend completes config and sends over a PTY', () async {
     final path = Platform.environment['SOTY_TEST_TTY'];
-    if (path == null || path.isEmpty) return;
+    if (path == null && Platform.environment['SOTY_TEST_SERIAL'] != '1') {
+      return;
+    }
+    final backend = LinuxSerialBackend();
+    SerialPortInfo? port;
+    if (path != null && path.isNotEmpty) {
+      port = SerialPortInfo(name: path);
+    } else {
+      for (final candidate in await backend.listPorts()) {
+        if (candidate.looksLikeMeshtastic) {
+          port = candidate;
+          break;
+        }
+      }
+      if (port == null) fail('no Heltec/Meshtastic USB serial port found');
+    }
 
-    final link = MeshtasticSerialLink(
-      backend: LinuxSerialBackend(),
-      port: SerialPortInfo(name: path),
-    );
+    final link = MeshtasticSerialLink(backend: backend, port: port);
     addTearDown(link.dispose);
 
     await link.start();
