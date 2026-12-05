@@ -89,7 +89,6 @@ class LoraTransport implements Transport {
     _sink = sink;
     _linkState = link.state;
     _packetSub ??= link.inbound.listen(_onPacket);
-    _stateSub ??= link.states.listen(_onLinkState);
   }
 
   @override
@@ -101,6 +100,9 @@ class LoraTransport implements Transport {
     if (_disposed || _running) return;
     _running = true;
     _linkState = link.state;
+    // Track the link even when no sink is attached: `isRunning` is part of
+    // dispatch and must not depend on a consumer subscribing first.
+    _stateSub ??= link.states.listen(_onLinkState);
     _sweepTimer ??= Timer.periodic(_sweepInterval, (_) => _sweep());
     await link.start();
     _linkState = link.state;
