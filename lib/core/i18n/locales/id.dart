@@ -464,4 +464,8 @@ const Map<String, String> _id = {
       'Menunggu lawan bicara ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Soty akan mengirim begitu lawan bicara terjangkau.',
+  'Use radio (LoRa)': 'Gunakan radio (LoRa)',
+  'Always': 'Selalu',
+  'Not connected': 'Tidak terhubung',
+  'Connecting…': 'Menghubungkan…',
 };

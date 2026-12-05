@@ -28,6 +28,8 @@ import '../../core/security_limits.dart'
 import '../../core/storage/identity_dao.dart';
 import '../../core/storage/settings_dao.dart';
 import '../../core/transport/host/host_transport.dart';
+import '../../core/transport/lora/lora_link.dart';
+import '../../core/transport/lora/lora_transport.dart';
 import '../../core/transport/mesh/mesh_transport.dart';
 import '../../core/transport/p2p/p2p_transport.dart';
 import '../../core/update/release_notes.dart';
@@ -53,6 +55,13 @@ class SettingsScreen extends StatefulWidget {
   final SettingsDao? settingsDao;
   final P2PTransport? p2pTransport;
   final MeshTransport? meshTransport;
+
+  /// The live LoRa modem, when an endpoint was configured at startup.
+  final LoraTransport? loraTransport;
+
+  /// Rebuilds and restarts the LoRa transport after a settings change.
+  /// Returns the new instance (or null when no endpoint is configured).
+  final Future<LoraTransport?> Function()? onLoraSettingsChanged;
   final AppPrefs prefs;
 
   /// Live notifier, so a user whose banners never appear can see whether the
@@ -89,6 +98,8 @@ class SettingsScreen extends StatefulWidget {
     this.settingsDao,
     this.p2pTransport,
     this.meshTransport,
+    this.loraTransport,
+    this.onLoraSettingsChanged,
     this.notifications,
     this.update,
     this.releaseNotes,
@@ -111,6 +122,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final ValueNotifier<int> _liveConnections = ValueNotifier<int>(0);
   NotificationAvailability _notifications = NotificationAvailability.unknown;
   bool? _ignoringBatteryOptimizations;
+  LoraTransport? _loraTransport;
+  late bool _loraEnabled;
+  late LoraMode _loraMode;
 
   AppLockController get _appLock => widget.appLock;
 
@@ -123,6 +137,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _loraTransport = widget.loraTransport;
+    _loraEnabled = widget.prefs.loraEnabled;
+    _loraMode = widget.prefs.loraMode;
     _sub = widget.messenger.onChange.listen((_) {
       if (mounted) setState(() {});
     });
@@ -543,6 +560,91 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     p2p.maxActivePeers = value;
     await widget.settingsDao?.set('soty.maxActivePeers', '$value');
     if (mounted) setState(() {});
+  }
+
+  Future<void> _reloadLora() async {
+    final callback = widget.onLoraSettingsChanged;
+    if (callback == null) {
+      await _loraTransport?.setMode(
+        _loraEnabled ? _loraMode : LoraMode.off,
+      );
+      return;
+    }
+    final next = await callback();
+    if (!mounted) return;
+    setState(() => _loraTransport = next);
+  }
+
+  Future<void> _setLoraEnabled(bool value) async {
+    await widget.prefs.setLoraEnabled(value);
+    if (!mounted) return;
+    setState(() => _loraEnabled = value);
+    await _reloadLora();
+  }
+
+  Future<void> _setLoraMode(LoraMode? mode) async {
+    if (mode == null || mode == _loraMode) return;
+    await widget.prefs.setLoraMode(mode);
+    if (!mounted) return;
+    setState(() => _loraMode = mode);
+    await _reloadLora();
+  }
+
+  Future<void> _editLoraHost() async {
+    var value = widget.prefs.loraHost;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(SotyL10n.tr(ctx, 'Host')),
+        content: TextFormField(
+          initialValue: widget.prefs.loraHost,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '192.168.1.100:4403',
+          ),
+          onChanged: (text) => value = text,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(SotyL10n.tr(ctx, 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(value),
+            child: Text(SotyL10n.tr(ctx, 'Save')),
+          ),
+        ],
+      ),
+    );
+    if (result != null) await _saveLoraHost(result);
+  }
+
+  Future<void> _saveLoraHost(String value) async {
+    await widget.prefs.setLoraHost(value);
+    if (!mounted) return;
+    setState(() {});
+    await _reloadLora();
+  }
+
+  String _loraModeLabel(BuildContext context, LoraMode mode) {
+    return switch (mode) {
+      LoraMode.off => SotyL10n.tr(context, 'Off'),
+      LoraMode.fallback => SotyL10n.tr(context, 'Automatic fallback'),
+      LoraMode.always => SotyL10n.tr(context, 'Always'),
+    };
+  }
+
+  String _loraStatusText(BuildContext context, LoraLinkState state) {
+    if (!_loraEnabled) return SotyL10n.tr(context, 'Off');
+    if (_loraTransport == null) {
+      return SotyL10n.tr(context, 'Not connected');
+    }
+    return switch (state) {
+      LoraLinkState.ready => SotyL10n.tr(context, 'Connected'),
+      LoraLinkState.connecting ||
+      LoraLinkState.configuring => SotyL10n.tr(context, 'Connecting…'),
+      LoraLinkState.disconnected => SotyL10n.tr(context, 'Not connected'),
+    };
   }
 
   Future<void> _pickRetention() async {
@@ -994,6 +1096,93 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   ),
                   trailing: const Icon(Icons.tune),
                   onTap: () => unawaited(_setActivePeers()),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(tr('Radio'), style: theme.textTheme.titleSmall),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.cell_tower),
+                  title: Text(tr('Use radio (LoRa)')),
+                  subtitle: _loraTransport == null
+                      ? Text(tr('Not connected'))
+                      : StreamBuilder<LoraLinkState>(
+                          stream: _loraTransport!.link.states,
+                          initialData: _loraTransport!.link.state,
+                          builder: (context, snapshot) => Text(
+                            _loraStatusText(
+                              context,
+                              snapshot.data ?? LoraLinkState.disconnected,
+                            ),
+                          ),
+                        ),
+                  value: _loraEnabled,
+                  onChanged: (value) => unawaited(_setLoraEnabled(value)),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.settings_input_antenna),
+                  title: Text(tr('Radio')),
+                  subtitle: _loraTransport == null
+                      ? Text(tr('Not connected'))
+                      : StreamBuilder<LoraLinkState>(
+                          stream: _loraTransport!.link.states,
+                          initialData: _loraTransport!.link.state,
+                          builder: (context, snapshot) => Text(
+                            '${tr('Host')}: ${_loraTransport!.link.describe} · '
+                            '${_loraStatusText(
+                              context,
+                              snapshot.data ?? LoraLinkState.disconnected,
+                            )}',
+                          ),
+                        ),
+                  trailing: Text(
+                    _loraTransport == null
+                        ? '—'
+                        : '${_loraTransport!.status.sentFragments}/'
+                            '${_loraTransport!.status.receivedFragments}',
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.alt_route),
+                  title: Text(tr('Automatic fallback')),
+                  subtitle: Text(_loraModeLabel(context, _loraMode)),
+                  trailing: PopupMenuButton<LoraMode>(
+                    initialValue: _loraMode,
+                    icon: const Icon(Icons.tune),
+                    onSelected: (mode) => unawaited(_setLoraMode(mode)),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: LoraMode.off,
+                        child: Text(tr('Off')),
+                      ),
+                      PopupMenuItem(
+                        value: LoraMode.fallback,
+                        child: Text(tr('Automatic fallback')),
+                      ),
+                      PopupMenuItem(
+                        value: LoraMode.always,
+                        child: Text(tr('Always')),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.dns_outlined),
+                  title: Text(tr('Host')),
+                  subtitle: Text(
+                    widget.prefs.loraHost.isEmpty
+                        ? tr('Not connected')
+                        : widget.prefs.loraHost,
+                  ),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: () => unawaited(_editLoraHost()),
                 ),
               ],
             ),

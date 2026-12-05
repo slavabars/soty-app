@@ -512,4 +512,8 @@ const Map<String, String> _ru = {
       'Ожидание получателя ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Soty отправит, как только получатель станет доступен.',
+  'Use radio (LoRa)': 'Использовать радио (LoRa)',
+  'Always': 'Всегда',
+  'Not connected': 'Нет подключения',
+  'Connecting…': 'Подключение…',
 };

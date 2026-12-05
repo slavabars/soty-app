@@ -352,13 +352,17 @@ class EnvelopeProcessor implements EnvelopeSink {
       // Strict preference: a direct libp2p stream first, then the offline
       // mesh, and only then the relay's live (never stored) forward. Sending
       // in parallel would put every media slice on the relay even when the
-      // peers can reach each other directly.
-      final byName = {for (final t in running) t.name: t};
+      // peers can reach each other directly. A fallback transport (LoRa in
+      // fallback mode) is a broadcast and can never promise a direct slice.
+      final directRunning = running
+          .where((t) => !(t is FallbackTransport && t.isFallback))
+          .toList();
+      final byName = {for (final t in directRunning) t.name: t};
       const known = ['p2p', 'mesh', 'host'];
       final ordered = <Transport>[
         for (final name in known)
           if (byName[name] != null) byName[name]!,
-        for (final t in running)
+        for (final t in directRunning)
           if (!known.contains(t.name)) t,
       ];
       for (final transport in ordered) {
@@ -425,7 +429,26 @@ class EnvelopeProcessor implements EnvelopeSink {
       }
     }
 
-    await Future.wait([for (final transport in running) deliver(transport)]);
+    final primary = <Transport>[];
+    final fallback = <Transport>[];
+    for (final transport in running) {
+      if (transport is FallbackTransport && transport.isFallback) {
+        fallback.add(transport);
+      } else {
+        primary.add(transport);
+      }
+    }
+    final firstWave = primary.isEmpty ? fallback : primary;
+    await Future.wait([for (final transport in firstWave) deliver(transport)]);
+    if (acceptedNow.isEmpty && primary.isNotEmpty && fallback.isNotEmpty) {
+      debugPrint(
+        '[dispatch] no primary accepted; trying '
+        '${fallback.map((t) => t.name).join(',')}',
+      );
+      await Future.wait([
+        for (final transport in fallback) deliver(transport),
+      ]);
+    }
     final accepted = List<Channel>.of(acceptedNow);
     debugPrint(
       '[dispatch] env=${envelope.id} '

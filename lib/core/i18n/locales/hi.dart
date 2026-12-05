@@ -463,4 +463,8 @@ const Map<String, String> _hi = {
       'साथी की प्रतीक्षा ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'साथी के पहुँचते ही Soty इसे भेज देगा।',
+  'Use radio (LoRa)': 'रेडियो (LoRa) का उपयोग करें',
+  'Always': 'हमेशा',
+  'Not connected': 'कनेक्ट नहीं है',
+  'Connecting…': 'कनेक्ट हो रहा है…',
 };

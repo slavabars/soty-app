@@ -477,4 +477,8 @@ const Map<String, String> _es = {
       'Esperando al contacto ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Soty lo enviará en cuanto el contacto esté disponible.',
+  'Use radio (LoRa)': 'Usar radio (LoRa)',
+  'Always': 'Siempre',
+  'Not connected': 'No conectado',
+  'Connecting…': 'Conectando…',
 };

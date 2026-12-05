@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -10,8 +9,21 @@ import '../../../models/peer.dart';
 import '../../security_limits.dart' as limits;
 import '../../util/capped_set.dart';
 import '../transport.dart';
+import 'lora_codec.dart';
 import 'lora_fragment.dart';
 import 'lora_link.dart';
+
+/// How a running LoRa transport participates in dispatch.
+enum LoraMode {
+  /// Radio is off: the link is stopped and nothing is sent.
+  off,
+
+  /// Radio is tried only when no primary transport accepted the envelope.
+  fallback,
+
+  /// Radio is tried in parallel with every other running transport.
+  always,
+}
 
 /// LoRa transport: fragments one Soty envelope into Meshtastic `PRIVATE_APP`
 /// payloads and reassembles envelopes heard on the radio.
@@ -20,13 +32,15 @@ import 'lora_link.dart';
 /// `directOnly` send is refused because the radio cannot promise a particular
 /// recipient heard it. Authenticity still comes from the envelope signature,
 /// never from the Meshtastic node number.
-class LoraTransport implements Transport {
+class LoraTransport implements FallbackTransport {
   LoraTransport({
     required this.link,
+    LoraMode mode = LoraMode.fallback,
     Duration assemblyTtl = limits.loraAssemblyTtl,
     Duration sweepInterval = limits.loraAssemblySweep,
     int Function()? messageId,
-  }) : _assemblyTtl = assemblyTtl,
+  }) : _mode = mode,
+       _assemblyTtl = assemblyTtl,
        _sweepInterval = sweepInterval,
        _messageId = messageId;
 
@@ -34,6 +48,7 @@ class LoraTransport implements Transport {
   final Duration _assemblyTtl;
   final Duration _sweepInterval;
   final int Function()? _messageId;
+  LoraMode _mode;
 
   final CappedSet<String> _seenIds = CappedSet<String>();
   final CappedSet<String> _completedAssemblies = CappedSet<String>();
@@ -68,7 +83,13 @@ class LoraTransport implements Transport {
   );
 
   @override
-  bool get isRunning => _running && _linkState == LoraLinkState.ready;
+  bool get isRunning =>
+      _running && _mode != LoraMode.off && _linkState == LoraLinkState.ready;
+
+  LoraMode get mode => _mode;
+
+  @override
+  bool get isFallback => _mode == LoraMode.fallback;
 
   @override
   Stream<DtmPeer> get peers => _peers.stream;
@@ -104,8 +125,26 @@ class LoraTransport implements Transport {
     // dispatch and must not depend on a consumer subscribing first.
     _stateSub ??= link.states.listen(_onLinkState);
     _sweepTimer ??= Timer.periodic(_sweepInterval, (_) => _sweep());
-    await link.start();
-    _linkState = link.state;
+    if (_mode != LoraMode.off) {
+      await link.start();
+      _linkState = link.state;
+    }
+  }
+
+  /// Applies a settings change without recreating the transport. Turning the
+  /// radio off stops the link; turning fallback/always back on reconnects.
+  Future<void> setMode(LoraMode mode) async {
+    if (_mode == mode) return;
+    _mode = mode;
+    if (mode == LoraMode.off) {
+      await link.stop();
+      _linkState = LoraLinkState.disconnected;
+      return;
+    }
+    if (_running && !link.isReady) {
+      await link.start();
+      _linkState = link.state;
+    }
   }
 
   @override
@@ -128,7 +167,7 @@ class LoraTransport implements Transport {
 
     final Uint8List encoded;
     try {
-      encoded = Uint8List.fromList(utf8.encode(envelope.encode()));
+      encoded = LoraEnvelopeCodec.encode(envelope);
     } catch (_) {
       return null;
     }
@@ -214,16 +253,9 @@ class LoraTransport implements Transport {
     _assemblies.remove(key);
     _completedAssemblies.add(key);
 
-    final String raw;
-    try {
-      raw = utf8.decode(bytes);
-    } catch (_) {
-      _drop();
-      return;
-    }
     final Envelope envelope;
     try {
-      envelope = Envelope.decode(raw, maxBytes: limits.maxLoraAssemblyBytes);
+      envelope = LoraEnvelopeCodec.decode(bytes);
     } catch (_) {
       _drop();
       return;

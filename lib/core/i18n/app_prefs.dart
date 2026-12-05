@@ -8,6 +8,7 @@ import '../security_limits.dart'
 import '../storage/settings_dao.dart';
 import '../transport/host/host_transport.dart'
     show RelayMode, relayModeSettingsKey;
+import '../transport/lora/lora_transport.dart' show LoraMode;
 import 'soty_l10n.dart';
 
 /// Persisted app preferences: language, color theme and message retention.
@@ -26,6 +27,9 @@ class AppPrefs extends ChangeNotifier {
   static const String sendOnEnterKey = 'soty.sendOnEnter';
   static const String readReceiptsKey = 'soty.readReceipts';
   static const String emojiRecentsKey = 'soty.emojiRecents';
+  static const String loraEnabledKey = 'soty.lora.enabled';
+  static const String loraModeKey = 'soty.lora.mode';
+  static const String loraHostKey = 'soty.lora.host';
 
   final List<Locale> Function() _systemLocales;
   SettingsDao? _settings;
@@ -37,6 +41,9 @@ class AppPrefs extends ChangeNotifier {
   bool _sendOnEnter = true;
   bool _readReceipts = true;
   RelayMode _relayMode = RelayMode.manual;
+  bool _loraEnabled = false;
+  LoraMode _loraMode = LoraMode.fallback;
+  String _loraHost = '';
   List<String> _emojiRecents = const [];
 
   Locale get locale => _locale;
@@ -67,6 +74,16 @@ class AppPrefs extends ChangeNotifier {
 
   /// The most recently used emoji, newest first, for the picker's recents row.
   List<String> get emojiRecents => List.unmodifiable(_emojiRecents);
+
+  /// Whether the optional LoRa modem is enabled. Off by default.
+  bool get loraEnabled => _loraEnabled;
+
+  /// `off`/`fallback`/`always`; fallback is the safe default.
+  LoraMode get loraMode => _loraMode;
+
+  /// `host:port` of the Meshtastic node or the USB gateway. Empty means no
+  /// device is configured.
+  String get loraHost => _loraHost;
 
   /// Binds the persistence backend once the database is open.
   void attach(SettingsDao settings) => _settings = settings;
@@ -109,6 +126,13 @@ class AppPrefs extends ChangeNotifier {
       (mode) => mode.name == relayModeRaw,
       orElse: () => RelayMode.manual,
     );
+    _loraEnabled = await settings.get(loraEnabledKey) == 'true';
+    final loraModeRaw = await settings.get(loraModeKey);
+    _loraMode = LoraMode.values.firstWhere(
+      (mode) => mode.name == loraModeRaw,
+      orElse: () => LoraMode.fallback,
+    );
+    _loraHost = (await settings.get(loraHostKey) ?? '').trim();
     _emojiRecents = _parseRecents(await settings.get(emojiRecentsKey));
     notifyListeners();
   }
@@ -190,6 +214,24 @@ class AppPrefs extends ChangeNotifier {
     _relayMode = mode;
     notifyListeners();
     await _settings?.set(relayModeSettingsKey, mode.name);
+  }
+
+  Future<void> setLoraEnabled(bool value) async {
+    _loraEnabled = value;
+    notifyListeners();
+    await _settings?.set(loraEnabledKey, '$value');
+  }
+
+  Future<void> setLoraMode(LoraMode mode) async {
+    _loraMode = mode;
+    notifyListeners();
+    await _settings?.set(loraModeKey, mode.name);
+  }
+
+  Future<void> setLoraHost(String host) async {
+    _loraHost = host.trim();
+    notifyListeners();
+    await _settings?.set(loraHostKey, _loraHost);
   }
 
   /// Records [emoji] as the most recently used one: it moves to the front,

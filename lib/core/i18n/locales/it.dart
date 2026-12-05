@@ -469,4 +469,8 @@ const Map<String, String> _it = {
       'In attesa del contatto ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Soty lo invierà appena il contatto sarà raggiungibile.',
+  'Use radio (LoRa)': 'Usa radio (LoRa)',
+  'Always': 'Sempre',
+  'Not connected': 'Non connesso',
+  'Connecting…': 'Connessione…',
 };

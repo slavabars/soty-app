@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dtm_app/core/crypto/envelope_crypto.dart';
 import 'package:dtm_app/core/crypto/keypair.dart';
 import 'package:dtm_app/core/security_limits.dart';
+import 'package:dtm_app/core/transport/lora/lora_codec.dart';
 import 'package:dtm_app/core/transport/lora/lora_fragment.dart';
 import 'package:dtm_app/core/transport/lora/lora_link.dart';
 import 'package:dtm_app/core/transport/lora/lora_transport.dart';
@@ -156,6 +156,33 @@ void main() {
     });
   });
 
+  group('mode', () {
+    test('off keeps the link stopped, fallback starts it', () async {
+      final link = FakeLoraLink();
+      final transport = LoraTransport(link: link, mode: LoraMode.off);
+      addTearDown(transport.dispose);
+      await transport.start(
+        myEdPubKey: 'ed',
+        myXPubKey: 'x',
+        displayName: 'Me',
+      );
+      expect(transport.isRunning, isFalse);
+      expect(link.state, LoraLinkState.disconnected);
+
+      await transport.setMode(LoraMode.fallback);
+      expect(transport.isFallback, isTrue);
+      expect(transport.isRunning, isTrue);
+
+      await transport.setMode(LoraMode.always);
+      expect(transport.isFallback, isFalse);
+      expect(transport.isRunning, isTrue);
+
+      await transport.setMode(LoraMode.off);
+      expect(transport.isRunning, isFalse);
+      expect(link.state, LoraLinkState.disconnected);
+    });
+  });
+
   group('send', () {
     test('splits a long envelope into bounded fragments', () async {
       final (transport, link, _) = await makeTransport();
@@ -180,7 +207,7 @@ void main() {
       for (final raw in link.sent) {
         assembly.add(LoraFragment.parse(raw));
       }
-      expect(assembly.assemble(), utf8.encode(longEnvelope.encode()));
+      expect(assembly.assemble(), LoraEnvelopeCodec.encode(longEnvelope));
     });
 
     test('dedups by envelope id', () async {

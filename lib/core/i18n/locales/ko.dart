@@ -453,4 +453,8 @@ const Map<String, String> _ko = {
       '상대를 기다리는 중 ({n})',
   'Soty will send it as soon as the peer is reachable.':
       '상대에게 닿는 즉시 Soty가 보냅니다.',
+  'Use radio (LoRa)': '무전기(LoRa) 사용',
+  'Always': '항상',
+  'Not connected': '연결되지 않음',
+  'Connecting…': '연결 중…',
 };

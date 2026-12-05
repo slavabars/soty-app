@@ -20,6 +20,8 @@ import 'package:dtm_app/core/storage/settings_dao.dart';
 import 'package:dtm_app/core/sync/envelope_processor.dart';
 import 'package:dtm_app/core/transport/host/host_transport.dart'
     show HostTransport, RelayMode;
+import 'package:dtm_app/core/transport/lora/lora_transport.dart'
+    show LoraMode, LoraTransport;
 import 'package:dtm_app/core/transport/mesh/mesh_transport.dart';
 import 'package:dtm_app/core/transport/p2p/p2p_transport.dart';
 import 'package:dtm_app/core/transport/transport.dart';
@@ -627,6 +629,7 @@ void main() {
     Future<void> pumpSettings(
       WidgetTester tester, {
       MeshTransport? meshTransport,
+      Future<LoraTransport?> Function()? onLora,
     }) async {
       final keyPair = await DtmKeyPair.generate();
       final identity = IdentityController(IdentityDao(db));
@@ -659,15 +662,17 @@ void main() {
               appLock: lock,
               prefs: prefs,
               meshTransport: meshTransport,
+              onLoraSettingsChanged: onLora,
             ),
           ),
         ),
       );
     }
 
-Future<void> pumpTallSettings(
+    Future<void> pumpTallSettings(
       WidgetTester tester, {
       MeshTransport? meshTransport,
+      Future<LoraTransport?> Function()? onLora,
     }) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -675,7 +680,11 @@ Future<void> pumpTallSettings(
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      await pumpSettings(tester, meshTransport: meshTransport);
+      await pumpSettings(
+        tester,
+        meshTransport: meshTransport,
+        onLora: onLora,
+      );
     }
 
     testWidgets('the mesh tile says a radio that never started is off',
@@ -692,6 +701,53 @@ Future<void> pumpTallSettings(
 
       expect(find.text('Mesh (BLE/Wi-Fi Direct)'), findsOneWidget);
       expect(find.text('Off'), findsOneWidget);
+    });
+
+    testWidgets('the radio switch asks main to rebuild the transport',
+        (tester) async {
+      var calls = 0;
+      await pumpTallSettings(
+        tester,
+        onLora: () async {
+          calls++;
+          return null;
+        },
+      );
+      await tester.scrollUntilVisible(find.text('Use radio (LoRa)'), 300);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Use radio (LoRa)'));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(prefs.loraEnabled, isTrue);
+    });
+
+    testWidgets('the radio card persists the switch, mode and host',
+        (tester) async {
+      await pumpTallSettings(tester);
+      await tester.scrollUntilVisible(find.text('Use radio (LoRa)'), 300);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Use radio (LoRa)'), findsOneWidget);
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Use radio (LoRa)'));
+      await tester.pumpAndSettle();
+      expect(prefs.loraEnabled, isTrue);
+
+      await tester.tap(find.byType(PopupMenuButton<LoraMode>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Always'));
+      await tester.pumpAndSettle();
+      expect(prefs.loraMode, LoraMode.always);
+
+      await tester.scrollUntilVisible(find.text('Host'), 300);
+      await tester.tap(find.text('Host'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        '192.168.1.100:4403',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(prefs.loraHost, '192.168.1.100:4403');
     });
 
     testWidgets('the mesh tile reports no transport at all', (tester) async {

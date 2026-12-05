@@ -6,6 +6,8 @@ import 'package:dtm_app/core/storage/database.dart';
 import 'package:dtm_app/core/storage/settings_dao.dart';
 import 'package:dtm_app/core/transport/host/host_transport.dart'
     show RelayMode, relayModeSettingsKey;
+import 'package:dtm_app/core/transport/lora/lora_transport.dart'
+    show LoraMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +22,9 @@ void main() {
       expect(prefs.background, isTrue);
       expect(prefs.sendOnEnter, isTrue);
       expect(prefs.relayMode, RelayMode.manual);
+      expect(prefs.loraEnabled, isFalse);
+      expect(prefs.loraMode, LoraMode.fallback);
+      expect(prefs.loraHost, isEmpty);
     });
 
     test('the first launch picks a supported system language', () async {
@@ -97,6 +102,26 @@ void main() {
       expect(restored.theme, SotyTheme.light);
       expect(restored.storeOutgoing, isTrue);
       expect(restored.relayMode, RelayMode.manual);
+    });
+
+    test('LoRa settings notify and survive a restart', () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final dao = SettingsDao(db);
+      final prefs = AppPrefs()..attach(dao);
+
+      await prefs.setLoraEnabled(true);
+      await prefs.setLoraMode(LoraMode.always);
+      await prefs.setLoraHost('  192.168.1.100:4403  ');
+      expect(await dao.get(AppPrefs.loraEnabledKey), 'true');
+      expect(await dao.get(AppPrefs.loraModeKey), 'always');
+      expect(await dao.get(AppPrefs.loraHostKey), '192.168.1.100:4403');
+
+      final restored = AppPrefs()..attach(SettingsDao(db));
+      await restored.load();
+      expect(restored.loraEnabled, isTrue);
+      expect(restored.loraMode, LoraMode.always);
+      expect(restored.loraHost, '192.168.1.100:4403');
     });
 
     test('load ignores unknown stored values', () async {

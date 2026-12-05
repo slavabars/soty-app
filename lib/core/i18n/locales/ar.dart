@@ -463,4 +463,8 @@ const Map<String, String> _ar = {
       'في انتظار الطرف الآخر ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'سيرسلها Soty بمجرد أن يصبح الطرف الآخر متاحًا.',
+  'Use radio (LoRa)': 'استخدام الراديو (LoRa)',
+  'Always': 'دائمًا',
+  'Not connected': 'غير متصل',
+  'Connecting…': 'جارٍ الاتصال…',
 };

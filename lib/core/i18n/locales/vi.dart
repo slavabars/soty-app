@@ -456,4 +456,8 @@ const Map<String, String> _vi = {
       'Đang chờ người nhận ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Soty sẽ gửi ngay khi người nhận liên lạc được.',
+  'Use radio (LoRa)': 'Dùng radio (LoRa)',
+  'Always': 'Luôn luôn',
+  'Not connected': 'Chưa kết nối',
+  'Connecting…': 'Đang kết nối…',
 };

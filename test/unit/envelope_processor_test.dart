@@ -819,6 +819,82 @@ void main() {
       expect(host.sent, hasLength(1));
     });
   });
+
+  group('LoRa fallback dispatch', () {
+    test('a primary acceptance skips LoRa', () async {
+      final primary = NamedTransport('host');
+      final lora = FallbackStub();
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor
+        ..registerTransport(primary)
+        ..registerTransport(lora);
+
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'radio fallback',
+      );
+      final outcome = await processor.redispatch(envelope);
+      expect(outcome.channels, [Channel.host]);
+      expect(lora.sent, isEmpty);
+    });
+
+    test('LoRa is used only when every primary misses', () async {
+      final primary = NamedTransport('host', accept: false);
+      final lora = FallbackStub();
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor
+        ..registerTransport(primary)
+        ..registerTransport(lora);
+
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'radio fallback',
+      );
+      final outcome = await processor.redispatch(envelope);
+      expect(outcome.channels, [Channel.lora]);
+      expect(lora.sent, [envelope.id]);
+    });
+
+    test('always mode runs LoRa in parallel with a primary', () async {
+      final primary = NamedTransport('host');
+      final lora = FallbackStub(isFallback: false);
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor
+        ..registerTransport(primary)
+        ..registerTransport(lora);
+
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'radio always',
+      );
+      final outcome = await processor.redispatch(envelope);
+      expect(outcome.channels, containsAll([Channel.host, Channel.lora]));
+      expect(lora.sent, [envelope.id]);
+    });
+
+    test('a direct-only slice never uses a fallback transport', () async {
+      final primary = NamedTransport('host', accept: false);
+      final lora = FallbackStub();
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor
+        ..registerTransport(primary)
+        ..registerTransport(lora);
+
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'direct slice',
+      );
+      await dao.insertIfAbsent(envelope, source: 'local', hops: 0);
+      await dao.markDirectOnly(envelope.id);
+      final outcome = await processor.redispatch(envelope);
+      expect(outcome.channels, isEmpty);
+      expect(lora.sent, isEmpty);
+    });
+  });
 }
 
 /// Minimal transport stub that records every envelope it is asked to send.
@@ -875,6 +951,32 @@ class HangingTransport extends RecordingTransport {
   Future<Channel?> send(Envelope envelope, {bool directOnly = false}) {
     attempts++;
     return Completer<Channel?>().future;
+  }
+}
+
+class FallbackStub extends RecordingTransport
+    implements FallbackTransport {
+  FallbackStub({this.accept = true, this.isFallback = true});
+
+  final bool accept;
+
+  @override
+  final bool isFallback;
+
+  @override
+  Channel get channel => Channel.lora;
+
+  @override
+  String get name => 'lora';
+
+  @override
+  Future<Channel?> send(
+    Envelope envelope, {
+    bool directOnly = false,
+  }) async {
+    if (!accept) return null;
+    sent.add(envelope.id);
+    return channel;
   }
 }
 

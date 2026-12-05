@@ -389,11 +389,13 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     return mergeAdvertisedAddrs(_lanAddrs.current, fromDefine);
   }
 
-  /// Builds the optional LoRa modem transport from `SOTY_LORA_HOST`. The
-  /// production switch and device card arrive with T-110; until then this is
-  /// an explicit development override and an empty value keeps radio off.
+  /// Builds the optional LoRa modem transport from `SOTY_LORA_HOST` (a
+  /// development override) or the persisted settings. An empty endpoint keeps
+  /// radio off; the mode is applied even when the switch is off so a later
+  /// toggle starts with the right behaviour.
   LoraTransport? _createLoraTransport() {
-    final raw = _loraHostDefine.trim();
+    final override = _loraHostDefine.trim();
+    final raw = override.isNotEmpty ? override : _prefs.loraHost.trim();
     if (raw.isEmpty) return null;
     final parts = raw.split(':');
     final host = parts.first.trim();
@@ -405,7 +407,43 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     }
     return LoraTransport(
       link: MeshtasticTcpLink(host: host, port: parsedPort ?? 4403),
+      mode: _prefs.loraMode,
     );
+  }
+
+  /// Rebuilds the LoRa transport after a settings change. Returns the new
+  /// instance so the settings card can show the live status; null means no
+  /// endpoint is configured.
+  Future<LoraTransport?> _applyLoraSettings() async {
+    final messenger = _messenger;
+    final keyPair = _keyPair;
+    final identity = _identity;
+    if (messenger == null || keyPair == null || identity == null) {
+      return _loraTransport;
+    }
+    final old = _loraTransport;
+    if (old != null) {
+      await old.stop();
+      await old.dispose();
+      _transports.remove(old);
+    }
+    final next = _createLoraTransport();
+    _loraTransport = next;
+    if (next == null) return null;
+    messenger.processor.registerTransport(next);
+    _transports.add(next);
+    if (_loraHostDefine.isNotEmpty || _prefs.loraEnabled) {
+      try {
+        await next.start(
+          myEdPubKey: await keyPair.ed25519PublicKeyHex,
+          myXPubKey: await keyPair.x25519PublicKeyHex,
+          displayName: identity.displayName,
+        );
+      } catch (e, stack) {
+        debugPrint('lora transport unavailable: $e\n$stack');
+      }
+    }
+    return next;
   }
 
   static String _shortenKey(String key) => key.length <= 16
@@ -641,7 +679,8 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         }
       }
       final activeLora = _loraTransport;
-      if (activeLora != null) {
+      if (activeLora != null &&
+          (_loraHostDefine.isNotEmpty || _prefs.loraEnabled)) {
         try {
           await activeLora.start(
             myEdPubKey: edPub,
@@ -1346,6 +1385,8 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
               releaseNotes: _releaseNotes,
               p2pTransport: _p2pTransport,
               meshTransport: _meshTransport,
+              loraTransport: _loraTransport,
+              onLoraSettingsChanged: _applyLoraSettings,
               notifications: _notificationService,
               prefs: _prefs,
               onIdentityRestored: _restartAfterRestore,

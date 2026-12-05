@@ -458,4 +458,8 @@ const Map<String, String> _bn = {
       'সহকর্মীর অপেক্ষায় ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'সহকর্মী পৌঁছালেই Soty এটি পাঠাবে।',
+  'Use radio (LoRa)': 'রেডিও (LoRa) ব্যবহার করুন',
+  'Always': 'সর্বদা',
+  'Not connected': 'সংযুক্ত নয়',
+  'Connecting…': 'সংযোগ হচ্ছে…',
 };

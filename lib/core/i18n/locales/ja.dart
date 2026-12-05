@@ -448,4 +448,8 @@ const Map<String, String> _ja = {
       '相手を待っています（{n}）',
   'Soty will send it as soon as the peer is reachable.':
       '相手に到達でき次第 Soty が送信します。',
+  'Use radio (LoRa)': '無線 (LoRa) を使用',
+  'Always': '常に',
+  'Not connected': '未接続',
+  'Connecting…': '接続中…',
 };

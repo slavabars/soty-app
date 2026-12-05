@@ -424,4 +424,8 @@ const Map<String, String> _zh = {
   'Waiting for the peer ({n})':
       '等待对方（{n}）',
   'Soty will send it as soon as the peer is reachable.': '对方可达后 Soty 会立即发送。',
+  'Use radio (LoRa)': '使用无线电 (LoRa)',
+  'Always': '始终',
+  'Not connected': '未连接',
+  'Connecting…': '连接中…',
 };

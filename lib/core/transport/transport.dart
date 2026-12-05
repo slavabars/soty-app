@@ -117,6 +117,14 @@ abstract class Transport {
   void setEnvelopeSink(EnvelopeSink sink);
 }
 
+/// A transport that is only tried after no primary transport accepted an
+/// envelope within the dispatch window. The classic case is LoRa in
+/// `fallback` mode: a message goes to the radio only when p2p, mesh and every
+/// relay all missed it.
+abstract class FallbackTransport implements Transport {
+  bool get isFallback;
+}
+
 /// Transport that exposes a synchronous peer-import method (QR / paste).
 abstract class PeerImportable {
   void importPeer(DtmPeer peer);

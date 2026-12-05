@@ -459,4 +459,8 @@ const Map<String, String> _tr = {
       'Karşı taraf bekleniyor ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Karşı taraf ulaşılabilir olur olmaz Soty gönderir.',
+  'Use radio (LoRa)': 'Radyoyu kullan (LoRa)',
+  'Always': 'Her zaman',
+  'Not connected': 'Bağlı değil',
+  'Connecting…': 'Bağlanıyor…',
 };

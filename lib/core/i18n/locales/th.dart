@@ -449,4 +449,8 @@ const Map<String, String> _th = {
       'กำลังรอคู่สนทนา ({n})',
   'Soty will send it as soon as the peer is reachable.':
       'Soty จะส่งทันทีที่ติดต่อคู่สนทนาได้',
+  'Use radio (LoRa)': 'ใช้วิทยุ (LoRa)',
+  'Always': 'เสมอ',
+  'Not connected': 'ไม่ได้เชื่อมต่อ',
+  'Connecting…': 'กำลังเชื่อมต่อ…',
 };
