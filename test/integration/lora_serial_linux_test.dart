@@ -5,15 +5,15 @@ import 'package:dtm_app/core/transport/lora/lora_link.dart';
 import 'package:dtm_app/core/transport/lora/serial_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Real Linux serial backend over a PTY. The PTY master is driven by
-/// `tool`-side Python during the hardware run; without `SOTY_TEST_TTY` this
-/// test is a no-op so ordinary CI does not need a serial device.
+/// Real Linux serial backend on a physical `/dev/ttyACM*`. Without
+/// `SOTY_TEST_SERIAL=1` (or an explicit `SOTY_TEST_TTY`) this test is a no-op
+/// so ordinary CI does not need a serial device.
 ///
 /// Run with:
 ///   LIBSERIALPORT_PATH=/tmp/libserialport.so SOTY_TEST_TTY=/dev/pts/N \
 ///     flutter test test/integration/lora_serial_linux_test.dart
 void main() {
-  test('Linux serial backend completes config and sends over a PTY', () async {
+  test('Linux serial backend completes config and sends', () async {
     final path = Platform.environment['SOTY_TEST_TTY'];
     if (path == null && Platform.environment['SOTY_TEST_SERIAL'] != '1') {
       return;

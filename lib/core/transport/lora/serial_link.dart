@@ -118,14 +118,14 @@ class LinuxSerialBackend implements SerialBackend {
       ..parity = SerialPortParity.none
       ..stopBits = 1;
     try {
+      // The SerialPort takes ownership of the config and disposes it with the
+      // port; disposing it here would double free the native struct.
       serial.config = config;
     } catch (error) {
-      config.dispose();
       serial.close();
       serial.dispose();
       throw LoraLinkException('cannot configure the serial port: $error');
     }
-    config.dispose();
     return _LinuxSerialConnection(serial, port.name);
   }
 }
