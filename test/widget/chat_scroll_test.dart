@@ -1,11 +1,50 @@
 import 'package:dtm_app/core/i18n/app_prefs.dart';
-import 'package:dtm_app/core/transport/transport.dart' show Channel;
+import 'package:dtm_app/core/transport/transport.dart'
+    show Channel, Transport, TransportCapabilities, EnvelopeSink;
+import 'package:dtm_app/models/envelope.dart';
 import 'package:dtm_app/models/message_status.dart';
+import 'package:dtm_app/models/peer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_fixture.dart';
+
+class _RunningTransport implements Transport {
+  _RunningTransport(this.channel);
+
+  @override
+  final Channel channel;
+
+  @override
+  String get name => channel.wireName;
+
+  @override
+  TransportCapabilities get capabilities => const TransportCapabilities();
+
+  @override
+  bool get isRunning => true;
+
+  @override
+  Stream<DtmPeer> get peers => const Stream.empty();
+
+  @override
+  void setEnvelopeSink(EnvelopeSink sink) {}
+
+  @override
+  Future<void> start({
+    required String myEdPubKey,
+    required String myXPubKey,
+    required String displayName,
+  }) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async =>
+      null;
+}
 
 /// How many inbound messages it takes to overflow the 800x600 test viewport.
 /// The bubbles are one line each, so 40 is comfortably past the fold.
@@ -386,6 +425,50 @@ void main() {
 
     expect(find.byIcon(Icons.schedule), findsOneWidget);
     expect(find.byTooltip('Sending'), findsOneWidget);
+  });
+
+  testWidgets('a queued bubble cycles the running channels', (tester) async {
+    final f = await makeFixture(
+      transports: <Transport>[
+        _RunningTransport(Channel.p2p),
+        _RunningTransport(Channel.lora),
+      ],
+    );
+    await f.controller.sendText(recipientPubKey: f.peerX, plaintext: 'hi');
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byIcon(Icons.link), findsOneWidget);
+    expect(find.byIcon(Icons.schedule), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byIcon(Icons.cell_tower), findsOneWidget);
+  });
+
+  testWidgets('disableAnimations keeps the static schedule icon',
+      (tester) async {
+    final f = await makeFixture(
+      transports: <Transport>[
+        _RunningTransport(Channel.p2p),
+        _RunningTransport(Channel.lora),
+      ],
+    );
+    await f.controller.sendText(recipientPubKey: f.peerX, plaintext: 'hi');
+    await tester.pumpWidget(
+      wrap(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: chat(f),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byIcon(Icons.schedule), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byIcon(Icons.schedule), findsOneWidget);
   });
 
   testWidgets('an outgoing bubble names the channel that carried it', (

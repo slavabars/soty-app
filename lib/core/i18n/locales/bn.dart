@@ -462,4 +462,5 @@ const Map<String, String> _bn = {
   'Always': 'সর্বদা',
   'Not connected': 'সংযুক্ত নয়',
   'Connecting…': 'সংযোগ হচ্ছে…',
+  'Waiting for network': 'নেটওয়ার্কের অপেক্ষায়',
 };

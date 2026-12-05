@@ -453,4 +453,5 @@ const Map<String, String> _th = {
   'Always': 'เสมอ',
   'Not connected': 'ไม่ได้เชื่อมต่อ',
   'Connecting…': 'กำลังเชื่อมต่อ…',
+  'Waiting for network': 'กำลังรอเครือข่าย',
 };

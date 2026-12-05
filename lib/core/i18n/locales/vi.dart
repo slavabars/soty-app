@@ -460,4 +460,5 @@ const Map<String, String> _vi = {
   'Always': 'Luôn luôn',
   'Not connected': 'Chưa kết nối',
   'Connecting…': 'Đang kết nối…',
+  'Waiting for network': 'Đang chờ mạng',
 };

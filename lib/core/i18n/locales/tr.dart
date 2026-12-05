@@ -463,4 +463,5 @@ const Map<String, String> _tr = {
   'Always': 'Her zaman',
   'Not connected': 'Bağlı değil',
   'Connecting…': 'Bağlanıyor…',
+  'Waiting for network': 'Ağ bekleniyor',
 };

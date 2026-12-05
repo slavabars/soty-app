@@ -483,4 +483,5 @@ const Map<String, String> _fr = {
   'Always': 'Toujours',
   'Not connected': 'Non connecté',
   'Connecting…': 'Connexion…',
+  'Waiting for network': 'En attente du réseau',
 };

@@ -467,4 +467,5 @@ const Map<String, String> _hi = {
   'Always': 'हमेशा',
   'Not connected': 'कनेक्ट नहीं है',
   'Connecting…': 'कनेक्ट हो रहा है…',
+  'Waiting for network': 'नेटवर्क की प्रतीक्षा',
 };

@@ -428,4 +428,5 @@ const Map<String, String> _zh = {
   'Always': '始终',
   'Not connected': '未连接',
   'Connecting…': '连接中…',
+  'Waiting for network': '等待网络',
 };

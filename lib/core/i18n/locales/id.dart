@@ -468,4 +468,5 @@ const Map<String, String> _id = {
   'Always': 'Selalu',
   'Not connected': 'Tidak terhubung',
   'Connecting…': 'Menghubungkan…',
+  'Waiting for network': 'Menunggu jaringan',
 };

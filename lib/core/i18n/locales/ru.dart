@@ -516,4 +516,5 @@ const Map<String, String> _ru = {
   'Always': 'Всегда',
   'Not connected': 'Нет подключения',
   'Connecting…': 'Подключение…',
+  'Waiting for network': 'Ожидание сети',
 };

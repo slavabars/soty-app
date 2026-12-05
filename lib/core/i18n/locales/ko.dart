@@ -457,4 +457,5 @@ const Map<String, String> _ko = {
   'Always': '항상',
   'Not connected': '연결되지 않음',
   'Connecting…': '연결 중…',
+  'Waiting for network': '네트워크 대기 중',
 };

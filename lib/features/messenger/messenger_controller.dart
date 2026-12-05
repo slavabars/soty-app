@@ -550,6 +550,12 @@ class MessengerController {
   /// The transports the app runs on (mesh, p2p, and any relay hosts).
   List<Transport> get transports => List.unmodifiable(_transports);
 
+  /// Whether any live channel can carry a media container or file slice. When
+  /// only the text-only LoRa radio is up, the UI shows a "waiting for
+  /// network" chip instead of an endless progress spinner.
+  bool get hasMediaCapableChannel =>
+      _transports.any((t) => t.isRunning && t.capabilities.media);
+
   /// Contacts the user can write to: explicitly imported peers plus anyone a
   /// 1:1 conversation exists with. Directory peers learned from trackers stay
   /// out of this list (but remain dialable/attributable).

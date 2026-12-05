@@ -87,6 +87,13 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Debounce for persisting the composer as a draft.
   Timer? _draftTimer;
 
+  /// One screen-wide ticker cycles the channels a queued message is actually
+  /// tried on. Bubbles share the phase; there is never a timer per bubble.
+  Timer? _queueIconTimer;
+  List<Channel> _queueChannels = const <Channel>[];
+  int _queueIconPhase = 0;
+  bool _animationsDisabled = false;
+
   final ScrollController _scroll = ScrollController();
   final GlobalKey _anchorKey = GlobalKey();
   List<UiMessage> _messages = const [];
@@ -262,12 +269,51 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _draftTimer?.cancel();
     _pendingTimer?.cancel();
+    _queueIconTimer?.cancel();
     unawaited(_persistDraft());
     _composer.removeListener(_onComposerTextChanged);
     _changes?.cancel();
     _scroll.dispose();
     widget.messenger.clearVisibleConversation(widget.conversationId);
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animationsDisabled = MediaQuery.of(context).disableAnimations;
+    _syncQueueIconAnimation();
+  }
+
+  void _syncQueueIconAnimation() {
+    final running = widget.messenger.transports
+        .where((transport) => transport.isRunning)
+        .map((transport) => transport.channel)
+        .toList(growable: false);
+    _queueChannels = _animationsDisabled ? const <Channel>[] : running;
+    final hasQueued = _messages.any(
+      (message) =>
+          message.outgoing && message.status == MessageStatus.queued,
+    );
+    final animate = !_animationsDisabled &&
+        hasQueued &&
+        _queueChannels.length > 1;
+    if (!animate) {
+      _queueIconTimer?.cancel();
+      _queueIconTimer = null;
+      if (_queueIconPhase != 0) _queueIconPhase = 0;
+      return;
+    }
+    _queueIconTimer ??= Timer.periodic(
+      const Duration(milliseconds: 900),
+      (_) {
+        if (!mounted || _queueChannels.isEmpty) return;
+        setState(() {
+          _queueIconPhase =
+              (_queueIconPhase + 1) % _queueChannels.length;
+        });
+      },
+    );
   }
 
   Future<void> _reload({bool follow = false}) async {
@@ -344,6 +390,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _renderedTitle = title;
         _loading = false;
       });
+      _syncQueueIconAnimation();
     } else if (_loading) {
       setState(() => _loading = false);
     }
@@ -1991,6 +2038,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                 : null,
                             onSotyLink: widget.onSotyLink,
                             onDownload: widget.messenger.startTransferDownload,
+                            mediaCapable:
+                                widget.messenger.hasMediaCapableChannel,
+                            queueChannels: _queueChannels,
+                            queuePhase: _queueIconPhase,
                             newPlayer: _media.newPlayer,
                           );
                           return i == _anchorItem
@@ -2119,6 +2170,15 @@ class _MessageBubble extends StatelessWidget {
   /// Starts an explicit download of a large transfer the user tapped.
   final Future<void> Function(String transferId)? onDownload;
 
+  /// Whether a live channel can carry media at all. With only the text radio
+  /// up, an inbound file shows a waiting chip instead of a spinner.
+  final bool mediaCapable;
+
+  /// Running channels a queued message is actually tried on, plus the shared
+  /// animation phase from [ChatScreen].
+  final List<Channel> queueChannels;
+  final int queuePhase;
+
   /// Builds the player a voice note bubble owns.
   final VoicePlayer Function() newPlayer;
 
@@ -2127,6 +2187,9 @@ class _MessageBubble extends StatelessWidget {
     this.senderLabel,
     this.onSotyLink,
     this.onDownload,
+    this.mediaCapable = true,
+    this.queueChannels = const <Channel>[],
+    this.queuePhase = 0,
     required this.newPlayer,
   });
 
@@ -2172,9 +2235,10 @@ class _MessageBubble extends StatelessWidget {
             if (message.media != null)
               MediaBubble(media: message.media!, newPlayer: newPlayer)
             else if (message.transfer != null)
-              _TransferBubble(
+              TransferBubble(
                 transfer: message.transfer!,
                 onDownload: onDownload,
+                mediaCapable: mediaCapable,
               )
             else
               LinkifiedText(
@@ -2192,7 +2256,11 @@ class _MessageBubble extends StatelessWidget {
                   if (message.channels.isNotEmpty && message.status != null)
                     const SizedBox(width: 4),
                   if (message.status != null)
-                    _StatusTick(status: message.status!),
+                    _StatusTick(
+                      status: message.status!,
+                      channels: queueChannels,
+                      phase: queuePhase,
+                    ),
                 ],
               ),
           ],
@@ -2257,8 +2325,14 @@ class _QuotePlaque extends StatelessWidget {
 /// accent color once read.
 class _StatusTick extends StatelessWidget {
   final MessageStatus status;
+  final List<Channel> channels;
+  final int phase;
 
-  const _StatusTick({required this.status});
+  const _StatusTick({
+    required this.status,
+    this.channels = const <Channel>[],
+    this.phase = 0,
+  });
 
   static const Map<MessageStatus, IconData> _icons = {
     MessageStatus.queued: Icons.schedule,
@@ -2266,6 +2340,13 @@ class _StatusTick extends StatelessWidget {
     MessageStatus.delivered: Icons.done_all,
     MessageStatus.read: Icons.done_all,
   };
+
+  IconData get _icon {
+    if (status == MessageStatus.queued && channels.isNotEmpty) {
+      return _channelIcon(channels[phase % channels.length]);
+    }
+    return _icons[status]!;
+  }
 
   static String _label(MessageStatus status) => switch (status) {
         MessageStatus.queued => 'Sending',
@@ -2284,12 +2365,19 @@ class _StatusTick extends StatelessWidget {
       padding: const EdgeInsets.only(top: 2),
       child: Tooltip(
         message: SotyL10n.tr(context, _label(status)),
-        child: Icon(_icons[status], size: 14, color: color),
+        child: Icon(_icon, size: 14, color: color),
       ),
     );
   }
 }
 
+
+IconData _channelIcon(Channel channel) => switch (channel) {
+      Channel.p2p => Icons.link,
+      Channel.mesh => Icons.device_hub,
+      Channel.host => Icons.cloud_outlined,
+      Channel.lora => Icons.cell_tower,
+    };
 
 /// The channel that carried one of our own bubbles first, with every channel
 /// in its tooltip. The icon stays at text size so the mark never widens a
@@ -2299,12 +2387,8 @@ class _ChannelBadge extends StatelessWidget {
 
   const _ChannelBadge({required this.channels});
 
-  static IconData _icon(Channel channel) => switch (channel) {
-        Channel.p2p => Icons.link,
-        Channel.mesh => Icons.device_hub,
-        Channel.host => Icons.cloud_outlined,
-        Channel.lora => Icons.cell_tower,
-      };
+  static IconData _channelIconFor(Channel channel) =>
+      _channelIcon(channel);
 
   static String _label(BuildContext context, Channel channel) =>
       switch (channel) {
@@ -2327,7 +2411,7 @@ class _ChannelBadge extends StatelessWidget {
         {'channels': names},
       ),
       child: Icon(
-        _icon(channels.first),
+        _channelIconFor(channels.first),
         size: 13,
         color: theme.colorScheme.onSurfaceVariant,
       ),
@@ -2338,11 +2422,17 @@ class _ChannelBadge extends StatelessWidget {
 /// An inbound chunked file that is still assembling: the kind, the progress
 /// bar and the bytes received so far. It becomes a normal media bubble the
 /// moment the file digest checks out.
-class _TransferBubble extends StatelessWidget {
+class TransferBubble extends StatelessWidget {
   final TransferInfo transfer;
   final Future<void> Function(String transferId)? onDownload;
+  final bool mediaCapable;
 
-  const _TransferBubble({required this.transfer, this.onDownload});
+  const TransferBubble({
+    super.key,
+    required this.transfer,
+    this.onDownload,
+    this.mediaCapable = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2405,28 +2495,35 @@ class _TransferBubble extends StatelessWidget {
                 '${SotyL10n.tr(context, 'Download')} · $sizeMb MB',
               ),
             )
+          else if (waiting && !mediaCapable)
+            Chip(
+              avatar: const Icon(Icons.cloud_off_outlined, size: 16),
+              label: Text(
+                SotyL10n.tr(context, 'Waiting for network'),
+              ),
+            )
           else ...[
             LinearProgressIndicator(
               value: waiting ? null : transfer.progress,
             ),
             const SizedBox(height: 6),
+            if (senderOffline)
+              Text(
+                waitingText,
+                style: const TextStyle(fontSize: 11),
+              )
+            else if (waiting)
+              Text(
+                SotyL10n.tr(context, 'Receiving'),
+                style: const TextStyle(fontSize: 11),
+              )
+            else
+              Text(
+                '${(transfer.progress * 100).floor()}% · '
+                '$receivedKb / $totalKb KB',
+                style: const TextStyle(fontSize: 11),
+              ),
           ],
-          if (!transfer.canStart && senderOffline)
-            Text(
-              waitingText,
-              style: const TextStyle(fontSize: 11),
-            )
-          else if (!transfer.canStart && waiting)
-            Text(
-              SotyL10n.tr(context, 'Receiving'),
-              style: const TextStyle(fontSize: 11),
-            )
-          else if (!transfer.canStart)
-            Text(
-              '${(transfer.progress * 100).floor()}% · '
-              '$receivedKb / $totalKb KB',
-              style: const TextStyle(fontSize: 11),
-            ),
         ],
       ),
     );

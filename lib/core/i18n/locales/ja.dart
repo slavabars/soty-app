@@ -452,4 +452,5 @@ const Map<String, String> _ja = {
   'Always': '常に',
   'Not connected': '未接続',
   'Connecting…': '接続中…',
+  'Waiting for network': 'ネットワークを待機中',
 };

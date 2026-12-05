@@ -467,4 +467,5 @@ const Map<String, String> _ar = {
   'Always': 'دائمًا',
   'Not connected': 'غير متصل',
   'Connecting…': 'جارٍ الاتصال…',
+  'Waiting for network': 'في انتظار الشبكة',
 };
