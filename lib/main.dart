@@ -38,6 +38,8 @@ import 'core/storage/secure_identity_store.dart';
 import 'core/storage/settings_dao.dart';
 import 'core/sync/envelope_processor.dart';
 import 'core/transport/host/host_transport.dart';
+import 'core/transport/lora/lora_transport.dart';
+import 'core/transport/lora/meshtastic_tcp_link.dart';
 import 'core/transport/mesh/mesh_transport.dart';
 import 'core/transport/p2p/p2p_transport.dart';
 import 'core/transport/transport.dart';
@@ -103,6 +105,12 @@ const String _advertiseAddrDefine = String.fromEnvironment(
 /// the project's own GitHub "latest release" endpoint.
 const String _updateUrlDefine = String.fromEnvironment('SOTY_UPDATE_URL');
 
+/// Development LoRa modem endpoint, e.g.
+/// `--dart-define=SOTY_LORA_HOST=10.0.2.2:14403` for the fake node or
+/// `SOTY_LORA_HOST=192.168.1.100:4403` for a real Heltec. Empty keeps the
+/// radio off, which is the production default until T-110 adds the UI switch.
+const String _loraHostDefine = String.fromEnvironment('SOTY_LORA_HOST');
+
 void main() {
   // A release build must not write to stdout. During a chunked transfer the
   // transport logs several lines per slice; on desktop stdout is a socket
@@ -161,6 +169,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   Timer? _lanRefreshTimer;
   Timer? _presenceTimer;
   HostTransport? _hostTransport;
+  LoraTransport? _loraTransport;
   final LanAddrs _lanAddrs = LanAddrs();
 
   @override
@@ -375,6 +384,25 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     return mergeAdvertisedAddrs(_lanAddrs.current, fromDefine);
   }
 
+  /// Builds the optional LoRa modem transport from `SOTY_LORA_HOST`. The
+  /// production switch and device card arrive with T-110; until then this is
+  /// an explicit development override and an empty value keeps radio off.
+  LoraTransport? _createLoraTransport() {
+    final raw = _loraHostDefine.trim();
+    if (raw.isEmpty) return null;
+    final parts = raw.split(':');
+    final host = parts.first.trim();
+    if (host.isEmpty) return null;
+    final parsedPort = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    if (parts.length > 1 &&
+        (parsedPort == null || parsedPort <= 0 || parsedPort > 65535)) {
+      return null;
+    }
+    return LoraTransport(
+      link: MeshtasticTcpLink(host: host, port: parsedPort ?? 4403),
+    );
+  }
+
   static String _shortenKey(String key) => key.length <= 16
       ? key
       : '${key.substring(0, 8)}…${key.substring(key.length - 6)}';
@@ -558,13 +586,17 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         retiredHosts: _retiredRelayHosts,
       );
       _hostTransport = host;
+      final lora = _createLoraTransport();
+      if (lora != null) _loraTransport = lora;
 
       processor.registerTransport(mesh);
       processor.registerTransport(p2p);
       processor.registerTransport(host);
+      if (lora != null) processor.registerTransport(lora);
       _transports.add(mesh);
       _transports.add(p2p);
       _transports.add(host);
+      if (lora != null) _transports.add(lora);
 
       // Transports are best-effort: unsupported platforms stay offline.
       try {
@@ -595,6 +627,19 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         );
       } catch (e, stack) {
         debugPrint('host transport unavailable: $e\n$stack');
+      }
+      final activeLora = _loraTransport;
+      if (activeLora != null) {
+        try {
+          await activeLora.start(
+            myEdPubKey: edPub,
+            myXPubKey: xPub,
+            displayName: displayName,
+          );
+          debugPrint('Soty LoRa configured: ${activeLora.link.describe}');
+        } catch (e, stack) {
+          debugPrint('lora transport unavailable: $e\n$stack');
+        }
       }
       _startLanRefresh();
 

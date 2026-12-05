@@ -422,3 +422,55 @@ const int maxUnsolicitedConversations = 50;
 /// media history cannot grow storage without bound; an explicit save keeps a
 /// copy outside this cache.
 const int maxMediaCacheBytes = 4 * 1024 * 1024 * 1024;
+
+/// Meshtastic Stream API payload ceiling (`DATA_PAYLOAD_LEN` in firmware
+/// 2.7.x). One PRIVATE_APP frame carries at most this many bytes.
+const int loraMeshtasticMaxPayload = 233;
+
+/// Soty LoRa fragment header: magic (2) + version (1) + flags (1) + message
+/// id (4) + index (1) + total (1).
+const int loraFragmentHeaderBytes = 10;
+
+/// Largest envelope slice one Meshtastic frame can carry.
+const int loraMaxFragmentPayload =
+    loraMeshtasticMaxPayload - loraFragmentHeaderBytes;
+
+/// Largest frame accepted from the Meshtastic TCP stream. Config messages are
+/// larger than a PRIVATE_APP payload, so this is a separate, still bounded
+/// allocation cap.
+const int loraMaxStreamFrameBytes = 4096;
+
+/// Fragments one envelope may be split into. Bounded so a hostile sender
+/// cannot make the receiver hold an arbitrarily long assembly.
+const int maxLoraFragments = 16;
+
+/// Bytes all in-progress LoRa assemblies may hold.
+const int maxLoraAssemblyBytes = 8 * 1024;
+
+/// Concurrent reassemblies per Meshtastic sender (node number).
+const int maxLoraAssembliesPerSender = 2;
+
+/// Concurrent reassemblies across every sender.
+const int maxLoraAssemblies = 8;
+
+/// How long a partial envelope waits for the remaining fragments.
+const Duration loraAssemblyTtl = Duration(minutes: 2);
+
+/// Largest UTF-8 plaintext offered to the LoRa channel. The envelope JSON
+/// overhead is ~570 bytes, so 512 bytes of text stays within
+/// [maxLoraFragments] frames at [loraMaxFragmentPayload] bytes per fragment.
+const int loraMaxTextBytes = 512;
+
+/// TCP write budget for one fragment frame.
+const Duration loraSendTimeout = Duration(seconds: 5);
+
+/// Reconnect backoff for a lost Meshtastic TCP link.
+const Duration loraReconnectBase = Duration(seconds: 2);
+const Duration loraReconnectMax = Duration(seconds: 60);
+
+/// How long to wait for `config_complete_id` after connecting.
+const Duration loraConfigTimeout = Duration(seconds: 10);
+
+/// How often expired partial LoRa assemblies are swept.
+const Duration loraAssemblySweep = Duration(seconds: 15);
+
