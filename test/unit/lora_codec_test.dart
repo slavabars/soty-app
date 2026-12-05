@@ -141,6 +141,23 @@ void main() {
       expect(parsed.configCompleteId, 8);
     });
 
+    test('rejects an out-of-range hop limit', () {
+      final data = ProtoWriter()
+        ..uint32(1, meshtasticPrivateAppPortnum)
+        ..bytes(2, <int>[1]);
+      final mesh = ProtoWriter()
+        ..fixed32(1, 1)
+        ..fixed32(2, meshtasticBroadcastAddress)
+        ..message(4, data)
+        ..fixed32(6, 1)
+        ..uint32(9, 300);
+      final raw = (ProtoWriter()..message(2, mesh)).takeBytes();
+      expect(
+        () => MeshtasticFromRadio.parse(raw),
+        throwsFormatException,
+      );
+    });
+
     test('rejects a truncated length-delimited field', () {
       final truncated = Uint8List.fromList(<int>[0x12, 0x05, 0x01]);
       expect(

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../models/envelope.dart';
 import '../../../models/peer.dart';
+import '../../host/rate_limiter.dart';
 import '../../security_limits.dart' as limits;
 import '../../util/capped_set.dart';
 import '../transport.dart';
@@ -52,6 +53,16 @@ class LoraTransport implements FallbackTransport {
 
   final CappedSet<String> _seenIds = CappedSet<String>();
   final CappedSet<String> _completedAssemblies = CappedSet<String>();
+  final RateLimiter _inboundPerSender = RateLimiter(
+    limitPerWindow: limits.loraInboundPerWindow,
+    windowSeconds: 60,
+    maxKeys: 256,
+  );
+  final RateLimiter _inboundGlobal = RateLimiter(
+    limitPerWindow: limits.loraInboundGlobalPerWindow,
+    windowSeconds: 60,
+    maxKeys: 1,
+  );
   final Map<String, _AssemblyEntry> _assemblies = <String, _AssemblyEntry>{};
   final _peers = StreamController<DtmPeer>.broadcast();
   final _random = Random();
@@ -171,8 +182,8 @@ class LoraTransport implements FallbackTransport {
     } catch (_) {
       return null;
     }
-    if (encoded.length > limits.maxLoraAssemblyBytes) {
-      _lastError = 'envelope is larger than the LoRa assembly cap';
+    if (encoded.length > limits.loraMaxEnvelopeBytes) {
+      _lastError = 'envelope is larger than the LoRa text ceiling';
       return null;
     }
 
@@ -205,6 +216,11 @@ class LoraTransport implements FallbackTransport {
 
   void _onPacket(LoraPacket packet) {
     if (!_running) return;
+    if (!_inboundPerSender.allow('${packet.from}') ||
+        !_inboundGlobal.allow('global')) {
+      _drop();
+      return;
+    }
     _receivedFragments++;
 
     final LoraFragment fragment;
@@ -265,11 +281,13 @@ class LoraTransport implements FallbackTransport {
     final sink = _sink;
     if (sink != null) {
       unawaited(
-        sink.process(
-          envelope,
-          source: TransportSource.lora,
-          hops: packet.hopLimit,
-        ),
+        sink
+            .process(
+              envelope,
+              source: TransportSource.lora,
+              hops: packet.hopLimit,
+            )
+            .catchError((Object _) {}),
       );
     }
   }

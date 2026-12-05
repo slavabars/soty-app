@@ -37,6 +37,13 @@ class LoraEnvelopeCodec {
     if (hasChain && !isHexOfLength(envelope.chainLink, 32)) {
       throw ArgumentError('chainLink must be 32-byte hex');
     }
+    if (envelope.ciphertext.length > maxLoraAssemblyBytes) {
+      throw ArgumentError.value(
+        envelope.ciphertext.length,
+        'ciphertext',
+        'ciphertext exceeds the LoRa assembly cap',
+      );
+    }
     final ciphertext = base64Decode(envelope.ciphertext);
     if (ciphertext.isEmpty) {
       throw ArgumentError('ciphertext is empty');
@@ -73,6 +80,9 @@ class LoraEnvelopeCodec {
   static Envelope decode(Uint8List data) {
     if (data.isEmpty) {
       throw const FormatException('empty LoRa envelope');
+    }
+    if (data.length > maxLoraAssemblyBytes) {
+      throw const FormatException('LoRa envelope exceeds the assembly cap');
     }
     if (data[0] == 0x7B) {
       return Envelope.decode(utf8.decode(data), maxBytes: maxLoraAssemblyBytes);

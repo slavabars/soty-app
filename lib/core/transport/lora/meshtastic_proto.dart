@@ -105,7 +105,7 @@ class ProtoReader {
 
   Uint8List readBytes() {
     final length = readVarint();
-    if (length < 0 || _offset + length > _data.length) {
+    if (length < 0 || length > _data.length - _offset) {
       throw const FormatException('truncated length-delimited field');
     }
     final out = Uint8List.sublistView(_data, _offset, _offset + length);
@@ -133,7 +133,7 @@ class ProtoReader {
   }
 
   void _advance(int length) {
-    if (length < 0 || _offset + length > _data.length) {
+    if (length < 0 || length > _data.length - _offset) {
       throw const FormatException('truncated fixed-width field');
     }
     _offset += length;
@@ -191,7 +191,11 @@ class MeshtasticPacket {
       } else if (field == 6 && wire == 5) {
         id = reader.readFixed32();
       } else if (field == 9 && wire == 0) {
-        hopLimit = reader.readVarint();
+        final value = reader.readVarint();
+        if (value < 0 || value > 255) {
+          throw const FormatException('hop_limit is out of range');
+        }
+        hopLimit = value;
       } else if (field == 3 && wire == 0) {
         _uint32(reader.readVarint(), 'channel');
       } else if (field == 10 && wire == 0) {

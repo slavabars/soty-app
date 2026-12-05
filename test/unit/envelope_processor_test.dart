@@ -262,6 +262,9 @@ void main() {
           .timeout(const Duration(seconds: 2));
 
       expect(await storedCount(), 1);
+      for (var i = 0; i < 40 && !slow.started; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
       expect(slow.started, isTrue);
 
       slow.complete();
@@ -875,6 +878,45 @@ void main() {
       expect(lora.sent, [envelope.id]);
     });
 
+    test('media never goes to a text-only radio', () async {
+      final primary = NamedTransport('host', accept: false);
+      final lora = FallbackStub(isFallback: false);
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor
+        ..registerTransport(primary)
+        ..registerTransport(lora);
+
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'a small media container',
+      );
+      await dao.insertIfAbsent(envelope, source: 'local', hops: 0);
+      await dao.markMedia(envelope.id);
+      final outcome = await processor.redispatch(envelope);
+      expect(outcome.channels, isEmpty);
+      expect(lora.sent, isEmpty);
+    });
+
+    test('an inbound envelope is not re-broadcast on a fallback radio',
+        () async {
+      final lora = FallbackStub();
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor.registerTransport(lora);
+
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'inbound via mesh',
+      );
+      await processor.process(
+        envelope,
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      expect(lora.sent, isEmpty);
+    });
+
     test('a direct-only slice never uses a fallback transport', () async {
       final primary = NamedTransport('host', accept: false);
       final lora = FallbackStub();
@@ -968,6 +1010,10 @@ class FallbackStub extends RecordingTransport
 
   @override
   String get name => 'lora';
+
+  @override
+  TransportCapabilities get capabilities =>
+      const TransportCapabilities(media: false, maxTextBytes: 512);
 
   @override
   Future<Channel?> send(

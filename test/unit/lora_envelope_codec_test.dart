@@ -123,6 +123,10 @@ void main() {
       () => LoraEnvelopeCodec.decode(trailing),
       throwsFormatException,
     );
+    expect(
+      () => LoraEnvelopeCodec.decode(Uint8List(maxLoraAssemblyBytes + 1)),
+      throwsFormatException,
+    );
   });
 
   test('a compact envelope stays under the assembly ceiling', () async {

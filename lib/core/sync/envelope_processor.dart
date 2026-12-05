@@ -107,6 +107,12 @@ class EnvelopeProcessor implements EnvelopeSink {
     transport.setEnvelopeSink(this);
   }
 
+  /// Drops a transport that was stopped and disposed, so a settings change
+  /// cannot leave a growing list of dead links behind.
+  void unregisterTransport(Transport transport) {
+    _transports.remove(transport);
+  }
+
   @override
   Future<void> process(
     Envelope envelope, {
@@ -193,6 +199,9 @@ class EnvelopeProcessor implements EnvelopeSink {
     for (final transport in _transports) {
       if (transport.name == source.name) continue;
       if (!transport.isRunning) continue;
+      // A fallback transport is for our own outbound miss only; an envelope
+      // heard on a primary channel must not be re-broadcast on the radio.
+      if (transport is FallbackTransport && transport.isFallback) continue;
       try {
         await transport.send(envelope);
       } catch (_) {
@@ -336,7 +345,10 @@ class EnvelopeProcessor implements EnvelopeSink {
     // HostTransport.send(directOnly:) therefore publishes live (PUBLISH_LIVE),
     // which the relay forwards to a connected subscriber without persisting.
     final directOnly = await dao.isDirectOnly(envelope.id);
-    final running = _transports.where((t) => t.isRunning).toList();
+    final media = await dao.isMedia(envelope.id);
+    final running = _transports
+        .where((t) => t.isRunning && (!media || t.capabilities.media))
+        .toList();
     for (final transport in _transports) {
       if (!transport.isRunning) {
         debugPrint('[dispatch] ${transport.name} skipped (not running)');

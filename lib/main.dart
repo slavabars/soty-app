@@ -39,6 +39,7 @@ import 'core/storage/settings_dao.dart';
 import 'core/sync/envelope_processor.dart';
 import 'core/transport/host/host_transport.dart';
 import 'core/transport/lora/lora_transport.dart';
+import 'core/transport/lora/meshtastic_discovery.dart';
 import 'core/transport/lora/meshtastic_tcp_link.dart';
 import 'core/transport/mesh/mesh_transport.dart';
 import 'core/transport/p2p/p2p_transport.dart';
@@ -389,6 +390,22 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     return mergeAdvertisedAddrs(_lanAddrs.current, fromDefine);
   }
 
+  /// Finds a Meshtastic node over mDNS when the user enabled the radio but
+  /// has not entered an address yet. Best-effort: a failure leaves the card at
+  /// "not connected" and the user can type the host.
+  Future<void> _discoverLoraIfNeeded() async {
+    if (_loraHostDefine.isNotEmpty) return;
+    if (!_prefs.loraEnabled || _prefs.loraHost.isNotEmpty) return;
+    try {
+      final endpoints = await MeshtasticDiscovery().discover();
+      if (endpoints.isEmpty) return;
+      await _prefs.setLoraHost(endpoints.first.authority);
+      debugPrint('Soty LoRa discovered: ${endpoints.first.authority}');
+    } catch (e) {
+      debugPrint('Soty LoRa discovery failed: $e');
+    }
+  }
+
   /// Builds the optional LoRa modem transport from `SOTY_LORA_HOST` (a
   /// development override) or the persisted settings. An empty endpoint keeps
   /// radio off; the mode is applied even when the switch is off so a later
@@ -423,10 +440,12 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     }
     final old = _loraTransport;
     if (old != null) {
+      messenger.processor.unregisterTransport(old);
       await old.stop();
       await old.dispose();
       _transports.remove(old);
     }
+    await _discoverLoraIfNeeded();
     final next = _createLoraTransport();
     _loraTransport = next;
     if (next == null) return null;
@@ -593,6 +612,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       _settingsDao = settingsDao;
       _prefs.attach(settingsDao);
       await _prefs.load();
+      await _discoverLoraIfNeeded();
 
       final maxActiveRaw = await settingsDao.get('soty.maxActivePeers');
       final maxActivePeers =
@@ -1056,6 +1076,24 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
                 durationMs: (data['durationMs'] as int?) ?? 0,
               );
               request.response.write('ok');
+              await request.response.close();
+              return;
+            }
+            if (data['action'] == 'lora') {
+              // Debug-only status for the radio e2e; never includes keys or
+              // payload contents.
+              final lora = _loraTransport;
+              request.response.write(
+                jsonEncode(<String, Object?>{
+                  'configured': lora != null,
+                  'mode': lora?.mode.name,
+                  'state': lora?.link.state.name,
+                  'running': lora?.isRunning,
+                  'error': lora?.link.lastError,
+                  'sent': lora?.status.sentFragments,
+                  'received': lora?.status.receivedFragments,
+                }),
+              );
               await request.response.close();
               return;
             }

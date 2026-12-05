@@ -246,6 +246,17 @@ void main() {
       },
     );
 
+    test('refuses an envelope above the compact text ceiling', () async {
+      final (transport, link, _) = await makeTransport();
+      final tooLong = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'x' * 800,
+      );
+      expect(await transport.send(tooLong), isNull);
+      expect(link.sent, isEmpty);
+    });
+
     test('lora_never_carries_media', () async {
       final (transport, link, _) = await makeTransport();
       final media = await createEnvelopeForPubKey(
@@ -399,6 +410,32 @@ void main() {
       expect(transport.status.assemblies, 1);
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(transport.status.assemblies, 0);
+      expect(sink.envelopes, isEmpty);
+    });
+
+    test('rate-limits inbound fragments per sender', () async {
+      final (transport, link, sink) = await makeTransport();
+      final fragments = LoraFragment.split(
+        Uint8List.fromList(List<int>.generate(300, (i) => i)),
+        1,
+      );
+      for (var i = 0; i < 130; i++) {
+        link.receive(
+          LoraPacket(
+            from: 99,
+            to: meshtasticBroadcastAddress,
+            id: i,
+            payload: fragments.first,
+            hopLimit: 3,
+          ),
+        );
+      }
+      await flush();
+      expect(
+        transport.status.receivedFragments,
+        lessThanOrEqualTo(loraInboundPerWindow),
+      );
+      expect(transport.status.droppedFragments, greaterThan(0));
       expect(sink.envelopes, isEmpty);
     });
 

@@ -461,6 +461,17 @@ const Duration loraAssemblyTtl = Duration(minutes: 2);
 /// [maxLoraFragments] frames at [loraMaxFragmentPayload] bytes per fragment.
 const int loraMaxTextBytes = 512;
 
+/// Hard ceiling for one compact envelope on the radio. A 512-byte plaintext
+/// with all envelope fields is ~780 bytes; 1024 leaves room for a chain link
+/// without admitting media containers.
+const int loraMaxEnvelopeBytes = 1024;
+
+/// LoRa inbound fragment budgets per 60 s window. A Meshtastic frame is
+/// unauthenticated at this layer, so a hostile node cannot be allowed to
+/// force an unbounded stream of signature verifications and DB inserts.
+const int loraInboundPerWindow = 120;
+const int loraInboundGlobalPerWindow = 600;
+
 /// TCP write budget for one fragment frame.
 const Duration loraSendTimeout = Duration(seconds: 5);
 

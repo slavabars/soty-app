@@ -123,6 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   NotificationAvailability _notifications = NotificationAvailability.unknown;
   bool? _ignoringBatteryOptimizations;
   LoraTransport? _loraTransport;
+  LoraLinkState? _loraState;
   late bool _loraEnabled;
   late LoraMode _loraMode;
 
@@ -158,6 +159,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _pollConnections() {
     if (!mounted) return;
     _liveConnections.value = widget.p2pTransport?.activeConnections ?? 0;
+    final linkState = _loraTransport?.link.state;
+    if (linkState != _loraState) {
+      _loraState = linkState;
+      setState(() {});
+    }
   }
 
   void _onUpdateChanged() {
@@ -635,7 +641,7 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
   }
 
   String _loraStatusText(BuildContext context, LoraLinkState state) {
-    if (!_loraEnabled) return SotyL10n.tr(context, 'Off');
+    if (!_loraEnabled) return SotyL10n.tr(context, 'Not connected');
     if (_loraTransport == null) {
       return SotyL10n.tr(context, 'Not connected');
     }
@@ -1108,18 +1114,13 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                 SwitchListTile(
                   secondary: const Icon(Icons.cell_tower),
                   title: Text(tr('Use radio (LoRa)')),
-                  subtitle: _loraTransport == null
-                      ? Text(tr('Not connected'))
-                      : StreamBuilder<LoraLinkState>(
-                          stream: _loraTransport!.link.states,
-                          initialData: _loraTransport!.link.state,
-                          builder: (context, snapshot) => Text(
-                            _loraStatusText(
-                              context,
-                              snapshot.data ?? LoraLinkState.disconnected,
-                            ),
-                          ),
-                        ),
+                  subtitle: Text(
+                    _loraStatusText(
+                      context,
+                      _loraTransport?.link.state ??
+                          LoraLinkState.disconnected,
+                    ),
+                  ),
                   value: _loraEnabled,
                   onChanged: (value) => unawaited(_setLoraEnabled(value)),
                 ),
@@ -1127,19 +1128,15 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                 ListTile(
                   leading: const Icon(Icons.settings_input_antenna),
                   title: Text(tr('Radio')),
-                  subtitle: _loraTransport == null
-                      ? Text(tr('Not connected'))
-                      : StreamBuilder<LoraLinkState>(
-                          stream: _loraTransport!.link.states,
-                          initialData: _loraTransport!.link.state,
-                          builder: (context, snapshot) => Text(
-                            '${tr('Host')}: ${_loraTransport!.link.describe} · '
+                  subtitle: Text(
+                    _loraTransport == null
+                        ? tr('Not connected')
+                        : '${tr('Host')}: ${_loraTransport!.link.describe} · '
                             '${_loraStatusText(
                               context,
-                              snapshot.data ?? LoraLinkState.disconnected,
+                              _loraTransport!.link.state,
                             )}',
-                          ),
-                        ),
+                  ),
                   trailing: Text(
                     _loraTransport == null
                         ? '—'
