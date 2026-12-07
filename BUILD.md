@@ -289,7 +289,21 @@ python3 tool/generate_icons.py
 
 Он перезаписывает Android legacy + adaptive-foreground mipmap, web-иконки и наборы iOS/macOS/Windows из медовой соты (гексагональная ячейка, соединённая с соседями) на градиенте teal→indigo.
 
-## 7. Поддержка платформ (этот Linux-хост)
+## 7. Apple (macOS и iOS)
+
+Apple-таргеты собираются только на Mac с Xcode; на Linux-хосте они не кросс-компилируются. Минимальные версии — iOS 15.5 и macOS 12. Платформенные разрешения уже лежат в репозитории: `ios/Runner/Info.plist` (камера, фото, микрофон, Face ID, Bluetooth, локальная сеть, `_soty._tcp`/`_meshtastic._tcp`), `macos/Runner/Info.plist` и `macos/Runner/*.entitlements` (сетевой клиент и сервер, камера, микрофон, Bluetooth, выбранные файлы). Не ослабляй ATS до `NSAllowsArbitraryLoads`: публичные релеи только `wss://`, а `NSAllowsLocalNetworking` нужен для LAN-релея.
+
+```bash
+export PATH="$HOME/development/flutter/bin:$PATH"
+./scripts/build_apple.sh                       # без подписи
+TEAM_ID=ABCDE12345 ./scripts/build_apple.sh    # подписанный .ipa
+```
+
+Скрипт проверяет Xcode, Flutter и свободное место, гоняет `flutter analyze` и `flutter test` и кладёт в `build-artifacts/`: `Soty.app`, `soty-macos.zip`, `Soty-simulator.app`, `Soty-ios-unsigned.app`, `soty-ios-unsigned.ipa` и `build.log`. Двойной щелчок по `Собрать Soty.command` делает то же самое.
+
+Настоящий iPhone требует подписи: Apple ID в Xcode (`TEAM_ID=…`) либо Sideloadly/AltStore с `soty-ios-unsigned.ipa`. На macOS mesh по BLE/Wi-Fi Direct недоступен (плагин поддерживает только iOS): приложение работает через p2p/релеи и не падает. Без разрешений из plist iOS закрывает приложение при первом сканировании QR, записи голосового или выборе фото.
+
+## 8. Поддержка платформ (этот Linux-хост)
 
 | Платформа | Статус |
 |---|---|

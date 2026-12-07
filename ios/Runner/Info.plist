@@ -49,5 +49,27 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Soty uses the camera to scan a contact's QR code and to take a photo to send.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Soty opens your photo library so you can send a photo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Soty uses the microphone to record a voice message.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Soty uses Face ID to unlock the app when app lock is enabled.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_soty._tcp</string>
+		<string>_meshtastic._tcp</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 </dict>
 </plist>

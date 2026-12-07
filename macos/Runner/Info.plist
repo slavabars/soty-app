@@ -28,5 +28,25 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Soty uses the camera to scan a contact's QR code and to take a photo to send.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Soty opens your photo library so you can send a photo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Soty uses the microphone to record a voice message.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Soty uses Bluetooth to exchange encrypted messages with nearby peers when offline.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Soty advertises your identity so that other Soty peers on your local network can find you.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_soty._tcp</string>
+		<string>_meshtastic._tcp</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

@@ -244,7 +244,21 @@ python3 tool/generate_icons.py
 
 It rewrites Android legacy + adaptive-foreground mipmaps, web icons, and the iOS/macOS/Windows icon sets from the honeycomb mark (a hex cell wired to its neighbours) on a teal-to-indigo gradient.
 
-## 7. Platform support (this Linux host)
+## 7. Apple (macOS and iOS)
+
+Apple targets build only on a Mac with Xcode; they are not cross-compiled from Linux. Minimum versions are iOS 15.5 and macOS 12. The platform permissions live in the repository: `ios/Runner/Info.plist` (camera, photos, microphone, Face ID, Bluetooth, local network, `_soty._tcp`/`_meshtastic._tcp`), `macos/Runner/Info.plist` and `macos/Runner/*.entitlements` (network client and server, camera, microphone, Bluetooth, user-selected files). Do not relax ATS to `NSAllowsArbitraryLoads`: public relays are `wss://` only, while `NSAllowsLocalNetworking` is what a LAN relay needs.
+
+```bash
+export PATH="$HOME/development/flutter/bin:$PATH"
+./scripts/build_apple.sh                       # unsigned
+TEAM_ID=ABCDE12345 ./scripts/build_apple.sh    # signed .ipa
+```
+
+The script checks Xcode, Flutter and free disk space, runs `flutter analyze` and `flutter test`, and writes into `build-artifacts/`: `Soty.app`, `soty-macos.zip`, `Soty-simulator.app`, `Soty-ios-unsigned.app`, `soty-ios-unsigned.ipa` and `build.log`. Double-clicking `Собрать Soty.command` does the same.
+
+A real iPhone needs a signature: an Apple ID in Xcode (`TEAM_ID=…`) or Sideloadly/AltStore with `soty-ios-unsigned.ipa`. BLE/Wi-Fi Direct mesh is unavailable on macOS (the plugin supports iOS only): the app uses p2p/relays and does not crash. Without the plist permissions iOS terminates the app on the first QR scan, voice recording or photo pick.
+
+## 8. Platform support (this Linux host)
 
 | Platform | Status |
 |---|---|
