@@ -27,6 +27,19 @@ final Uint8List _pngBytes = base64Decode(
   'CgAf7gP9i18U1AAAAABJRU5ErkJggg==',
 );
 
+/// A 240×160 red PNG: a landscape photo, to prove the bubble keeps its 3:2
+/// shape instead of cropping it into a square.
+final Uint8List _landscapePng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAPAAAACgCAIAAAC9uXYyAAABRElEQVR42u3SQQ0AAAgDscmZ'
+  'fxXIQgUf0qQKLpdp4Y1IgKHB0GBoMDSGBkODocHQYGgMDYYGQ4OhwdAYGgwNhgZDg6ExNBga'
+  'DA2GBkNjaDA0GBoMDYbG0GBoMDQYGgyNocHQYGgwNIYGQ4OhwdBgaAwNhgZDg6HB0BgaDA2G'
+  'BkODoTE0GBoMDYYGQ2NoMDQYGgwNhsbQYGgwNBgaDI2hwdBgaDA0GBpDg6HB0GBoDA2GBkOD'
+  'ocHQGBoMDYYGQ4OhMTQYGgwNhgZDY2gwNBgaDA2GxtBgaDA0GBoMjaHB0GBoMDQYGkODocHQ'
+  'YGgMrQKGBkODocHQGBoMDYYGQ4OhMTQYGgwNhgZDY2gwNBgaDA2GxtBgaDA0GBoMjaHB0GBo'
+  'MDQYGkODocHQYGgwNIYGQ4OhwdAYGgwNhgZDg6ExNBgaDA03FvcWGZ0RJc5lAAAAAElFTkSu'
+  'QmCC',
+);
+
 class _FakeRecorder implements VoiceRecorder {
   bool allowed = true;
   bool canStart = true;
@@ -407,7 +420,8 @@ void main() {
       expect(find.byType(MediaBubble), findsNothing);
     });
 
-    testWidgets('a broken picker leaves the chat alone', (tester) async {
+    testWidgets('a broken picker warns instead of failing silently',
+        (tester) async {
       final f = await makeFixture();
       final media = _FakeMedia()..picker.throwOnPick = true;
 
@@ -418,9 +432,36 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      expect(find.text('Photo could not be opened'), findsOneWidget);
       expect(find.byType(MediaBubble), findsNothing);
       final messages = await f.controller.messagesFor(f.peerX);
       expect(messages.where((m) => m.media != null), isEmpty);
+    });
+
+    testWidgets('a landscape photo keeps its aspect ratio', (tester) async {
+      final f = await makeFixture();
+      final media = _FakeMedia()
+        ..picker.photo = PickedPhoto(bytes: _landscapePng, mime: 'image/png');
+
+      await tester.pumpWidget(wrap(chat(f, media: media.services)));
+      await tester.pump();
+
+      await attach(tester, 'Photo');
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(MediaBubble), findsOneWidget);
+      await tester.runAsync(() async {
+        await precacheImage(
+          MemoryImage(_landscapePng),
+          tester.element(find.byType(MediaBubble)),
+        );
+      });
+      await tester.pump();
+      final size = tester.getSize(find.byType(Image));
+      expect(size.width / size.height, closeTo(240 / 160, 0.02));
+      expect(size.width, lessThanOrEqualTo(200));
+      expect(size.height, lessThanOrEqualTo(260));
     });
 
     testWidgets('a picked photo is sent and renders as an image',

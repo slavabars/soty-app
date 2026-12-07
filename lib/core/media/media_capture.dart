@@ -157,6 +157,24 @@ String? detectImageMime(Uint8List bytes) {
       bytes[11] == 0x50) {
     return 'image/webp';
   }
+  if (bytes.length >= 12 &&
+      bytes[4] == 0x66 && // f
+      bytes[5] == 0x74 && // t
+      bytes[6] == 0x79 && // y
+      bytes[7] == 0x70) {
+    // p
+    final brand = String.fromCharCodes(bytes.sublist(8, 12));
+    if (brand == 'heic' ||
+        brand == 'heix' ||
+        brand == 'heim' ||
+        brand == 'heis' ||
+        brand == 'hevc' ||
+        brand == 'hevx' ||
+        brand == 'mif1' ||
+        brand == 'msf1') {
+      return 'image/heic';
+    }
+  }
   return null;
 }
 

@@ -105,20 +105,33 @@ class PluginPhotoPicker implements PhotoPicker {
 
   @override
   Future<PickedPhoto?> pick({bool camera = false}) async {
+    final source =
+        camera ? picker.ImageSource.camera : picker.ImageSource.gallery;
+    picker.XFile? image;
     try {
-      final image = await _instance.pickImage(
-        source: camera ? picker.ImageSource.camera : picker.ImageSource.gallery,
-        maxWidth: _maxEdge,
-        maxHeight: _maxEdge,
-        imageQuality: _quality,
-      );
-      if (image == null) return null;
-      final bytes = await image.readAsBytes();
-      return PickedPhoto(bytes: bytes, mime: detectImageMime(bytes) ?? '');
+      image = await _pick(source, compress: true);
     } catch (_) {
-      return null;
+      // Some Apple picks fail inside the plugin's own re-encode step (HEIC
+      // from the photo library); retrying unmodified at least gives the user
+      // a real answer — a clear "unsupported"/"too large" message — instead
+      // of the picker closing and nothing happening.
+      image = await _pick(source, compress: false);
     }
+    if (image == null) return null;
+    final bytes = await image.readAsBytes();
+    return PickedPhoto(bytes: bytes, mime: detectImageMime(bytes) ?? '');
   }
+
+  Future<picker.XFile?> _pick(
+    picker.ImageSource source, {
+    required bool compress,
+  }) =>
+      _instance.pickImage(
+        source: source,
+        maxWidth: compress ? _maxEdge : null,
+        maxHeight: compress ? _maxEdge : null,
+        imageQuality: compress ? _quality : null,
+      );
 }
 
 /// Picks a video from the gallery. The bytes are sniffed for their container

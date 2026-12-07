@@ -85,12 +85,13 @@ class _PhotoBubbleState extends State<_PhotoBubble> {
       onTap: () => _openPhoto(context),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Image.memory(
-          bytes,
-          width: 200,
-          height: 200,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200, maxHeight: 260),
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+          ),
         ),
       ),
     );

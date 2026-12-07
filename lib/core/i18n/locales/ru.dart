@@ -457,7 +457,10 @@ const Map<String, String> _ru = {
   'Recording failed': 'Не удалось записать',
   'Voice message failed': 'Не удалось воспроизвести голосовое сообщение',
   'Photo unavailable': 'Фото недоступно',
+  'Photo could not be opened': 'Не удалось открыть фото',
   'Unsupported photo format': 'Неподдерживаемый формат фото',
+  'HEIC photos are not supported':
+      'Фото в формате HEIC не поддерживается — выберите JPEG или PNG',
   'Play voice message': 'Воспроизвести голосовое сообщение',
   'Stop': 'Остановить',
   'Not delivered yet ({n})':

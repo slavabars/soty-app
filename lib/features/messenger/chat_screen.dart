@@ -100,6 +100,12 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _loading = true;
   StreamSubscription<void>? _changes;
 
+  /// The key this chat is stored under. It starts as the widget's id and
+  /// moves to the peer's X25519 address as soon as that binding is learned —
+  /// importing a contact while the chat is open folds the Ed25519-keyed
+  /// conversation into the canonical one, and replies are written there.
+  late String _conversationId;
+
   /// How many newest envelopes a 1:1 chat renders. Grows a page at a time as
   /// the user scrolls towards older history.
   int _pageLimit = messagePageSize;
@@ -212,15 +218,28 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _conversationId = widget.messenger.canonicalConversationId(
+      widget.conversationId,
+    );
     _composer.addListener(_onComposerTextChanged);
     _changes = widget.messenger.onChange.listen((_) => _reload());
     unawaited(_restoreDraft());
     unawaited(_open());
   }
 
+  /// Keeps the screen on the canonical chat key after a contact import folds
+  /// the Ed25519-keyed conversation into the peer's X25519 address.
+  void _resolveConversationId() {
+    final canonical = widget.messenger.canonicalConversationId(_conversationId);
+    if (canonical == _conversationId) return;
+    _conversationId = canonical;
+    unawaited(widget.messenger.markConversationRead(canonical));
+  }
+
   Future<void> _open() async {
+    _resolveConversationId();
     _unreadAtEntry = await widget.messenger.unreadCountFor(
-      widget.conversationId,
+      _conversationId,
     );
     // Land on the first unread message: the page must be wide enough to reach
     // it, otherwise the anchor cannot be located and the chat opens at the
@@ -232,7 +251,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // Mark read on entry: this chat is now what the user is looking at, so it
     // stops counting as unread and stops asking for a notification. Counting
     // first matters, the cursor overwrites the backlog boundary.
-    unawaited(widget.messenger.markConversationRead(widget.conversationId));
+    unawaited(widget.messenger.markConversationRead(_conversationId));
     await _reload();
   }
 
@@ -249,7 +268,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _restoreDraft() async {
-    final draft = await widget.messenger.draftFor(widget.conversationId);
+    final draft = await widget.messenger.draftFor(_conversationId);
     if (!mounted || draft == null || draft.isEmpty) return;
     if (_composer.text.isNotEmpty) return;
     _composer.text = draft;
@@ -259,9 +278,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _persistDraft() async {
     final text = _composer.text;
     if (text.trim().isEmpty) {
-      await widget.messenger.clearDraft(widget.conversationId);
+      await widget.messenger.clearDraft(_conversationId);
     } else {
-      await widget.messenger.saveDraft(widget.conversationId, text);
+      await widget.messenger.saveDraft(_conversationId, text);
     }
   }
 
@@ -270,11 +289,14 @@ class _ChatScreenState extends State<ChatScreen> {
     _draftTimer?.cancel();
     _pendingTimer?.cancel();
     _queueIconTimer?.cancel();
-    unawaited(_persistDraft());
+    // Best-effort: the screen may be torn down after its database is gone
+    // (the app's shutdown path, and every widget test), and a lost draft must
+    // not turn into an unhandled async error.
+    unawaited(_persistDraft().catchError((Object _) {}));
     _composer.removeListener(_onComposerTextChanged);
     _changes?.cancel();
     _scroll.dispose();
-    widget.messenger.clearVisibleConversation(widget.conversationId);
+    widget.messenger.clearVisibleConversation(_conversationId);
     super.dispose();
   }
 
@@ -338,22 +360,23 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _reloadOnce({required bool follow}) async {
+    _resolveConversationId();
     final requestedLimit = _pageLimit;
     final messages = await widget.messenger.messagesFor(
-      widget.conversationId,
+      _conversationId,
       limit: requestedLimit,
     );
     // A page-size change while the query was in flight (the user scrolled to
     // the archive) makes this result stale; the newer pass wins.
     if (!mounted || requestedLimit != _pageLimit) return;
     final pending = await widget.messenger.pendingOutgoing(
-      widget.conversationId,
+      _conversationId,
     );
     final blocked = pending
         .where((entry) => entry.reason == PendingReason.blockedNoChannel)
         .length;
     final anyQueued = (await widget.messenger.pendingOutgoing(
-      widget.conversationId,
+      _conversationId,
       includeRecent: true,
     ))
         .length;
@@ -377,7 +400,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // an unrelated conversation must not rebuild this list. A cheap structural
     // compare keeps the frame budget of an open chat flat while messages from
     // elsewhere arrive.
-    final title = widget.messenger.chatTitle(widget.conversationId);
+    final title = widget.messenger.chatTitle(_conversationId);
     final unchanged =
         _sameMessages(_messages, messages) && _renderedTitle == title;
     // Read the resting position before the new list lands: whether to follow
@@ -428,7 +451,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _refreshPendingBanner() async {
     final pending = await widget.messenger.pendingOutgoing(
-      widget.conversationId,
+      _conversationId,
     );
     if (!mounted) return;
     final blocked = pending
@@ -453,7 +476,7 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       _pageLimit += messagePageSize;
       final messages = await widget.messenger.messagesFor(
-        widget.conversationId,
+        _conversationId,
         limit: _pageLimit,
       );
       if (!mounted) return;
@@ -617,7 +640,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // the processor caps at [maxPlaintextBytes].
     if (utf8.encode(
           _composed(
-            conversationId: widget.conversationId,
+            conversationId: _conversationId,
             isGroup: _isGroup,
             text: text,
             quote: quote,
@@ -631,7 +654,7 @@ class _ChatScreenState extends State<ChatScreen> {
     var sent = false;
     try {
       sent = await widget.messenger.sendToConversation(
-        conversationId: widget.conversationId,
+        conversationId: _conversationId,
         text: text,
         quote: quote,
       );
@@ -644,7 +667,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
     if (!mounted) return;
-    await widget.messenger.clearDraft(widget.conversationId);
+    await widget.messenger.clearDraft(_conversationId);
     setState(() => _replyingTo = null);
     // An outgoing message is always followed to: the user just wrote it.
     await _reload(follow: true);
@@ -784,12 +807,23 @@ class _ChatScreenState extends State<ChatScreen> {
     PickedPhoto? photo;
     try {
       photo = await _media.picker.pick(camera: camera);
-    } catch (_) {
-      photo = null;
+    } catch (error) {
+      // Never let a picker failure look like the user's tap did nothing.
+      debugPrint('Soty photo pick failed: $error');
+      if (mounted) _warnSend('Photo could not be opened');
+      return;
     }
     if (!mounted || photo == null) return;
+    if (photo.bytes.isEmpty) {
+      _warnSend('Photo could not be opened');
+      return;
+    }
     if (!isAcceptedPhotoMime(photo.mime)) {
-      _warnSend('Unsupported photo format');
+      _warnSend(
+        photo.mime == 'image/heic'
+            ? 'HEIC photos are not supported'
+            : 'Unsupported photo format',
+      );
       return;
     }
     if (photo.bytes.length > maxMediaBlobBytes) {
@@ -951,7 +985,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     try {
       await widget.messenger.sendFileToConversation(
-        conversationId: widget.conversationId,
+        conversationId: _conversationId,
         kind: kind,
         mime: mime,
         bytes: bytes,
@@ -1242,8 +1276,8 @@ class _ChatScreenState extends State<ChatScreen> {
   String _authorKey(UiMessage message) {
     if (isHexOfLength(message.senderX, 32)) return message.senderX;
     if (_isGroup) return '';
-    final bound = widget.messenger.peerByEdPubKey(widget.conversationId);
-    return bound?.pubKey ?? widget.conversationId;
+    final bound = widget.messenger.peerByEdPubKey(_conversationId);
+    return bound?.pubKey ?? _conversationId;
   }
 
   Future<void> _bubbleMenu(UiMessage message, Offset globalPos) async {
@@ -1311,7 +1345,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// sender did not already share with them.
   Future<void> _forward(UiMessage message) async {
     final candidates = widget.messenger.conversationList
-        .where((c) => c.id != widget.conversationId)
+        .where((c) => c.id != _conversationId)
         .toList(growable: false);
     if (candidates.isEmpty) {
       if (!mounted) return;
@@ -1433,10 +1467,10 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  bool get _canSend => widget.messenger.canSendTo(widget.conversationId);
+  bool get _canSend => widget.messenger.canSendTo(_conversationId);
 
   bool get _isBlocked =>
-      widget.messenger.isPeerBlocked(widget.conversationId);
+      widget.messenger.isPeerBlocked(_conversationId);
 
   /// Handles a hardware Enter in the composer: sends while the send-on-enter
   /// preference is on, and still inserts a new line on Shift+Enter.
@@ -1628,12 +1662,12 @@ class _ChatScreenState extends State<ChatScreen> {
     return widget.messenger.importPeer(peer);
   }
 
-  String get _peerTitle => widget.messenger.chatTitle(widget.conversationId);
+  String get _peerTitle => widget.messenger.chatTitle(_conversationId);
 
-  bool get _isGroup => widget.messenger.isGroup(widget.conversationId);
+  bool get _isGroup => widget.messenger.isGroup(_conversationId);
 
   DtmPeer? get _peer =>
-      _isGroup ? null : widget.messenger.peers[widget.conversationId];
+      _isGroup ? null : widget.messenger.peers[_conversationId];
 
   PeerPresence get _presence => presenceOf(_peer);
 
@@ -1645,7 +1679,7 @@ class _ChatScreenState extends State<ChatScreen> {
       MaterialPageRoute<void>(
         builder: (_) => GroupInfoScreen(
           messenger: widget.messenger,
-          conversationId: widget.conversationId,
+          conversationId: _conversationId,
         ),
       ),
     );
@@ -1673,7 +1707,7 @@ class _ChatScreenState extends State<ChatScreen> {
       initial: _peerTitle,
     );
     if (name != null && mounted) {
-      await widget.messenger.renameConversation(widget.conversationId, name);
+      await widget.messenger.renameConversation(_conversationId, name);
     }
   }
 
@@ -1863,7 +1897,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _leaveInQueue() => setState(() => _queueBannerDismissed = true);
 
   Future<void> _cancelPending() async {
-    await widget.messenger.cancelPending(widget.conversationId);
+    await widget.messenger.cancelPending(_conversationId);
     if (!mounted) return;
     await _reload();
   }
@@ -1941,7 +1975,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     messenger: widget.messenger,
                     prefs: widget.prefs,
                     onSotyLink: widget.onSotyLink,
-                    conversationId: widget.conversationId,
+                    conversationId: _conversationId,
                   ),
                 ),
               );

@@ -410,6 +410,45 @@ void main() {
       ]);
     });
 
+    test(
+      'replying after importing the sender keeps the Ed-keyed chat whole',
+      () async {
+        final sender = await DtmKeyPair.generate();
+        final senderEd = await sender.ed25519PublicKeyHex;
+        final senderX = await sender.x25519PublicKeyHex;
+
+        final inbound = await createEnvelopeForPubKey(
+          sender: sender,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: 'stranger',
+        );
+        await processor.process(inbound, source: TransportSource.mesh, hops: 0);
+        expect(await controller.messagesFor(senderEd), hasLength(1));
+
+        await controller.importPeer(
+          DtmPeer(
+            pubKey: senderX,
+            edPubKey: senderEd,
+            displayName: 'Sender',
+            lastSeen: DateTime.now(),
+          ),
+        );
+        expect(controller.canonicalConversationId(senderEd), senderX);
+
+        await controller.sendToConversation(
+          conversationId: senderEd,
+          text: 'reply',
+        );
+
+        final messages = await controller.messagesFor(senderEd);
+        expect(
+          messages.map((m) => m.body),
+          containsAll(<String>['stranger', 'reply']),
+        );
+        expect(messages.last.outgoing, isTrue);
+      },
+    );
+
     test('storeOutgoing reloads own dm plaintext after a restart', () async {
       final sending = MessengerController(
         processor: processor,

@@ -28,6 +28,13 @@ Uint8List _webp([int length = 32]) {
   return Uint8List.fromList(out);
 }
 
+Uint8List _heic([int length = 32]) {
+  final out = List<int>.filled(length, 0);
+  out.setAll(4, const [0x66, 0x74, 0x79, 0x70]); // ftyp
+  out.setAll(8, const [0x68, 0x65, 0x69, 0x63]); // heic
+  return Uint8List.fromList(out);
+}
+
 void main() {
   group('detectImageMime', () {
     test('a JPEG header is sniffed as image/jpeg', () {
@@ -40,6 +47,10 @@ void main() {
 
     test('a WebP header is sniffed as image/webp', () {
       expect(detectImageMime(_webp()), 'image/webp');
+    });
+
+    test('an iPhone HEIC header is sniffed as image/heic', () {
+      expect(detectImageMime(_heic()), 'image/heic');
     });
 
     test('empty bytes are not an image', () {

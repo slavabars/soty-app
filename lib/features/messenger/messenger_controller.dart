@@ -665,6 +665,15 @@ class MessengerController {
     }
   }
 
+  /// The key a chat is stored under: groups keep their own id, and a 1:1 chat
+  /// keyed by a sender's Ed25519 address resolves to that peer's X25519
+  /// address once the binding is known. The composer writes to the X address,
+  /// so a screen that kept the old key would stop seeing its own replies.
+  String canonicalConversationId(String conversationId) {
+    if (isGroup(conversationId)) return conversationId;
+    return peerByEdPubKey(conversationId)?.pubKey ?? conversationId;
+  }
+
   /// Conversations, keyed by the remote peer's X25519 address. Inbound
   /// messages signed by a known peer's Ed25519 key are folded into that
   /// peer's X25519 conversation.
@@ -741,6 +750,7 @@ class MessengerController {
   /// comes back to it): marks the conversation read, clears the badge, and
   /// tells each counterpart that their messages were read.
   Future<void> markConversationRead(String conversationId) async {
+    conversationId = canonicalConversationId(conversationId);
     _visibleConversationId = conversationId;
     onConversationRead?.call(conversationId);
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -1618,11 +1628,12 @@ class MessengerController {
     int? limit,
   }) async {
     messageRenderPasses++;
+    final canonicalId = canonicalConversationId(peerPubKey);
     final envelopes = await dao.messagesFor(
-      peerPubKey,
+      canonicalId,
       myXPubKey: myXPubKey,
       myEdPubKey: myEdPubKey,
-      peerEdPubKey: _peers[peerPubKey]?.edPubKey,
+      peerEdPubKey: _peers[canonicalId]?.edPubKey,
       limit: limit,
     );
     final outgoingIds = _outgoingIds(envelopes);
@@ -2723,6 +2734,7 @@ class MessengerController {
     bool includeRecent = false,
   }) async {
     if (isGroup(conversationId)) return const [];
+    final target = canonicalConversationId(conversationId);
     final ids = await dao.pendingOutboundIds();
     final cutoff = (now ?? DateTime.now())
         .subtract(const Duration(milliseconds: pendingBannerGraceMs))
@@ -2730,7 +2742,7 @@ class MessengerController {
     final out = <PendingOutgoing>[];
     for (final id in ids) {
       final envelope = await dao.envelopeById(id);
-      if (envelope == null || envelope.recipientPubKey != conversationId) {
+      if (envelope == null || envelope.recipientPubKey != target) {
         continue;
       }
       // Media slices and requests are control frames. They are stored as
