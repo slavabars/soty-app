@@ -480,4 +480,8 @@ const Map<String, String> _pt = {
   'Not connected': 'Não conectado',
   'Connecting…': 'Conectando…',
   'Waiting for network': 'Aguardando a rede',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'Perto, funciona sem internet. O Soty não é uma VPN nem uma '
+      'ferramenta para contornar bloqueios.',
 };

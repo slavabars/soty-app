@@ -517,4 +517,8 @@ const Map<String, String> _ru = {
   'Not connected': 'Нет подключения',
   'Connecting…': 'Подключение…',
   'Waiting for network': 'Ожидание сети',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'Рядом приложение работает без интернета. Soty — не VPN и не '
+      'средство обхода блокировок.',
 };

@@ -91,6 +91,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    SotyL10n.tr(
+                      context,
+                      'It works nearby without the internet. '
+                      'Soty is not a VPN or a bypass tool.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: 32),
                   TextField(
                     controller: _name,

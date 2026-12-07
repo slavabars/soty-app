@@ -454,4 +454,8 @@ const Map<String, String> _th = {
   'Not connected': 'ไม่ได้เชื่อมต่อ',
   'Connecting…': 'กำลังเชื่อมต่อ…',
   'Waiting for network': 'กำลังรอเครือข่าย',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'เมื่ออยู่ใกล้กัน ใช้งานได้โดยไม่ต้องมีอินเทอร์เน็ต Soty ไม่ใช่ '
+      'VPN และไม่ใช่เครื่องมือหลบเลี่ยงการบล็อก',
 };

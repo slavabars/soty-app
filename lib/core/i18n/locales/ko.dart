@@ -458,4 +458,7 @@ const Map<String, String> _ko = {
   'Not connected': '연결되지 않음',
   'Connecting…': '연결 중…',
   'Waiting for network': '네트워크 대기 중',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      '가까이에서는 인터넷 없이 작동해요. Soty는 VPN이나 차단 우회 도구가 아니에요.',
 };

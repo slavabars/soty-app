@@ -429,4 +429,7 @@ const Map<String, String> _zh = {
   'Not connected': '未连接',
   'Connecting…': '连接中…',
   'Waiting for network': '等待网络',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      '在附近时无需互联网即可使用。Soty 不是 VPN，也不是绕过封锁的工具。',
 };

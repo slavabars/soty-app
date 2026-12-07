@@ -468,4 +468,8 @@ const Map<String, String> _hi = {
   'Not connected': 'कनेक्ट नहीं है',
   'Connecting…': 'कनेक्ट हो रहा है…',
   'Waiting for network': 'नेटवर्क की प्रतीक्षा',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'पास में यह बिना इंटरनेट के काम करता है। Soty न तो VPN है और न ही '
+      'ब्लॉक से बचने का साधन।',
 };

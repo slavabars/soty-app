@@ -464,4 +464,8 @@ const Map<String, String> _tr = {
   'Not connected': 'Bağlı değil',
   'Connecting…': 'Bağlanıyor…',
   'Waiting for network': 'Ağ bekleniyor',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'Yakında internet olmadan çalışır. Soty bir VPN veya engel aşma '
+      'aracı değildir.',
 };

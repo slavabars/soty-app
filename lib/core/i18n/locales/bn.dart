@@ -463,4 +463,8 @@ const Map<String, String> _bn = {
   'Not connected': 'সংযুক্ত নয়',
   'Connecting…': 'সংযোগ হচ্ছে…',
   'Waiting for network': 'নেটওয়ার্কের অপেক্ষায়',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'কাছাকাছি থাকলে এটি ইন্টারনেট ছাড়াই কাজ করে। Soty কোনো VPN বা '
+      'ব্লক এড়ানোর সরঞ্জাম নয়।',
 };

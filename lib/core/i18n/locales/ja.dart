@@ -453,4 +453,7 @@ const Map<String, String> _ja = {
   'Not connected': '未接続',
   'Connecting…': '接続中…',
   'Waiting for network': 'ネットワークを待機中',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      '近くならインターネットなしで動きます。Soty は VPN でもブロック回避ツールでもありません。',
 };

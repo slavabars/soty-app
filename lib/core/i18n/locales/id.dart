@@ -469,4 +469,8 @@ const Map<String, String> _id = {
   'Not connected': 'Tidak terhubung',
   'Connecting…': 'Menghubungkan…',
   'Waiting for network': 'Menunggu jaringan',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'Di jarak dekat, aplikasi bekerja tanpa internet. Soty bukan VPN '
+      'atau alat untuk menghindari pemblokiran.',
 };

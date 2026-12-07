@@ -461,4 +461,8 @@ const Map<String, String> _vi = {
   'Not connected': 'Chưa kết nối',
   'Connecting…': 'Đang kết nối…',
   'Waiting for network': 'Đang chờ mạng',
+  'It works nearby without the internet. '
+  'Soty is not a VPN or a bypass tool.':
+      'Ở gần, ứng dụng hoạt động mà không cần internet. Soty không phải '
+      'VPN và không phải công cụ vượt chặn.',
 };
