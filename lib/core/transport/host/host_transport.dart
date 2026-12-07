@@ -88,6 +88,12 @@ class HostTransport implements Transport {
   final Duration reconnectBase;
   final Duration reconnectMax;
 
+  /// While a host still lists a peer as online, its lastSeen is refreshed at
+  /// most once per this interval, so relay evidence stays fresh enough to
+  /// compete with a direct p2p probe instead of freezing at the moment the
+  /// peer first came online.
+  final Duration presenceRefresh;
+
   /// Test-only: allow loopback endpoints learned from a tracker. Production
   /// clients reject them so a hostile PEER_LIST cannot probe local services.
   final bool allowLoopbackHosts;
@@ -153,6 +159,7 @@ class HostTransport implements Transport {
     this.maxHostFailures = hostPoolMaxFailures,
     this.reconnectBase = _reconnectBase,
     this.reconnectMax = _reconnectMax,
+    this.presenceRefresh = const Duration(seconds: 30),
     this.allowLoopbackHosts = false,
     this.webSocketConnector,
   }) {
@@ -766,23 +773,28 @@ class HostTransport implements Transport {
     final union = <String>{
       for (final set in _presenceByHost.values) ...set,
     };
-    final cameOnline = union.difference(_onlineKeys);
     final wentOffline = _onlineKeys.difference(union);
     _onlineKeys
       ..clear()
       ..addAll(union);
+    // Emit for every key that is still online as well: _emitPresence
+    // rate-limits the refresh, and a frozen lastSeen would otherwise lose
+    // against a newer p2p probe and leave the peer flickering offline.
+    for (final key in union) {
+      _emitPresence(key, online: true, at: now);
+    }
     for (final key in wentOffline) {
       _emitPresence(key, online: false, at: now);
-    }
-    for (final key in cameOnline) {
-      _emitPresence(key, online: true, at: now);
     }
   }
 
   void _emitPresence(String key, {required bool online, required DateTime at}) {
     if (_myXPubKey == key) return;
     final known = _presenceBook[key];
-    if (known != null && known.online == online) return;
+    if (known != null && known.online == online) {
+      if (!online) return;
+      if (at.difference(known.lastSeen) < presenceRefresh) return;
+    }
     final updated = _presenceBook[key] =
         (known ?? DtmPeer(pubKey: key, lastSeen: at)).copyWith(
           online: online,

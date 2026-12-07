@@ -956,6 +956,42 @@ void main() {
       expect(controller.peers[remoteX]!.displayName, 'Present');
     });
 
+    test('a stale offline claim cannot override newer online evidence',
+        () async {
+      final remote = await importRemote('Both');
+      final remoteX = await remote.x25519PublicKeyHex;
+      controller.startListening();
+      final now = DateTime.now();
+
+      transport.emit(
+        DtmPeer(pubKey: remoteX, lastSeen: now, online: true),
+      );
+      await waitUntil(() => controller.peers[remoteX]!.online);
+
+      // Another transport (a relay feed) reports offline with an older
+      // lastSeen. It must not undo the fresh p2p success.
+      transport.emit(
+        DtmPeer(
+          pubKey: remoteX,
+          lastSeen: now.subtract(const Duration(hours: 1)),
+          online: false,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(controller.peers[remoteX]!.online, isTrue);
+      expect(controller.peers[remoteX]!.lastSeen, now);
+
+      // Newer evidence may take the peer offline.
+      transport.emit(
+        DtmPeer(
+          pubKey: remoteX,
+          lastSeen: now.add(const Duration(seconds: 1)),
+          online: false,
+        ),
+      );
+      await waitUntil(() => !controller.peers[remoteX]!.online);
+    });
+
     test('a presence update never clears the contact flag', () async {
       final remote = await importRemote('Contact');
       final remoteX = await remote.x25519PublicKeyHex;

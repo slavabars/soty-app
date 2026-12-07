@@ -502,7 +502,14 @@ class MessengerController {
   /// a name, an Ed25519 binding or the addresses we need to reach the peer.
   static DtmPeer _mergePeer(DtmPeer? prev, DtmPeer incoming) {
     if (prev == null) return incoming;
+    // Presence arrives from several transports with independent clocks. The
+    // newest evidence wins, so a relay feed saying "offline" with an old
+    // lastSeen cannot undo a p2p probe that just connected (and vice versa);
+    // an equal timestamp lets the incoming event apply.
+    final fresh = !incoming.lastSeen.isBefore(prev.lastSeen);
     return incoming.copyWith(
+      online: fresh ? incoming.online : prev.online,
+      lastSeen: fresh ? incoming.lastSeen : prev.lastSeen,
       edPubKey: incoming.edPubKey ?? prev.edPubKey,
       displayName: incoming.displayName.isEmpty
           ? prev.displayName
