@@ -542,4 +542,19 @@ const Map<String, String> _ru = {
   'Soty is not a VPN or a bypass tool.':
       'Рядом приложение работает без интернета. Soty — не VPN и не '
       'средство обхода блокировок.',
+  'Restore default relay': 'Восстановить релей по умолчанию',
+  'Manage relays': 'Управление релеями',
+  'Relays': 'Релеи',
+  'Active relays': 'Активные релеи',
+  'Removed relays': 'Удалённые релеи',
+  'Declined invitations': 'Отклонённые приглашения',
+  'Connect': 'Подключить',
+  'Forget': 'Забыть',
+  'Nothing here': 'Здесь пусто',
+  'No pinned identity': 'Без закреплённого ключа',
+  'Relay found on your network': 'Релей найден в вашей сети',
+  'Not now': 'Не сейчас',
+  'Search in local network': 'Искать в локальной сети',
+  'Found on your network': 'Найдено в вашей сети',
+  'No relays found': 'Релеи не найдены',
 };

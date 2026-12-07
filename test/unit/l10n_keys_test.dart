@@ -40,6 +40,7 @@ const Set<String> _dynamicKeySources = {
   'main.dart:kind == MediaKind.voice ? \'Voice message\' : '
       'kind == MediaKind.video ? \'Video\' : '
       'kind == MediaKind.file ? \'File\' : \'Photo\'',
+  'relays_screen.dart:key',
 };
 
 /// User-visible strings that live in a `const` rather than a call site.

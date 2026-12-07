@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -21,6 +22,8 @@ import 'core/i18n/app_prefs.dart';
 import 'core/i18n/soty_l10n.dart';
 import 'core/invite_link.dart';
 import 'core/net/lan_addrs.dart';
+import 'core/net/lan_relay_discovery.dart';
+import 'core/net/lan_relay_watcher.dart';
 import 'core/net/optional_bind.dart';
 import 'core/notifications/chat_notifications.dart';
 import 'core/notifications/local_notifications.dart';
@@ -37,6 +40,7 @@ import 'core/storage/pruned_roots_dao.dart';
 import 'core/storage/secure_identity_store.dart';
 import 'core/storage/settings_dao.dart';
 import 'core/sync/envelope_processor.dart';
+import 'core/transport/host/default_relay.dart';
 import 'core/transport/host/host_transport.dart';
 import 'core/transport/lora/lora_transport.dart';
 import 'core/transport/lora/meshtastic_discovery.dart';
@@ -62,12 +66,6 @@ import 'features/settings/lock_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'models/message_payload.dart';
 import 'models/peer.dart';
-
-/// Baked-in default relay host, always available even when no
-/// `SOTY_BOOTSTRAP_HOST` define was set at build time.
-const String _defaultRelayHost =
-    'soty://host?addr=wss://soty.su/soty-ws'
-    '&pk=fad55cc762eda3f6cbc9c6522030ce8ec29e87143c9c78f452038d24143a4e82';
 
 /// Relays that no longer exist. Existing installs keep their persisted host
 /// list, so the dead addresses are removed explicitly on the next start.
@@ -181,6 +179,8 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   Timer? _pruneTimer;
   Timer? _lanRefreshTimer;
   Timer? _presenceTimer;
+  LanRelayWatcher? _lanWatcher;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   HostTransport? _hostTransport;
   LoraTransport? _loraTransport;
   final LanAddrs _lanAddrs = LanAddrs();
@@ -239,6 +239,8 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       // The phone may have switched Wi-Fi while backgrounded: re-enumerate
       // the LAN addresses and push the new set to the relays.
       unawaited(_refreshLanAddrs());
+      // A new Wi-Fi network is the moment to look for a relay on it, once.
+      unawaited(_checkLanRelays());
       // And refresh who is actually online now, instead of waiting for the
       // next message to reveal it.
       final p2p = _p2pTransport;
@@ -302,13 +304,14 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         return;
       }
       if (!mounted) return;
+      final endpoint = hostEndpoint;
       final approved = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Add relay host?'),
           content: Text(
-            '${hostEndpoint!.addr}\n\n'
-            'Identity: ${hostEndpoint.edPubKey}',
+            '${endpoint.addr}\n\n'
+            'Identity: ${endpoint.edPubKey}',
           ),
           actions: [
             TextButton(
@@ -322,10 +325,15 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
           ],
         ),
       );
-      if (approved != true) return;
       final host = _findHostTransport(messenger);
+      if (approved != true) {
+        // A declined invitation is remembered so the relay manager can show
+        // it and the same address is never suggested again automatically.
+        await host?.declineHost(endpoint);
+        return;
+      }
       if (host == null) return;
-      final added = await host.addHost(hostEndpoint);
+      final added = await host.addHost(endpoint);
       if (mounted) {
         _showInviteError(
           added ? 'Relay host added' : 'Relay host list is full',
@@ -487,9 +495,8 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       : '${key.substring(0, 8)}…${key.substring(key.length - 6)}';
 
   static HostEndpoint? get _bootstrapHost {
-    final raw = _bootstrapHostDefine.isEmpty
-        ? _defaultRelayHost
-        : _bootstrapHostDefine;
+    if (_bootstrapHostDefine.isEmpty) return defaultRelayEndpoint();
+    final raw = _bootstrapHostDefine;
     try {
       final fromLink = HostLink.fromRoute(raw);
       if (fromLink != null) return fromLink;
@@ -571,6 +578,9 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     _lanRefreshTimer = null;
     _presenceTimer?.cancel();
     _presenceTimer = null;
+    final connectivity = _connectivitySub;
+    _connectivitySub = null;
+    if (connectivity != null) await connectivity.cancel();
     final messenger = _messenger;
     _messenger = null;
     if (messenger != null) {
@@ -666,6 +676,12 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         retiredHosts: _retiredRelayHosts,
       );
       _hostTransport = host;
+      _lanWatcher = LanRelayWatcher(
+        host: host,
+        discover: LanRelayDiscovery().discover,
+        onFound: (found) => _suggestLanRelays(host, found),
+      );
+      unawaited(_startLanWatcher());
       final lora = _createLoraTransport();
       if (lora != null) _loraTransport = lora;
       final onlyLora = _loraOnly && lora != null;
@@ -1291,6 +1307,99 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     if (a.length != b.length) return false;
     final set = a.toSet();
     return b.every(set.contains);
+  }
+
+  /// Watches Wi-Fi changes so a relay found on the local network can be
+  /// offered once. Nothing polls: the event stream and app resume are the only
+  /// triggers, and [LanRelayWatcher] suppresses repeat scans of one network.
+  Future<void> _startLanWatcher() async {
+    await _connectivitySub?.cancel();
+    try {
+      _connectivitySub = Connectivity().onConnectivityChanged.listen(
+        (results) {
+          if (results.contains(ConnectivityResult.wifi) ||
+              results.contains(ConnectivityResult.ethernet)) {
+            unawaited(_checkLanRelays());
+          }
+        },
+        onError: (Object error) =>
+            debugPrint('Soty connectivity stream failed: $error'),
+      );
+    } catch (error) {
+      debugPrint('Soty connectivity unavailable: $error');
+    }
+    unawaited(_checkLanRelays());
+  }
+
+  Future<void> _checkLanRelays() async {
+    final watcher = _lanWatcher;
+    if (watcher == null) return;
+    final network = await _lanNetworkKey();
+    // No LAN interface (mobile data, or the platform hides it): nothing to
+    // scan, and no scan without a network keeps the battery untouched.
+    if (network == null) return;
+    await watcher.check(networkKey: network);
+  }
+
+  /// A stable key for "the network we are on": the sorted non-loopback IPv4
+  /// addresses. A Wi-Fi switch changes it, so the next network is scanned once.
+  Future<String?> _lanNetworkKey() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+        includeLoopback: false,
+      );
+      final addresses = <String>[
+        for (final interface in interfaces)
+          if (interface.name.startsWith('wlan') ||
+              interface.name == 'en0' ||
+              interface.name.startsWith('wlp') ||
+              interface.name.startsWith('eth'))
+            for (final address in interface.addresses) address.address,
+      ]..sort();
+      return addresses.isEmpty ? null : addresses.join(',');
+    } catch (error) {
+      debugPrint('Soty LAN interfaces unavailable: $error');
+      return null;
+    }
+  }
+
+  /// Offers the first relay discovered on this network. "Connect" pins and
+  /// adds it; "Not now" records a decline so it is never suggested again.
+  Future<void> _suggestLanRelays(
+    HostTransport host,
+    List<LanRelayCandidate> found,
+  ) async {
+    final context = _navigatorKey.currentContext;
+    if (context == null || !mounted || found.isEmpty) return;
+    final candidate = found.first;
+    final locale = _prefs.locale;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          SotyL10n.forLocale(locale, 'Relay found on your network'),
+        ),
+        content: Text(
+          '${candidate.addr}\n\nIdentity: ${candidate.endpoint.edPubKey}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(SotyL10n.forLocale(locale, 'Not now')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(SotyL10n.forLocale(locale, 'Connect')),
+          ),
+        ],
+      ),
+    );
+    if (approved == true) {
+      await host.addHost(candidate.endpoint);
+    } else {
+      await host.declineHost(candidate.endpoint);
+    }
   }
 
   /// Probes known peers on launch and every two minutes, so online state and

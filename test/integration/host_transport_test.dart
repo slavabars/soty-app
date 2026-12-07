@@ -44,40 +44,40 @@ void main() {
       await db.close();
     });
 
-Future<HostTransport> makeTransport({
-    PeerImportable? peerImport,
-    int Function()? peerCount,
-    HostEndpoint? bootstrapHost,
-    Set<String> retiredHosts = const <String>{},
-    Duration reconnectBase = const Duration(seconds: 2),
-    int? maxHostFailures,
-    bool allowLoopbackHosts = true,
-  }) async {
-    final transport = HostTransport(
-      settings: settings,
-      lastTimestamp: messageDao.latestTimestamp,
-      peerImport: peerImport,
-      peerCount: peerCount,
-      bootstrapHost: bootstrapHost,
-      retiredHosts: retiredHosts,
-      reconnectBase: reconnectBase,
-      maxHostFailures: maxHostFailures ?? hostPoolMaxFailures,
-      allowLoopbackHosts: allowLoopbackHosts,
-    );
-    transport.setEnvelopeSink(sink);
-    await transport.start(
-      myEdPubKey: await device.ed25519PublicKeyHex,
-      myXPubKey: await device.x25519PublicKeyHex,
-      displayName: 'tester',
-    );
-    // Production defaults to manual; these fixtures exercise tracker
-    // discovery unless the test explicitly stores a mode.
-    if (await settings.get('soty.relayMode') == null) {
-      await transport.setRelayMode(RelayMode.auto);
+    Future<HostTransport> makeTransport({
+      PeerImportable? peerImport,
+      int Function()? peerCount,
+      HostEndpoint? bootstrapHost,
+      Set<String> retiredHosts = const <String>{},
+      Duration reconnectBase = const Duration(seconds: 2),
+      int? maxHostFailures,
+      bool allowLoopbackHosts = true,
+    }) async {
+      final transport = HostTransport(
+        settings: settings,
+        lastTimestamp: messageDao.latestTimestamp,
+        peerImport: peerImport,
+        peerCount: peerCount,
+        bootstrapHost: bootstrapHost,
+        retiredHosts: retiredHosts,
+        reconnectBase: reconnectBase,
+        maxHostFailures: maxHostFailures ?? hostPoolMaxFailures,
+        allowLoopbackHosts: allowLoopbackHosts,
+      );
+      transport.setEnvelopeSink(sink);
+      await transport.start(
+        myEdPubKey: await device.ed25519PublicKeyHex,
+        myXPubKey: await device.x25519PublicKeyHex,
+        displayName: 'tester',
+      );
+      // Production defaults to manual; these fixtures exercise tracker
+      // discovery unless the test explicitly stores a mode.
+      if (await settings.get('soty.relayMode') == null) {
+        await transport.setRelayMode(RelayMode.auto);
+      }
+      addTearDown(transport.stop);
+      return transport;
     }
-    addTearDown(transport.stop);
-    return transport;
-  }
 
     test('unions the baked-in relay and drops a retired address', () async {
       const retired = HostEndpoint(addr: 'ws://10.0.0.1:3100/ws');
@@ -105,110 +105,111 @@ Future<HostTransport> makeTransport({
       expect(addrs, isNot(contains(retired.addr)));
     });
 
-    test('drops a retired address from learned hosts and the visible list',
-        () async {
-      const retired = HostEndpoint(addr: 'ws://10.0.0.9:3100/ws');
-      await settings.set(
-        'soty.hosts',
-        jsonEncode([retired.toJson()]),
-      );
-      await settings.set('soty.learnedHosts', jsonEncode([retired.addr]));
+    test(
+      'drops a retired address from learned hosts and the visible list',
+      () async {
+        const retired = HostEndpoint(addr: 'ws://10.0.0.9:3100/ws');
+        await settings.set('soty.hosts', jsonEncode([retired.toJson()]));
+        await settings.set('soty.learnedHosts', jsonEncode([retired.addr]));
 
-      final transport = await makeTransport(retiredHosts: {retired.addr});
+        final transport = await makeTransport(retiredHosts: {retired.addr});
 
-      expect(
-        transport.visibleHosts.map((h) => h.addr),
-        isNot(contains(retired.addr)),
-      );
-      final learned =
-          jsonDecode((await settings.get('soty.learnedHosts'))!) as List;
-      expect(learned, isNot(contains(retired.addr)));
-    });
+        expect(
+          transport.visibleHosts.map((h) => h.addr),
+          isNot(contains(retired.addr)),
+        );
+        final learned =
+            jsonDecode((await settings.get('soty.learnedHosts'))!) as List;
+        expect(learned, isNot(contains(retired.addr)));
+      },
+    );
 
-    test('does not duplicate a bootstrap host that is already stored',
-        () async {
-      final endpoint = HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws');
-      await settings.set(
-        'soty.hosts',
-        jsonEncode([endpoint.toJson()]),
-      );
+    test(
+      'does not duplicate a bootstrap host that is already stored',
+      () async {
+        final endpoint = HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws');
+        await settings.set('soty.hosts', jsonEncode([endpoint.toJson()]));
 
-      final transport = await makeTransport(bootstrapHost: endpoint);
-      await _until(
-        () => transport.connectedHosts.any((h) => h.addr == endpoint.addr),
-      );
+        final transport = await makeTransport(bootstrapHost: endpoint);
+        await _until(
+          () => transport.connectedHosts.any((h) => h.addr == endpoint.addr),
+        );
 
-      final stored = HostLink.decodeStoredList(
-        (await settings.get('soty.hosts'))!,
-      );
-      expect(stored.map((h) => h.addr), [endpoint.addr]);
-    });
+        final stored = HostLink.decodeStoredList(
+          (await settings.get('soty.hosts'))!,
+        );
+        expect(stored.map((h) => h.addr), [endpoint.addr]);
+      },
+    );
 
-    test('subscribes with the inbound-only cursor, never an outbound one',
-        () async {
-      final peer = await DtmKeyPair.generate();
-      final deviceX = await device.x25519PublicKeyHex;
-      final deviceEd = await device.ed25519PublicKeyHex;
-      final peerX = await peer.x25519PublicKeyHex;
+    test(
+      'subscribes with the inbound-only cursor, never an outbound one',
+      () async {
+        final peer = await DtmKeyPair.generate();
+        final deviceX = await device.x25519PublicKeyHex;
+        final deviceEd = await device.ed25519PublicKeyHex;
+        final peerX = await peer.x25519PublicKeyHex;
 
-      final inbound = await createEnvelopeForPubKey(
-        sender: peer,
-        recipientX25519PubKeyHex: deviceX,
-        plaintext: 'mine',
-        timestamp: 2000,
-      );
-      final outbound = await createEnvelopeForPubKey(
-        sender: device,
-        recipientX25519PubKeyHex: peerX,
-        plaintext: 'me newer',
-        timestamp: 4000,
-      );
-      await messageDao.insertIfAbsent(inbound, source: 'p2p');
-      await messageDao.insertIfAbsent(outbound, source: 'local');
+        final inbound = await createEnvelopeForPubKey(
+          sender: peer,
+          recipientX25519PubKeyHex: deviceX,
+          plaintext: 'mine',
+          timestamp: 2000,
+        );
+        final outbound = await createEnvelopeForPubKey(
+          sender: device,
+          recipientX25519PubKeyHex: peerX,
+          plaintext: 'me newer',
+          timestamp: 4000,
+        );
+        await messageDao.insertIfAbsent(inbound, source: 'p2p');
+        await messageDao.insertIfAbsent(outbound, source: 'local');
 
-      final transport = HostTransport(
-        settings: settings,
-        lastTimestamp: () =>
-            messageDao.latestInboundTimestamp(deviceX, deviceEd),
-        bootstrapHost: HostEndpoint(
-          addr: 'ws://127.0.0.1:${fake.port}/ws',
-        ),
-      );
-      transport.setEnvelopeSink(sink);
-      await transport.start(
-        myEdPubKey: deviceEd,
-        myXPubKey: deviceX,
-        displayName: 'tester',
-      );
-      addTearDown(transport.stop);
+        final transport = HostTransport(
+          settings: settings,
+          lastTimestamp: () =>
+              messageDao.latestInboundTimestamp(deviceX, deviceEd),
+          bootstrapHost: HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
+        );
+        transport.setEnvelopeSink(sink);
+        await transport.start(
+          myEdPubKey: deviceEd,
+          myXPubKey: deviceX,
+          displayName: 'tester',
+        );
+        addTearDown(transport.stop);
 
-      await _until(() => fake.inbounds.any((m) => m is SubscribeMessage));
-      final subscribe = fake.inbounds.whereType<SubscribeMessage>().single;
-      expect(await messageDao.latestTimestamp(), 4000);
-      expect(await messageDao.latestInboundTimestamp(deviceX, deviceEd), 2000);
-      // The own outbound (global max) must never push the backfill cursor.
-      expect(subscribe.since, 2000);
-    });
+        await _until(() => fake.inbounds.any((m) => m is SubscribeMessage));
+        final subscribe = fake.inbounds.whereType<SubscribeMessage>().single;
+        expect(await messageDao.latestTimestamp(), 4000);
+        expect(
+          await messageDao.latestInboundTimestamp(deviceX, deviceEd),
+          2000,
+        );
+        // The own outbound (global max) must never push the backfill cursor.
+        expect(subscribe.since, 2000);
+      },
+    );
 
-    test('adds a host, subscribes with the own X key, and persists it',
-        () async {
-      final transport = await makeTransport();
-      final endpoint = HostEndpoint(
-        addr: 'ws://127.0.0.1:${fake.port}/ws',
-      );
+    test(
+      'adds a host, subscribes with the own X key, and persists it',
+      () async {
+        final transport = await makeTransport();
+        final endpoint = HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws');
 
-      expect(await transport.addHost(endpoint), isTrue);
-      await _until(() => fake.inbounds.any((m) => m is SubscribeMessage));
+        expect(await transport.addHost(endpoint), isTrue);
+        await _until(() => fake.inbounds.any((m) => m is SubscribeMessage));
 
-      final subscribe = fake.inbounds.whereType<SubscribeMessage>().single;
-      expect(subscribe.keys, [await device.x25519PublicKeyHex]);
-      expect(transport.hosts.single.addr, endpoint.addr);
-      expect(transport.connectedHosts.map((h) => h.addr), [endpoint.addr]);
+        final subscribe = fake.inbounds.whereType<SubscribeMessage>().single;
+        expect(subscribe.keys, [await device.x25519PublicKeyHex]);
+        expect(transport.hosts.single.addr, endpoint.addr);
+        expect(transport.connectedHosts.map((h) => h.addr), [endpoint.addr]);
 
-      final persisted = jsonDecode((await settings.get('soty.hosts'))!);
-      expect(persisted, isA<List<dynamic>>());
-      expect(persisted.first['addr'], endpoint.addr);
-    });
+        final persisted = jsonDecode((await settings.get('soty.hosts'))!);
+        expect(persisted, isA<List<dynamic>>());
+        expect(persisted.first['addr'], endpoint.addr);
+      },
+    );
 
     test('relayed envelopes reach the sink with source and hops', () async {
       final sender = await DtmKeyPair.generate();
@@ -271,10 +272,7 @@ Future<HostTransport> makeTransport({
       );
 
       expect(await transport.send(envelope, directOnly: true), Channel.host);
-      expect(
-        fake.inbounds.whereType<PublishLiveMessage>(),
-        hasLength(1),
-      );
+      expect(fake.inbounds.whereType<PublishLiveMessage>(), hasLength(1));
       expect(fake.inbounds.whereType<PublishMessage>(), isEmpty);
     });
 
@@ -314,9 +312,7 @@ Future<HostTransport> makeTransport({
 
     test('persisted hosts reconnect on a later start', () async {
       final first = await makeTransport();
-      await first.addHost(
-        HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
-      );
+      await first.addHost(HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'));
       await _until(() => fake.helloCount >= 1);
       await first.stop();
 
@@ -325,29 +321,31 @@ Future<HostTransport> makeTransport({
       await _until(() => second.connectedHosts.isNotEmpty);
     });
 
-    test('re-subscribes after its socket is dropped and resumes live relay',
-        () async {
-      final transport = await makeTransport();
-      await transport.addHost(
-        HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
-      );
-      await _until(() => fake.subscriptions >= 1);
+    test(
+      're-subscribes after its socket is dropped and resumes live relay',
+      () async {
+        final transport = await makeTransport();
+        await transport.addHost(
+          HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
+        );
+        await _until(() => fake.subscriptions >= 1);
 
-      await fake.dropAll();
-      await _until(() => fake.subscriptions >= 2);
+        await fake.dropAll();
+        await _until(() => fake.subscriptions >= 2);
 
-      final sender = await DtmKeyPair.generate();
-      final envelope = await createEnvelopeForPubKey(
-        sender: sender,
-        recipientX25519PubKeyHex: await device.x25519PublicKeyHex,
-        plaintext: 'after reconnect',
-      );
-      fake.relayToAll(envelope);
+        final sender = await DtmKeyPair.generate();
+        final envelope = await createEnvelopeForPubKey(
+          sender: sender,
+          recipientX25519PubKeyHex: await device.x25519PublicKeyHex,
+          plaintext: 'after reconnect',
+        );
+        fake.relayToAll(envelope);
 
-      await _until(() => sink.received.isNotEmpty);
-      expect(sink.received.single.$1.id, envelope.id);
-      expect(sink.received.single.$2, TransportSource.host);
-    });
+        await _until(() => sink.received.isNotEmpty);
+        expect(sink.received.single.$1.id, envelope.id);
+        expect(sink.received.single.$2, TransportSource.host);
+      },
+    );
 
     test('a garbage greeting drops the connection', () async {
       fake.garbageGreeting = true;
@@ -410,8 +408,7 @@ Future<HostTransport> makeTransport({
         await otherPeer.x25519PublicKeyHex,
       ]);
       expect(importer.imported.last.peerId, '12D3KooWOTHER');
-      expect(importer.imported.last.addrs.single,
-          '/ip4/10.0.2.2/tcp/5011');
+      expect(importer.imported.last.addrs.single, '/ip4/10.0.2.2/tcp/5011');
       expect(importer.imported.last.isContact, isFalse);
       expect(transport.peersImported, 2);
     });
@@ -466,40 +463,41 @@ Future<HostTransport> makeTransport({
     });
 
     test(
-        'auto mode with a full p2p book still learns hosts but skips peers',
-        () async {
-      final importer = _RecordingImporter();
-      final second = _FakeHost(identityHex: identityHex);
-      await second.start();
-      addTearDown(second.stop);
-      fake.peerListReply = [
-        PeerRef(
-          xPubKey: List.filled(64, 'b').join(),
-          peerId: '12D3KooWFULLBOOK',
-        ),
-      ];
-      fake.hostListReply = [
-        HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
-      ];
+      'auto mode with a full p2p book still learns hosts but skips peers',
+      () async {
+        final importer = _RecordingImporter();
+        final second = _FakeHost(identityHex: identityHex);
+        await second.start();
+        addTearDown(second.stop);
+        fake.peerListReply = [
+          PeerRef(
+            xPubKey: List.filled(64, 'b').join(),
+            peerId: '12D3KooWFULLBOOK',
+          ),
+        ];
+        fake.hostListReply = [
+          HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
+        ];
 
-      final transport = await makeTransport(
-        peerCount: () => trackerStopPeerListCount + 10,
-        peerImport: importer,
-      );
-      await transport.setRelayMode(RelayMode.auto);
-      await transport.addHost(
-        HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
-      );
+        final transport = await makeTransport(
+          peerCount: () => trackerStopPeerListCount + 10,
+          peerImport: importer,
+        );
+        await transport.setRelayMode(RelayMode.auto);
+        await transport.addHost(
+          HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
+        );
 
-      await _until(() => fake.peerListRequests >= 1);
-      await _until(() => second.subscriptions >= 1);
-      expect(transport.trackerRequestsSent, greaterThanOrEqualTo(1));
-      expect(importer.imported, isEmpty);
-      expect(transport.hosts.map((h) => h.addr), [
-        'ws://127.0.0.1:${fake.port}/ws',
-        'ws://127.0.0.1:${second.port}/ws',
-      ]);
-    });
+        await _until(() => fake.peerListRequests >= 1);
+        await _until(() => second.subscriptions >= 1);
+        expect(transport.trackerRequestsSent, greaterThanOrEqualTo(1));
+        expect(importer.imported, isEmpty);
+        expect(transport.hosts.map((h) => h.addr), [
+          'ws://127.0.0.1:${fake.port}/ws',
+          'ws://127.0.0.1:${second.port}/ws',
+        ]);
+      },
+    );
 
     test('refuses a loopback endpoint learned from the tracker', () async {
       final second = _FakeHost(identityHex: identityHex);
@@ -557,60 +555,64 @@ Future<HostTransport> makeTransport({
       expect(unsigned.subscriptions, 0);
     });
 
-    test('manual mode never requests discovery or dials tracker hosts',
-        () async {
-      final second = _FakeHost(identityHex: identityHex);
-      await second.start();
-      addTearDown(second.stop);
-      fake.hostListReply = [
-        HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
-      ];
+    test(
+      'manual mode never requests discovery or dials tracker hosts',
+      () async {
+        final second = _FakeHost(identityHex: identityHex);
+        await second.start();
+        addTearDown(second.stop);
+        fake.hostListReply = [
+          HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
+        ];
 
-      final transport = await makeTransport(
-        peerCount: () => trackerStopPeerListCount + 10,
-      );
-      await transport.setRelayMode(RelayMode.manual);
-      await transport.addHost(
-        HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
-      );
-      await _until(() => fake.subscriptions >= 1);
+        final transport = await makeTransport(
+          peerCount: () => trackerStopPeerListCount + 10,
+        );
+        await transport.setRelayMode(RelayMode.manual);
+        await transport.addHost(
+          HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
+        );
+        await _until(() => fake.subscriptions >= 1);
 
-      expect(transport.relayMode, RelayMode.manual);
-      expect(fake.peerListRequests, 0);
-      expect(second.subscriptions, 0);
-      expect(transport.hosts, hasLength(1));
-      expect(transport.visibleHosts.map((h) => h.addr), [
-        'ws://127.0.0.1:${fake.port}/ws',
-      ]);
-    });
+        expect(transport.relayMode, RelayMode.manual);
+        expect(fake.peerListRequests, 0);
+        expect(second.subscriptions, 0);
+        expect(transport.hosts, hasLength(1));
+        expect(transport.visibleHosts.map((h) => h.addr), [
+          'ws://127.0.0.1:${fake.port}/ws',
+        ]);
+      },
+    );
 
-    test('switching to manual drains learned hosts; back to auto redials',
-        () async {
-      final second = _FakeHost(identityHex: identityHex);
-      await second.start();
-      addTearDown(second.stop);
-      fake.hostListReply = [
-        HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
-      ];
+    test(
+      'switching to manual drains learned hosts; back to auto redials',
+      () async {
+        final second = _FakeHost(identityHex: identityHex);
+        await second.start();
+        addTearDown(second.stop);
+        fake.hostListReply = [
+          HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
+        ];
 
-      final transport = await makeTransport(
-        reconnectBase: const Duration(milliseconds: 20),
-      );
-      await transport.setRelayMode(RelayMode.auto);
-      await transport.addHost(
-        HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
-      );
-      await _until(() => second.subscriptions >= 1);
-      expect(transport.connectedHosts, hasLength(2));
+        final transport = await makeTransport(
+          reconnectBase: const Duration(milliseconds: 20),
+        );
+        await transport.setRelayMode(RelayMode.auto);
+        await transport.addHost(
+          HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
+        );
+        await _until(() => second.subscriptions >= 1);
+        expect(transport.connectedHosts, hasLength(2));
 
-      await transport.setRelayMode(RelayMode.manual);
-      await _until(() => transport.connectedHosts.length == 1);
-      expect(transport.hosts, hasLength(2));
-      expect(transport.visibleHosts, hasLength(1));
+        await transport.setRelayMode(RelayMode.manual);
+        await _until(() => transport.connectedHosts.length == 1);
+        expect(transport.hosts, hasLength(2));
+        expect(transport.visibleHosts, hasLength(1));
 
-      await transport.setRelayMode(RelayMode.auto);
-      await _until(() => transport.connectedHosts.length == 2);
-    });
+        await transport.setRelayMode(RelayMode.auto);
+        await _until(() => transport.connectedHosts.length == 2);
+      },
+    );
 
     test('relay mode is read from persisted settings on start', () async {
       await settings.set('soty.relayMode', 'manual');
@@ -618,8 +620,7 @@ Future<HostTransport> makeTransport({
       expect(transport.relayMode, RelayMode.manual);
     });
 
-    test('evicts an unresponsive learned host after maxHostFailures',
-        () async {
+    test('evicts an unresponsive learned host after maxHostFailures', () async {
       final dead = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final deadAddr = 'ws://127.0.0.1:${dead.port}/ws';
       await dead.close(force: true);
@@ -663,68 +664,65 @@ Future<HostTransport> makeTransport({
       expect(seen.firstWhere((p) => p.pubKey == peerX).online, isTrue);
 
       fake.sendPresence([]);
-      await _until(
-        () => seen.any((p) => p.pubKey == peerX && !p.online),
-      );
+      await _until(() => seen.any((p) => p.pubKey == peerX && !p.online));
     });
 
-    test('a listener that subscribes after the feed still sees the peers',
-        () async {
-      final transport = await makeTransport();
-      await transport.addHost(fake.endpoint);
-      await _until(() => transport.connectedHosts.isNotEmpty);
+    test(
+      'a listener that subscribes after the feed still sees the peers',
+      () async {
+        final transport = await makeTransport();
+        await transport.addHost(fake.endpoint);
+        await _until(() => transport.connectedHosts.isNotEmpty);
 
-      final peerX = List.filled(64, 'a').join();
-      fake.sendPresence([peerX]);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+        final peerX = List.filled(64, 'a').join();
+        fake.sendPresence([peerX]);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      final seen = <DtmPeer>[];
-      final sub = transport.peers.listen(seen.add);
-      addTearDown(sub.cancel);
-      await _until(() => seen.isNotEmpty);
+        final seen = <DtmPeer>[];
+        final sub = transport.peers.listen(seen.add);
+        addTearDown(sub.cancel);
+        await _until(() => seen.isNotEmpty);
 
-      expect(seen.first.pubKey, peerX);
-      expect(seen.first.online, isTrue);
-    });
+        expect(seen.first.pubKey, peerX);
+        expect(seen.first.online, isTrue);
+      },
+    );
 
-    test('presence from one host keeps a peer online while another lists it',
-        () async {
-      final second = _FakeHost(identityHex: List.filled(64, 'f').join());
-      await second.start();
-      addTearDown(second.stop);
+    test(
+      'presence from one host keeps a peer online while another lists it',
+      () async {
+        final second = _FakeHost(identityHex: List.filled(64, 'f').join());
+        await second.start();
+        addTearDown(second.stop);
 
-      final transport = await makeTransport();
-      final seen = <DtmPeer>[];
-      final sub = transport.peers.listen(seen.add);
-      addTearDown(sub.cancel);
-      await transport.addHost(fake.endpoint);
-      await transport.addHost(
-        HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
-      );
-      await _until(() => transport.connectedHosts.length == 2);
+        final transport = await makeTransport();
+        final seen = <DtmPeer>[];
+        final sub = transport.peers.listen(seen.add);
+        addTearDown(sub.cancel);
+        await transport.addHost(fake.endpoint);
+        await transport.addHost(
+          HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
+        );
+        await _until(() => transport.connectedHosts.length == 2);
 
-      final peerX = List.filled(64, 'b').join();
-      fake.sendPresence([peerX]);
-      second.sendPresence([peerX]);
-      await _until(() => seen.where((p) => p.pubKey == peerX).isNotEmpty);
-      expect(
-        seen.lastWhere((p) => p.pubKey == peerX).online,
-        isTrue,
-      );
+        final peerX = List.filled(64, 'b').join();
+        fake.sendPresence([peerX]);
+        second.sendPresence([peerX]);
+        await _until(() => seen.where((p) => p.pubKey == peerX).isNotEmpty);
+        expect(seen.lastWhere((p) => p.pubKey == peerX).online, isTrue);
 
-      fake.sendPresence([]);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(
-        seen.lastWhere((p) => p.pubKey == peerX).online,
-        isTrue,
-        reason: 'the second host still lists the peer',
-      );
+        fake.sendPresence([]);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(
+          seen.lastWhere((p) => p.pubKey == peerX).online,
+          isTrue,
+          reason: 'the second host still lists the peer',
+        );
 
-      second.sendPresence([]);
-      await _until(
-        () => seen.any((p) => p.pubKey == peerX && !p.online),
-      );
-    });
+        second.sendPresence([]);
+        await _until(() => seen.any((p) => p.pubKey == peerX && !p.online));
+      },
+    );
 
     test('a dropped host socket takes its presence claims with it', () async {
       final transport = await makeTransport();
@@ -739,13 +737,10 @@ Future<HostTransport> makeTransport({
       await _until(() => seen.any((p) => p.pubKey == peerX && p.online));
 
       await fake.dropAll();
-      await _until(
-        () => seen.any((p) => p.pubKey == peerX && !p.online),
-      );
+      await _until(() => seen.any((p) => p.pubKey == peerX && !p.online));
     });
 
-    test('a presence feed never reports the device itself as a peer',
-        () async {
+    test('a presence feed never reports the device itself as a peer', () async {
       final transport = await makeTransport();
       await transport.addHost(fake.endpoint);
       final seen = <DtmPeer>[];
@@ -758,6 +753,162 @@ Future<HostTransport> makeTransport({
       fake.sendPresence([List.filled(64, 'd').join()]);
       await _until(() => seen.isNotEmpty);
       expect(seen.any((p) => p.pubKey == myX), isFalse);
+    });
+
+    group('removed and declined relays', () {
+      test(
+        'a removed relay is not readded by the bootstrap on restart',
+        () async {
+          final endpoint = HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws');
+          final first = await makeTransport(bootstrapHost: endpoint);
+          expect(first.hosts.map((h) => h.addr), contains(endpoint.addr));
+
+          await first.removeHost(endpoint.addr);
+          expect(first.hosts, isEmpty);
+          expect(
+            first.removedHosts.map((h) => h.addr),
+            contains(endpoint.addr),
+          );
+          await first.stop();
+
+          final second = await makeTransport(bootstrapHost: endpoint);
+          expect(second.hosts, isEmpty);
+          expect(
+            second.removedHosts.map((h) => h.addr),
+            contains(endpoint.addr),
+          );
+        },
+      );
+
+      test('removing a relay persists the ban in settings', () async {
+        final transport = await makeTransport();
+        final endpoint = fake.endpoint;
+        await transport.addHost(endpoint);
+
+        await transport.removeHost(endpoint.addr);
+
+        final raw = await settings.get('soty.relay.removed');
+        expect(raw, isNotNull);
+        expect(_storedAddrs(raw!), contains(endpoint.addr));
+      });
+
+      test('a transient eviction does not blacklist the address', () async {
+        final transport = await makeTransport();
+        final endpoint = fake.endpoint;
+        await transport.addHost(endpoint);
+
+        await transport.removeHost(endpoint.addr, remember: false);
+
+        expect(
+          transport.removedHosts.map((h) => h.addr),
+          isNot(contains(endpoint.addr)),
+        );
+        expect(await transport.addHost(endpoint), isTrue);
+      });
+
+      test('adding a removed relay clears the ban', () async {
+        final transport = await makeTransport();
+        final endpoint = fake.endpoint;
+        await transport.addHost(endpoint);
+        await transport.removeHost(endpoint.addr);
+        expect(
+          transport.removedHosts.map((h) => h.addr),
+          contains(endpoint.addr),
+        );
+
+        expect(await transport.addHost(endpoint), isTrue);
+
+        expect(
+          transport.removedHosts.map((h) => h.addr),
+          isNot(contains(endpoint.addr)),
+        );
+        expect(
+          _storedAddrs((await settings.get('soty.relay.removed'))!),
+          isNot(contains(endpoint.addr)),
+        );
+        expect(transport.hosts.map((h) => h.addr), contains(endpoint.addr));
+      });
+
+      test('a removed relay is not relearned from the tracker', () async {
+        final second = _FakeHost(identityHex: identityHex);
+        await second.start();
+        addTearDown(second.stop);
+        fake.hostListReply = [
+          HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
+        ];
+
+        final transport = await makeTransport();
+        await transport.setRelayMode(RelayMode.auto);
+        await transport.addHost(fake.endpoint);
+        await _until(() => second.subscriptions >= 1);
+        final learnedAddr = 'ws://127.0.0.1:${second.port}/ws';
+
+        await transport.removeHost(learnedAddr);
+        expect(
+          transport.hosts.map((h) => h.addr),
+          isNot(contains(learnedAddr)),
+        );
+
+        await transport.reannounce();
+        await _until(() => fake.peerListRequests >= 1);
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+
+        expect(
+          transport.hosts.map((h) => h.addr),
+          isNot(contains(learnedAddr)),
+        );
+        expect(second.subscriptions, 1);
+      });
+
+      test('a declined relay is remembered and cleared by adding it', () async {
+        final transport = await makeTransport();
+        final endpoint = HostEndpoint(
+          addr: 'ws://127.0.0.1:${fake.port}/ws',
+          edPubKey: List.filled(64, 'a').join(),
+        );
+
+        await transport.declineHost(endpoint);
+        expect(
+          transport.declinedHosts.map((h) => h.addr),
+          contains(endpoint.addr),
+        );
+        expect(
+          _storedAddrs((await settings.get('soty.relay.declined'))!),
+          contains(endpoint.addr),
+        );
+
+        expect(await transport.addHost(endpoint), isTrue);
+        expect(
+          transport.declinedHosts.map((h) => h.addr),
+          isNot(contains(endpoint.addr)),
+        );
+      });
+
+      test('forgetting a relay drops it from both lists', () async {
+        final transport = await makeTransport();
+        final endpoint = HostEndpoint(
+          addr: 'ws://127.0.0.1:${fake.port}/ws',
+          edPubKey: List.filled(64, 'a').join(),
+        );
+        await transport.declineHost(endpoint);
+        await transport.addHost(endpoint);
+        await transport.removeHost(endpoint.addr);
+        expect(
+          transport.removedHosts.map((h) => h.addr),
+          contains(endpoint.addr),
+        );
+
+        await transport.forgetHost(endpoint.addr);
+
+        expect(
+          transport.removedHosts.map((h) => h.addr),
+          isNot(contains(endpoint.addr)),
+        );
+        expect(
+          transport.declinedHosts.map((h) => h.addr),
+          isNot(contains(endpoint.addr)),
+        );
+      });
     });
   });
 }
@@ -862,9 +1013,7 @@ class _FakeHost {
 
   Future<void> _serve(WebSocket ws) async {
     await for (final frame in ws) {
-      final text = frame is String
-          ? frame
-          : utf8.decode(frame as List<int>);
+      final text = frame is String ? frame : utf8.decode(frame as List<int>);
       final decoded = jsonDecode(text);
       if (decoded is! Map<String, dynamic>) continue;
       final message = GossipMessage.fromJson(decoded);
@@ -910,9 +1059,7 @@ class _FakeHost {
         case SubscribeMessage():
           subscriptions++;
           for (final batch in relayOnSubscribe) {
-            ws.add(
-              jsonEncode(EnvelopesMessage(envelopes: batch).toJson()),
-            );
+            ws.add(jsonEncode(EnvelopesMessage(envelopes: batch).toJson()));
           }
         case PublishMessage(:final envelope):
           ws.add(
@@ -945,13 +1092,13 @@ class _FakeHost {
             ),
           );
         case WelcomeMessage() ||
-              EnvelopesMessage() ||
-              PublishedMessage() ||
-              HaveMessage() ||
-              GetMessage() ||
-              PeerListMessage() ||
-              NetworkMessage() ||
-              PresenceMessage():
+            EnvelopesMessage() ||
+            PublishedMessage() ||
+            HaveMessage() ||
+            GetMessage() ||
+            PeerListMessage() ||
+            NetworkMessage() ||
+            PresenceMessage():
           break;
       }
     }
@@ -970,3 +1117,7 @@ Future<void> _until(
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
 }
+
+List<String> _storedAddrs(String raw) => (jsonDecode(raw) as List)
+    .map((e) => (e as Map<dynamic, dynamic>)['addr'] as String)
+    .toList();

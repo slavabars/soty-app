@@ -15,6 +15,7 @@ import '../../core/i18n/app_prefs.dart';
 import '../../core/i18n/soty_l10n.dart';
 import '../../core/invite_link.dart';
 import '../../core/links.dart';
+import '../../core/net/lan_relay_discovery.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/security_limits.dart'
     show
@@ -27,6 +28,7 @@ import '../../core/security_limits.dart'
         retentionOptionsDays;
 import '../../core/storage/identity_dao.dart';
 import '../../core/storage/settings_dao.dart';
+import '../../core/transport/host/default_relay.dart';
 import '../../core/transport/host/host_transport.dart';
 import '../../core/transport/lora/lora_link.dart';
 import '../../core/transport/lora/lora_transport.dart';
@@ -41,6 +43,7 @@ import '../update/update_banner.dart';
 import 'app_lock_controller.dart';
 import 'backup_dialogs.dart';
 import 'my_qr_screen.dart';
+import 'relays_screen.dart';
 import 'scan_qr_screen.dart';
 
 /// Settings: share/import your contact via QR and configure the app lock
@@ -445,6 +448,43 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     final host = _hostTransport();
     if (host == null) return;
     await host.removeHost(endpoint.addr);
+  }
+
+  /// Re-adds the baked-in default relay after the user removed it. Adding is
+  /// also what clears the "removed" mark, so the seed does not come back on
+  /// its own but does return when the user asks for it.
+  Future<void> _restoreDefaultRelay(HostEndpoint endpoint) async {
+    final host = _hostTransport();
+    if (host == null) return;
+    final added = await host.addHost(endpoint);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          SotyL10n.tr(
+            context,
+            added ? 'Relay host added' : 'Relay host list is full (max {max})',
+            {'max': '$maxHosts'},
+          ),
+        ),
+      ),
+    );
+    setState(() {});
+  }
+
+  Future<void> _openRelays() async {
+    final host = _hostTransport();
+    if (host == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RelaysScreen(
+          host: host,
+          changes: widget.messenger.onChange,
+          discoverLan: LanRelayDiscovery().discover,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _pickRelayMode() async {
@@ -899,6 +939,7 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     final lockEnabled = _appLock.isEnabled;
     final hostTransport = _hostTransport();
     final hosts = hostTransport?.visibleHosts ?? const <HostEndpoint>[];
+    final defaultRelay = defaultRelayEndpoint();
     final relayMode = hostTransport?.relayMode ?? widget.prefs.relayMode;
     final connected = hostTransport
         ?.connectedHosts.map((h) => h.addr)
@@ -1262,6 +1303,27 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   subtitle: Text(tr('Paste a ws:// URL or a soty:// host link.')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => unawaited(_addHost()),
+                ),
+                if (defaultRelay != null &&
+                    (hosts.isEmpty ||
+                        (hostTransport?.removedHosts
+                                .any((h) => h.addr == defaultRelay.addr) ??
+                            false))) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.settings_backup_restore),
+                    title: Text(tr('Restore default relay')),
+                    subtitle: Text(defaultRelay.addr),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => unawaited(_restoreDefaultRelay(defaultRelay)),
+                  ),
+                ],
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.swap_horiz),
+                  title: Text(tr('Manage relays')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(_openRelays()),
                 ),
                 const Divider(height: 1),
                 ListTile(

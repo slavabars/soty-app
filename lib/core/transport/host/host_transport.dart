@@ -27,6 +27,13 @@ const Duration keepAliveInterval = Duration(seconds: 25);
 const String _settingsKey = 'soty.hosts';
 const String _learnedKey = 'soty.learnedHosts';
 
+/// Relay addresses the user removed. Persisted so neither the bootstrap seed,
+/// a tracker nor a restart can silently re-add them.
+const String removedHostsKey = 'soty.relay.removed';
+
+/// Relay invitations the user declined (a deep link or a LAN suggestion).
+const String declinedHostsKey = 'soty.relay.declined';
+
 /// Settings key holding the relay failover mode.
 const String relayModeSettingsKey = 'soty.relayMode';
 
@@ -94,6 +101,12 @@ class HostTransport implements Transport {
   final Map<String, HostEndpoint> _hosts = <String, HostEndpoint>{};
   final Map<String, _HostConnection> _conns = <String, _HostConnection>{};
   final Set<String> _learnedAddrs = <String>{};
+
+  /// Endpoints the user removed or declined, keyed by address. Both block
+  /// automatic re-adding; only an explicit [addHost] clears them. The full
+  /// endpoint is kept so the relay manager can reconnect with its pinned key.
+  final Map<String, HostEndpoint> _removed = <String, HostEndpoint>{};
+  final Map<String, HostEndpoint> _declined = <String, HostEndpoint>{};
   final SendLedger _ledger = SendLedger();
   /// Tracker peers already imported, so the import counter counts each device
   /// once. Addresses are re-imported on every peer list: a peer that had only
@@ -196,6 +209,16 @@ class HostTransport implements Transport {
   /// How the device treats relays learned from tracker-capable hosts.
   RelayMode get relayMode => _relayMode;
 
+  /// Relays the user removed. They stay out of the pool until an explicit
+  /// [addHost], even across restarts and tracker replies.
+  List<HostEndpoint> get removedHosts =>
+      List.unmodifiable(_removed.values.toList(growable: false));
+
+  /// Relay invitations the user declined (deep link or LAN suggestion). Kept
+  /// for the relay manager so the choice can be reversed later.
+  List<HostEndpoint> get declinedHosts =>
+      List.unmodifiable(_declined.values.toList(growable: false));
+
   /// Hosts shown in settings: in [RelayMode.manual] learned hosts stay
   /// remembered but never dialed, so only configured relays are visible.
   List<HostEndpoint> get visibleHosts {
@@ -226,6 +249,33 @@ class HostTransport implements Transport {
         _learnedAddrs.addAll(decoded);
       }
     }
+    final removedRaw = await settings.get(removedHostsKey);
+    if (removedRaw != null) {
+      for (final endpoint in HostLink.decodeStoredList(removedRaw)) {
+        _removed.putIfAbsent(endpoint.addr, () => endpoint);
+      }
+    }
+    final declinedRaw = await settings.get(declinedHostsKey);
+    if (declinedRaw != null) {
+      for (final endpoint in HostLink.decodeStoredList(declinedRaw)) {
+        _declined.putIfAbsent(endpoint.addr, () => endpoint);
+      }
+    }
+  }
+
+  Future<void> _persistRemembered(
+    String key,
+    Map<String, HostEndpoint> endpoints,
+  ) async {
+    while (endpoints.length > maxRememberedRelays) {
+      endpoints.remove(endpoints.keys.first);
+    }
+    await settings.set(
+      key,
+      jsonEncode(
+        endpoints.values.map((e) => e.toJson()).toList(growable: false),
+      ),
+    );
   }
 
   Future<void> _persistLearned() async {
@@ -276,7 +326,9 @@ class HostTransport implements Transport {
       if (_learnedAddrs.remove(addr)) changed = true;
     }
     final seed = bootstrapHost;
-    if (seed != null && !_hosts.containsKey(seed.addr)) {
+    if (seed != null &&
+        !_removed.containsKey(seed.addr) &&
+        !_hosts.containsKey(seed.addr)) {
       _hosts[seed.addr] = seed;
       changed = true;
     }
@@ -298,13 +350,16 @@ class HostTransport implements Transport {
 
   /// Adds a host (e.g. from a `soty://host` deep link), persists it, and
   /// connects. Returns `false` when the endpoint is malformed or the host
-  /// count ceiling is already reached.
+  /// count ceiling is already reached. An explicit add always clears the
+  /// removed/declined marks: the user's latest choice wins.
   Future<bool> addHost(HostEndpoint endpoint) async {
     if (_hosts.containsKey(endpoint.addr)) {
+      await _clearRemembered(endpoint.addr);
       unawaited(_ensureConnected(endpoint));
       return true;
     }
     if (_hosts.length >= maxHosts) return false;
+    await _clearRemembered(endpoint.addr);
     _hosts[endpoint.addr] = endpoint;
     await _persist();
     if (_running || _stopping) {
@@ -313,12 +368,44 @@ class HostTransport implements Transport {
     return true;
   }
 
-  /// Removes a host by address, persists, and tears its connection down.
-  Future<void> removeHost(String addr) async {
-    if (_hosts.remove(addr) == null) return;
-    _learnedAddrs.remove(addr);
-    await _persist();
-    await _persistLearned();
+  /// Forgets an address in both local lists without adding it. Used by the
+  /// relay manager's "Forget" action.
+  Future<void> forgetHost(String addr) => _clearRemembered(addr);
+
+  /// Records a declined invitation (a deep link or a LAN suggestion) and keeps
+  /// the address out of the pool, so it is not dialled or re-suggested.
+  Future<void> declineHost(HostEndpoint endpoint) async {
+    await removeHost(endpoint.addr);
+    _declined.putIfAbsent(endpoint.addr, () => endpoint);
+    await _persistRemembered(declinedHostsKey, _declined);
+  }
+
+  Future<void> _clearRemembered(String addr) async {
+    final removed = _removed.remove(addr);
+    final declined = _declined.remove(addr);
+    if (removed != null) {
+      await _persistRemembered(removedHostsKey, _removed);
+    }
+    if (declined != null) {
+      await _persistRemembered(declinedHostsKey, _declined);
+    }
+  }
+
+  /// Removes a host by address, persists the removal, and tears its connection
+  /// down. [remember] keeps the address out of the pool across restarts and
+  /// tracker replies; an internal eviction passes `false` so a temporary
+  /// network failure never turns into a permanent ban.
+  Future<void> removeHost(String addr, {bool remember = true}) async {
+    final existing = _hosts.remove(addr);
+    final existed = existing != null;
+    if (remember) {
+      _removed.putIfAbsent(addr, () => existing ?? HostEndpoint(addr: addr));
+    }
+    final hadLearned = _learnedAddrs.remove(addr);
+    if (existed) await _persist();
+    if (hadLearned) await _persistLearned();
+    if (remember) await _persistRemembered(removedHostsKey, _removed);
+    if (!existed) return;
     final conn = _conns.remove(addr);
     if (conn != null) {
       conn.closing = true;
@@ -558,7 +645,7 @@ class HostTransport implements Transport {
     if (conn.failures < maxHostFailures) return;
     if (!_learnedAddrs.contains(conn.endpoint.addr)) return;
     debugPrint('[host] evict unresponsive learned host ${conn.endpoint.addr}');
-    unawaited(removeHost(conn.endpoint.addr));
+    unawaited(removeHost(conn.endpoint.addr, remember: false));
   }
 
   Duration _backoff(int attempt) {
@@ -754,6 +841,7 @@ class HostTransport implements Transport {
     }
     if (_relayMode != RelayMode.auto) return;
     for (final endpoint in hosts) {
+      if (_removed.containsKey(endpoint.addr)) continue;
       if (_hosts.containsKey(endpoint.addr)) continue;
       if (!HostEndpoint.isSafeLearnedAddr(
         endpoint.addr,
