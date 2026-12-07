@@ -10,6 +10,40 @@ import 'database.dart';
 import 'merkle.dart';
 import 'pruned_roots_dao.dart' show rootSignatureData;
 
+/// One delivery-status transition, with the moment it happened (UTC epoch ms).
+class DeliveryEvent {
+  const DeliveryEvent({required this.status, required this.at});
+
+  final MessageStatus status;
+  final int at;
+}
+
+/// Local envelope metadata a chat bubble does not carry: the transport that
+/// received it and the chain evidence. Read-only, for the message-info view.
+class StoredMessageMeta {
+  const StoredMessageMeta({
+    required this.id,
+    required this.senderPubKey,
+    required this.recipientPubKey,
+    required this.timestamp,
+    required this.source,
+    required this.hops,
+    required this.chainLink,
+    required this.forked,
+    required this.control,
+  });
+
+  final String id;
+  final String senderPubKey;
+  final String recipientPubKey;
+  final int timestamp;
+  final String source;
+  final int hops;
+  final String chainLink;
+  final bool forked;
+  final bool control;
+}
+
 /// All persistence for envelopes. Envelopes are immutable: existing ids are
 /// never updated — only `INSERT OR IGNORE` semantics apply.
 class MessageDao extends DatabaseAccessor<AppDatabase> {
@@ -176,22 +210,83 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
 
   /// Advances the delivery status of one outgoing envelope. Monotonic: the
   /// stored value only ever moves forward, so a delayed or replayed receipt
-  /// can never undo a later one. The row is created on first use.
+  /// can never undo a later one. The row is created on first use. Every real
+  /// advance also appends a [DeliveryEvent], which is what the message-info
+  /// view shows as "when was it sent / delivered / read".
   Future<void> setStatus(String id, MessageStatus status) async {
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-    await into(db.messageStatuses).insert(
-      MessageStatusesCompanion.insert(
-        id: id,
-        status: Value(status.index),
-        updatedAt: Value(now),
-      ),
-      onConflict: DoUpdate(
-        (_) => MessageStatusesCompanion(
+    await transaction(() async {
+      final current = await statusFor(id);
+      if (current != null && current.index >= status.index) return;
+      await into(db.messageStatusEvents).insert(
+        MessageStatusEventsCompanion.insert(
+          id: id,
+          status: status.index,
+          at: now,
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+      await into(db.messageStatuses).insert(
+        MessageStatusesCompanion.insert(
+          id: id,
           status: Value(status.index),
           updatedAt: Value(now),
         ),
-        where: (old) => old.status.isSmallerThanValue(status.index),
-      ),
+        onConflict: DoUpdate(
+          (_) => MessageStatusesCompanion(
+            status: Value(status.index),
+            updatedAt: Value(now),
+          ),
+        ),
+      );
+    });
+  }
+
+  /// Status transitions of [id], oldest first. Empty for an inbound message or
+  /// for a row written before the timeline existed.
+  Future<List<DeliveryEvent>> statusEventsFor(String id) async {
+    final rows = await (select(db.messageStatusEvents)
+          ..where((e) => e.id.equals(id))
+          ..orderBy([
+            (e) => OrderingTerm(expression: e.at),
+            (e) => OrderingTerm(expression: e.status),
+          ]))
+        .get();
+    return [
+      for (final row in rows)
+        DeliveryEvent(
+          status: MessageStatus.fromOrdinal(row.status),
+          at: row.at,
+        ),
+    ];
+  }
+
+  /// When the current status of [id] was recorded, or `null` when there is no
+  /// status row. Older messages have no events; the info view falls back to
+  /// this single moment.
+  Future<int?> statusUpdatedAtFor(String id) async {
+    final row = await (select(db.messageStatuses)
+          ..where((s) => s.id.equals(id)))
+        .getSingleOrNull();
+    return row?.updatedAt;
+  }
+
+  /// Local metadata for the message-info view: the transport that received the
+  /// envelope, its hop count and the chain evidence. `null` for an unknown id.
+  Future<StoredMessageMeta?> messageMeta(String id) async {
+    final row = await (select(db.messages)..where((m) => m.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return StoredMessageMeta(
+      id: row.id,
+      senderPubKey: row.senderPubKey,
+      recipientPubKey: row.recipientPubKey,
+      timestamp: row.timestamp,
+      source: row.source,
+      hops: row.hops,
+      chainLink: row.chainLink,
+      forked: row.forked == 1,
+      control: row.control == 1,
     );
   }
 
@@ -337,6 +432,7 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
     await (delete(db.messages)..where((m) => m.id.isIn(list))).go();
     await (delete(db.outgoingBodies)..where((b) => b.id.isIn(list))).go();
     await (delete(db.messageStatuses)..where((s) => s.id.isIn(list))).go();
+    await (delete(db.messageStatusEvents)..where((e) => e.id.isIn(list))).go();
   }
 
   /// Flags a stored envelope as a group container and records the group it
@@ -597,6 +693,8 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
       await (delete(db.messages)..where((m) => m.id.isIn(chunk))).go();
       await (delete(db.outgoingBodies)..where((b) => b.id.isIn(chunk))).go();
       await (delete(db.messageStatuses)..where((s) => s.id.isIn(chunk))).go();
+      await (delete(db.messageStatusEvents)..where((e) => e.id.isIn(chunk)))
+          .go();
     }
     return PrunedBatch(
       cutoffTs: cutoff,

@@ -461,4 +461,22 @@ const Map<String, String> _ko = {
   'It works nearby without the internet. '
   'Soty is not a VPN or a bypass tool.':
       '가까이에서는 인터넷 없이 작동해요. Soty는 VPN이나 차단 우회 도구가 아니에요.',
+  'Message info': '메시지 정보',
+  'Incoming': '수신',
+  'Outgoing': '발신',
+  'Created': '생성',
+  'Message ID': '메시지 ID',
+  'From': '보낸 사람',
+  'To': '받는 사람',
+  'Channels': '채널',
+  'Received via': '수신 경로',
+  'Hops': '홉',
+  'Attachment': '첨부',
+  'Reply to': '답장 대상',
+  'Correlation': '상관 관계',
+  'Signature chain': '서명 체인',
+  'Signature chain mismatch': '서명 체인이 일치하지 않습니다',
+  'Delivery timeline': '전달 기록',
+  'Status updated': '상태 업데이트됨',
+  'Queued': '대기 중',
 };

@@ -468,4 +468,22 @@ const Map<String, String> _tr = {
   'Soty is not a VPN or a bypass tool.':
       'Yakında internet olmadan çalışır. Soty bir VPN veya engel aşma '
       'aracı değildir.',
+  'Message info': 'Mesaj bilgisi',
+  'Incoming': 'Gelen',
+  'Outgoing': 'Giden',
+  'Created': 'Oluşturuldu',
+  'Message ID': 'Mesaj kimliği',
+  'From': 'Kimden',
+  'To': 'Kime',
+  'Channels': 'Kanallar',
+  'Received via': 'Alındığı yol',
+  'Hops': 'Atlama',
+  'Attachment': 'Ek',
+  'Reply to': 'Yanıt',
+  'Correlation': 'İlişki kimliği',
+  'Signature chain': 'İmza zinciri',
+  'Signature chain mismatch': 'İmza zinciri uyuşmuyor',
+  'Delivery timeline': 'Teslim geçmişi',
+  'Status updated': 'Durum güncellendi',
+  'Queued': 'Kuyrukta',
 };

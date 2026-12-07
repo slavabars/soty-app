@@ -4076,6 +4076,261 @@ class MessageStatusesCompanion extends UpdateCompanion<MessageStatuse> {
   }
 }
 
+class $MessageStatusEventsTable extends MessageStatusEvents
+    with TableInfo<$MessageStatusEventsTable, MessageStatusEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MessageStatusEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<int> status = GeneratedColumn<int>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, status, at];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'message_status_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MessageStatusEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id, status};
+  @override
+  MessageStatusEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MessageStatusEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}status'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}at'],
+      )!,
+    );
+  }
+
+  @override
+  $MessageStatusEventsTable createAlias(String alias) {
+    return $MessageStatusEventsTable(attachedDatabase, alias);
+  }
+}
+
+class MessageStatusEvent extends DataClass
+    implements Insertable<MessageStatusEvent> {
+  final String id;
+  final int status;
+  final int at;
+  const MessageStatusEvent({
+    required this.id,
+    required this.status,
+    required this.at,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['status'] = Variable<int>(status);
+    map['at'] = Variable<int>(at);
+    return map;
+  }
+
+  MessageStatusEventsCompanion toCompanion(bool nullToAbsent) {
+    return MessageStatusEventsCompanion(
+      id: Value(id),
+      status: Value(status),
+      at: Value(at),
+    );
+  }
+
+  factory MessageStatusEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MessageStatusEvent(
+      id: serializer.fromJson<String>(json['id']),
+      status: serializer.fromJson<int>(json['status']),
+      at: serializer.fromJson<int>(json['at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'status': serializer.toJson<int>(status),
+      'at': serializer.toJson<int>(at),
+    };
+  }
+
+  MessageStatusEvent copyWith({String? id, int? status, int? at}) =>
+      MessageStatusEvent(
+        id: id ?? this.id,
+        status: status ?? this.status,
+        at: at ?? this.at,
+      );
+  MessageStatusEvent copyWithCompanion(MessageStatusEventsCompanion data) {
+    return MessageStatusEvent(
+      id: data.id.present ? data.id.value : this.id,
+      status: data.status.present ? data.status.value : this.status,
+      at: data.at.present ? data.at.value : this.at,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessageStatusEvent(')
+          ..write('id: $id, ')
+          ..write('status: $status, ')
+          ..write('at: $at')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, status, at);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MessageStatusEvent &&
+          other.id == this.id &&
+          other.status == this.status &&
+          other.at == this.at);
+}
+
+class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
+  final Value<String> id;
+  final Value<int> status;
+  final Value<int> at;
+  final Value<int> rowid;
+  const MessageStatusEventsCompanion({
+    this.id = const Value.absent(),
+    this.status = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MessageStatusEventsCompanion.insert({
+    required String id,
+    required int status,
+    required int at,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       status = Value(status),
+       at = Value(at);
+  static Insertable<MessageStatusEvent> custom({
+    Expression<String>? id,
+    Expression<int>? status,
+    Expression<int>? at,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (status != null) 'status': status,
+      if (at != null) 'at': at,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MessageStatusEventsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? status,
+    Value<int>? at,
+    Value<int>? rowid,
+  }) {
+    return MessageStatusEventsCompanion(
+      id: id ?? this.id,
+      status: status ?? this.status,
+      at: at ?? this.at,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<int>(status.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessageStatusEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('status: $status, ')
+          ..write('at: $at, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MediaBlobsTable extends MediaBlobs
     with TableInfo<$MediaBlobsTable, MediaBlob> {
   @override
@@ -5776,6 +6031,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MessageStatusesTable messageStatuses = $MessageStatusesTable(
     this,
   );
+  late final $MessageStatusEventsTable messageStatusEvents =
+      $MessageStatusEventsTable(this);
   late final $MediaBlobsTable mediaBlobs = $MediaBlobsTable(this);
   late final $TransfersTable transfers = $TransfersTable(this);
   late final $TransferPartsTable transferParts = $TransferPartsTable(this);
@@ -5806,6 +6063,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     conversationMembers,
     outgoingBodies,
     messageStatuses,
+    messageStatusEvents,
     mediaBlobs,
     transfers,
     transferParts,
@@ -8030,6 +8288,184 @@ typedef $$MessageStatusesTableProcessedTableManager =
       MessageStatuse,
       PrefetchHooks Function()
     >;
+typedef $$MessageStatusEventsTableCreateCompanionBuilder =
+    MessageStatusEventsCompanion Function({
+      required String id,
+      required int status,
+      required int at,
+      Value<int> rowid,
+    });
+typedef $$MessageStatusEventsTableUpdateCompanionBuilder =
+    MessageStatusEventsCompanion Function({
+      Value<String> id,
+      Value<int> status,
+      Value<int> at,
+      Value<int> rowid,
+    });
+
+class $$MessageStatusEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $MessageStatusEventsTable> {
+  $$MessageStatusEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MessageStatusEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MessageStatusEventsTable> {
+  $$MessageStatusEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MessageStatusEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MessageStatusEventsTable> {
+  $$MessageStatusEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+}
+
+class $$MessageStatusEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MessageStatusEventsTable,
+          MessageStatusEvent,
+          $$MessageStatusEventsTableFilterComposer,
+          $$MessageStatusEventsTableOrderingComposer,
+          $$MessageStatusEventsTableAnnotationComposer,
+          $$MessageStatusEventsTableCreateCompanionBuilder,
+          $$MessageStatusEventsTableUpdateCompanionBuilder,
+          (
+            MessageStatusEvent,
+            BaseReferences<
+              _$AppDatabase,
+              $MessageStatusEventsTable,
+              MessageStatusEvent
+            >,
+          ),
+          MessageStatusEvent,
+          PrefetchHooks Function()
+        > {
+  $$MessageStatusEventsTableTableManager(
+    _$AppDatabase db,
+    $MessageStatusEventsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MessageStatusEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MessageStatusEventsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MessageStatusEventsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> status = const Value.absent(),
+                Value<int> at = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MessageStatusEventsCompanion(
+                id: id,
+                status: status,
+                at: at,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int status,
+                required int at,
+                Value<int> rowid = const Value.absent(),
+              }) => MessageStatusEventsCompanion.insert(
+                id: id,
+                status: status,
+                at: at,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MessageStatusEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MessageStatusEventsTable,
+      MessageStatusEvent,
+      $$MessageStatusEventsTableFilterComposer,
+      $$MessageStatusEventsTableOrderingComposer,
+      $$MessageStatusEventsTableAnnotationComposer,
+      $$MessageStatusEventsTableCreateCompanionBuilder,
+      $$MessageStatusEventsTableUpdateCompanionBuilder,
+      (
+        MessageStatusEvent,
+        BaseReferences<
+          _$AppDatabase,
+          $MessageStatusEventsTable,
+          MessageStatusEvent
+        >,
+      ),
+      MessageStatusEvent,
+      PrefetchHooks Function()
+    >;
 typedef $$MediaBlobsTableCreateCompanionBuilder =
     MediaBlobsCompanion Function({
       required String blobId,
@@ -8885,6 +9321,8 @@ class $AppDatabaseManager {
       $$OutgoingBodiesTableTableManager(_db, _db.outgoingBodies);
   $$MessageStatusesTableTableManager get messageStatuses =>
       $$MessageStatusesTableTableManager(_db, _db.messageStatuses);
+  $$MessageStatusEventsTableTableManager get messageStatusEvents =>
+      $$MessageStatusEventsTableTableManager(_db, _db.messageStatusEvents);
   $$MediaBlobsTableTableManager get mediaBlobs =>
       $$MediaBlobsTableTableManager(_db, _db.mediaBlobs);
   $$TransfersTableTableManager get transfers =>

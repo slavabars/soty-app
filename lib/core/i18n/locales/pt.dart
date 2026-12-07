@@ -484,4 +484,22 @@ const Map<String, String> _pt = {
   'Soty is not a VPN or a bypass tool.':
       'Perto, funciona sem internet. O Soty não é uma VPN nem uma '
       'ferramenta para contornar bloqueios.',
+  'Message info': 'Informações da mensagem',
+  'Incoming': 'Recebida',
+  'Outgoing': 'Enviada',
+  'Created': 'Criado',
+  'Message ID': 'ID da mensagem',
+  'From': 'De',
+  'To': 'Para',
+  'Channels': 'Canais',
+  'Received via': 'Recebido via',
+  'Hops': 'Saltos',
+  'Attachment': 'Anexo',
+  'Reply to': 'Resposta a',
+  'Correlation': 'Correlação',
+  'Signature chain': 'Cadeia de assinaturas',
+  'Signature chain mismatch': 'Cadeia de assinaturas divergente',
+  'Delivery timeline': 'Histórico de entrega',
+  'Status updated': 'Status atualizado',
+  'Queued': 'Na fila',
 };

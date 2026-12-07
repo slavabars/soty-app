@@ -465,4 +465,22 @@ const Map<String, String> _vi = {
   'Soty is not a VPN or a bypass tool.':
       'Ở gần, ứng dụng hoạt động mà không cần internet. Soty không phải '
       'VPN và không phải công cụ vượt chặn.',
+  'Message info': 'Thông tin tin nhắn',
+  'Incoming': 'Đến',
+  'Outgoing': 'Đi',
+  'Created': 'Đã tạo',
+  'Message ID': 'ID tin nhắn',
+  'From': 'Từ',
+  'To': 'Đến',
+  'Channels': 'Kênh',
+  'Received via': 'Nhận qua',
+  'Hops': 'Bước nhảy',
+  'Attachment': 'Tệp đính kèm',
+  'Reply to': 'Trả lời',
+  'Correlation': 'Tương quan',
+  'Signature chain': 'Chuỗi chữ ký',
+  'Signature chain mismatch': 'Chuỗi chữ ký không khớp',
+  'Delivery timeline': 'Lịch sử gửi',
+  'Status updated': 'Đã cập nhật trạng thái',
+  'Queued': 'Trong hàng đợi',
 };

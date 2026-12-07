@@ -34,6 +34,7 @@ import 'emoji_data.dart';
 import 'group_info_screen.dart';
 import 'linkified_text.dart';
 import 'media_bubble.dart';
+import 'message_info_sheet.dart';
 import 'messenger_controller.dart';
 import 'peer_name_dialog.dart';
 import 'peer_presence.dart';
@@ -1312,6 +1313,11 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Text(SotyL10n.tr(context, 'Share')),
           ),
         ],
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'info',
+          child: Text(SotyL10n.tr(context, 'Message info')),
+        ),
       ],
     );
     if (!mounted || choice == null) return;
@@ -1325,6 +1331,12 @@ class _ChatScreenState extends State<ChatScreen> {
         await Clipboard.setData(ClipboardData(text: message.body));
       case 'share':
         await _share(message.body);
+      case 'info':
+        await showMessageInfoSheet(
+          context,
+          messenger: widget.messenger,
+          message: message,
+        );
     }
   }
 

@@ -15,6 +15,15 @@ const Set<String> _dynamicKeySources = {
   'chat_screen.dart:label',
   'chat_screen.dart:_label(status)',
   'media_bubble.dart:_playing ? \'Stop\' : \'Play voice message\'',
+  'message_info_sheet.dart:widget.message.outgoing ? '
+      '\'Outgoing\' : \'Incoming\'',
+  'message_info_sheet.dart:_statusLabel(widget.message.status!)',
+  'message_info_sheet.dart:_statusLabel(event.status)',
+  'message_info_sheet.dart:switch (media.kind) { '
+      'MediaKind.voice => \'Voice message\', '
+      'MediaKind.photo => \'Photo\', '
+      'MediaKind.video => \'Video\', '
+      'MediaKind.file => \'File\', }',
   'peer_security_screen.dart:matches ? \'Safety codes match\' : '
       '\'Safety codes do not match\'',
   'settings_screen.dart:update.phase == UpdatePhase.failed ? '

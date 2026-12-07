@@ -473,4 +473,22 @@ const Map<String, String> _id = {
   'Soty is not a VPN or a bypass tool.':
       'Di jarak dekat, aplikasi bekerja tanpa internet. Soty bukan VPN '
       'atau alat untuk menghindari pemblokiran.',
+  'Message info': 'Info pesan',
+  'Incoming': 'Masuk',
+  'Outgoing': 'Keluar',
+  'Created': 'Dibuat',
+  'Message ID': 'ID pesan',
+  'From': 'Dari',
+  'To': 'Kepada',
+  'Channels': 'Saluran',
+  'Received via': 'Diterima melalui',
+  'Hops': 'Lompatan',
+  'Attachment': 'Lampiran',
+  'Reply to': 'Balasan untuk',
+  'Correlation': 'Korelasi',
+  'Signature chain': 'Rantai tanda tangan',
+  'Signature chain mismatch': 'Rantai tanda tangan tidak cocok',
+  'Delivery timeline': 'Riwayat pengiriman',
+  'Status updated': 'Status diperbarui',
+  'Queued': 'Dalam antrean',
 };

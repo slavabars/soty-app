@@ -133,5 +133,95 @@ void main() {
 
       expect(await dao.statusFor('a' * 64), isNull);
     });
+
+    test('pruning deletes the status timeline too', () async {
+      final deviceKey = await DtmKeyPair.generate();
+      await seedMessage('a' * 64, ts: 1, sender: myEd, recipient: peerX);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+
+      await dao.pruneOlderThan(
+        Duration.zero,
+        deviceKey: deviceKey,
+      );
+
+      expect(await dao.statusEventsFor('a' * 64), isEmpty);
+    });
+  });
+
+  group('status timeline', () {
+    test('every forward transition is recorded once, with its time', () async {
+      await seedMessage('a' * 64, ts: 1);
+      await dao.setStatus('a' * 64, MessageStatus.queued);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+      await dao.setStatus('a' * 64, MessageStatus.delivered);
+      await dao.setStatus('a' * 64, MessageStatus.read);
+
+      final events = await dao.statusEventsFor('a' * 64);
+      expect(
+        events.map((e) => e.status),
+        [
+          MessageStatus.queued,
+          MessageStatus.sent,
+          MessageStatus.delivered,
+          MessageStatus.read,
+        ],
+      );
+      expect(events.every((e) => e.at > 0), isTrue);
+      for (var i = 1; i < events.length; i++) {
+        expect(events[i].at, greaterThanOrEqualTo(events[i - 1].at));
+      }
+    });
+
+    test('a repeated or older status adds no event', () async {
+      await seedMessage('a' * 64, ts: 1);
+      await dao.setStatus('a' * 64, MessageStatus.read);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+      await dao.setStatus('a' * 64, MessageStatus.read);
+
+      final events = await dao.statusEventsFor('a' * 64);
+      expect(events, hasLength(1));
+      expect(events.single.status, MessageStatus.read);
+    });
+
+    test('an unknown id has no timeline', () async {
+      expect(await dao.statusEventsFor('b' * 64), isEmpty);
+    });
+
+    test('cancelling a queued message deletes its timeline', () async {
+      await seedMessage('a' * 64, ts: 1, sender: myEd, recipient: peerX);
+      await dao.setStatus('a' * 64, MessageStatus.queued);
+
+      await dao.deleteMessages(['a' * 64]);
+
+      expect(await dao.statusEventsFor('a' * 64), isEmpty);
+    });
+
+    test('the stored status timestamp is exposed for older rows', () async {
+      await seedMessage('a' * 64, ts: 1);
+      expect(await dao.statusUpdatedAtFor('a' * 64), isNull);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+      expect(await dao.statusUpdatedAtFor('a' * 64), isNotNull);
+    });
+  });
+
+  group('message metadata', () {
+    test('messageMeta exposes the receiving transport and chain evidence',
+        () async {
+      await seedMessage('a' * 64, ts: 7);
+      final meta = await dao.messageMeta('a' * 64);
+      expect(meta, isNotNull);
+      expect(meta!.id, 'a' * 64);
+      expect(meta.source, 'seed');
+      expect(meta.hops, 0);
+      expect(meta.forked, isFalse);
+      expect(meta.control, isFalse);
+      expect(meta.senderPubKey, peerEd);
+      expect(meta.recipientPubKey, myX);
+      expect(meta.timestamp, 7);
+    });
+
+    test('messageMeta is null for an unknown id', () async {
+      expect(await dao.messageMeta('b' * 64), isNull);
+    });
   });
 }

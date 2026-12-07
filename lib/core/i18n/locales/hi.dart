@@ -472,4 +472,22 @@ const Map<String, String> _hi = {
   'Soty is not a VPN or a bypass tool.':
       'पास में यह बिना इंटरनेट के काम करता है। Soty न तो VPN है और न ही '
       'ब्लॉक से बचने का साधन।',
+  'Message info': 'संदेश जानकारी',
+  'Incoming': 'आने वाला',
+  'Outgoing': 'भेजा गया',
+  'Created': 'बनाया गया',
+  'Message ID': 'संदेश आईडी',
+  'From': 'प्रेषक',
+  'To': 'प्राप्तकर्ता',
+  'Channels': 'चैनल',
+  'Received via': 'प्राप्त माध्यम',
+  'Hops': 'हॉप्स',
+  'Attachment': 'अनुलग्नक',
+  'Reply to': 'उत्तर',
+  'Correlation': 'सहसंबंध',
+  'Signature chain': 'हस्ताक्षर श्रृंखला',
+  'Signature chain mismatch': 'हस्ताक्षर श्रृंखला मेल नहीं खाती',
+  'Delivery timeline': 'डिलीवरी इतिहास',
+  'Status updated': 'स्थिति अपडेट हुई',
+  'Queued': 'कतार में',
 };

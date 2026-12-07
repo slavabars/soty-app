@@ -432,4 +432,22 @@ const Map<String, String> _zh = {
   'It works nearby without the internet. '
   'Soty is not a VPN or a bypass tool.':
       '在附近时无需互联网即可使用。Soty 不是 VPN，也不是绕过封锁的工具。',
+  'Message info': '消息信息',
+  'Incoming': '收到',
+  'Outgoing': '发出',
+  'Created': '创建时间',
+  'Message ID': '消息 ID',
+  'From': '发件人',
+  'To': '收件人',
+  'Channels': '通道',
+  'Received via': '接收途径',
+  'Hops': '跳数',
+  'Attachment': '附件',
+  'Reply to': '回复',
+  'Correlation': '关联',
+  'Signature chain': '签名链',
+  'Signature chain mismatch': '签名链不一致',
+  'Delivery timeline': '送达记录',
+  'Status updated': '状态已更新',
+  'Queued': '排队中',
 };

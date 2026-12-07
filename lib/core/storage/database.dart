@@ -283,6 +283,19 @@ class MessageStatuses extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Local-only history of delivery-status transitions, one row per status a
+/// message has actually reached. Bounded by the four statuses and deleted
+/// together with its message, so it can never grow without limit. Not part of
+/// the wire format and not synced.
+class MessageStatusEvents extends Table {
+  TextColumn get id => text()();
+  IntColumn get status => integer()();
+  IntColumn get at => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id, status};
+}
+
 @DriftDatabase(tables: [
   Messages,
   PrunedRoots,
@@ -294,6 +307,7 @@ class MessageStatuses extends Table {
   ConversationMembers,
   OutgoingBodies,
   MessageStatuses,
+  MessageStatusEvents,
   MediaBlobs,
   Transfers,
   TransferParts,
@@ -302,7 +316,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -386,6 +400,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 18 && from >= 17) {
         await m.addColumn(transfers, transfers.started);
+      }
+      if (from < 23) {
+        await m.createTable(messageStatusEvents);
       }
       if (from < 19 && from >= 12) {
         await m.addColumn(mediaBlobs, mediaBlobs.path);

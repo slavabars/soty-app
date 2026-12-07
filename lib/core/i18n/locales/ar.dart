@@ -471,4 +471,22 @@ const Map<String, String> _ar = {
   'It works nearby without the internet. '
   'Soty is not a VPN or a bypass tool.':
       'يعمل قريبًا دون إنترنت. Soty ليست VPN ولا أداة لتجاوز الحجب.',
+  'Message info': 'معلومات الرسالة',
+  'Incoming': 'واردة',
+  'Outgoing': 'صادرة',
+  'Created': 'أُنشئت',
+  'Message ID': 'معرف الرسالة',
+  'From': 'من',
+  'To': 'إلى',
+  'Channels': 'القنوات',
+  'Received via': 'وصلت عبر',
+  'Hops': 'القفزات',
+  'Attachment': 'مرفق',
+  'Reply to': 'رداً على',
+  'Correlation': 'الارتباط',
+  'Signature chain': 'سلسلة التوقيع',
+  'Signature chain mismatch': 'سلسلة التوقيع غير متطابقة',
+  'Delivery timeline': 'سجل التسليم',
+  'Status updated': 'تم تحديث الحالة',
+  'Queued': 'في قائمة الانتظار',
 };

@@ -674,6 +674,20 @@ class MessengerController {
     return peerByEdPubKey(conversationId)?.pubKey ?? conversationId;
   }
 
+  /// Delivery timeline of one outgoing envelope, oldest first, for the
+  /// message-info view. Empty for an inbound message or a row written before
+  /// the timeline existed.
+  Future<List<DeliveryEvent>> deliveryEventsFor(String id) =>
+      dao.statusEventsFor(id);
+
+  /// When the current status was recorded; `null` when there is none. Older
+  /// messages have no timeline, so the info view shows this single moment.
+  Future<int?> statusUpdatedAtFor(String id) => dao.statusUpdatedAtFor(id);
+
+  /// Local envelope metadata (receiving transport, hops, chain evidence) for
+  /// the message-info view.
+  Future<StoredMessageMeta?> messageMetaFor(String id) => dao.messageMeta(id);
+
   /// Conversations, keyed by the remote peer's X25519 address. Inbound
   /// messages signed by a known peer's Ed25519 key are folded into that
   /// peer's X25519 conversation.
