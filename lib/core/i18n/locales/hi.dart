@@ -326,6 +326,7 @@ const Map<String, String> _hi = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'आपके द्वारा पहले उपयोग किए गए रिले उपलब्ध रहते हैं; ट्रैकर '
       'से मिले नए रिले नहीं जोड़े जाते।',
+  'Last verified {date}': 'अंतिम सत्यापन {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'कॉन्फ़िगर किए रिले उपलब्ध न होने पर होस्ट से सीखे रिले उपयोग करें।',

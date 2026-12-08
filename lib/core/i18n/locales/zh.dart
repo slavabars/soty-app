@@ -301,6 +301,7 @@ const Map<String, String> _zh = {
   'Automatic fallback': '自动切换',
   'Relays you used before stay available; new tracker relays are ignored.':
       '用过的中继仍然可用；来自追踪器的新中继会被忽略。',
+  'Last verified {date}': '上次验证 {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       '当已配置的中继不可用时，使用从主机学到的中继。',

@@ -9,8 +9,10 @@ import 'package:dtm_app/core/host/host_link.dart';
 import 'package:dtm_app/core/security_limits.dart'
     show
         hostPoolMaxFailures,
+        maxFallbackDials,
         maxFrameBytes,
         maxHosts,
+        maxRememberedRelayAge,
         maxRememberedRelays,
         trackerStopPeerListCount;
 import 'package:dtm_app/core/storage/database.dart';
@@ -808,12 +810,13 @@ Future<HostTransport> makeTransport({
     });
 
     test('hostile relay memory is dropped and capped', () async {
+      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
       final valid = <Object>[
         for (var i = 0; i < 40; i++)
           <String, Object>{
             'addr': 'wss://relay$i.example/ws',
             'edPubKey': List.filled(64, 'b').join(),
-            'lastOkMs': i,
+            'lastOkMs': nowMs - i * 1000,
           },
         'not-an-object',
         <String, Object>{
@@ -860,6 +863,137 @@ Future<HostTransport> makeTransport({
       expect(kept.every((addr) => addr.contains('relay')), isTrue);
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(dials, greaterThanOrEqualTo(1));
+    });
+
+    test('a remembered relay older than the TTL is forgotten on load',
+        () async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final key = List.filled(64, 'b').join();
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set(
+        'soty.learnedHosts',
+        jsonEncode(['wss://old.example/ws', 'wss://new.example/ws']),
+      );
+      await settings.set(
+        'soty.relay.used',
+        jsonEncode([
+          <String, Object>{
+            'addr': 'wss://old.example/ws',
+            'edPubKey': key,
+            'lastOkMs': now - maxRememberedRelayAge.inMilliseconds - 1000,
+          },
+          <String, Object>{
+            'addr': 'wss://new.example/ws',
+            'edPubKey': key,
+            'lastOkMs': now - 1000,
+          },
+        ]),
+      );
+
+      final dials = <String>[];
+      final transport = await makeTransport(
+        webSocketConnector: (url, interval) async {
+          dials.add(url);
+          throw const WebSocketException('refused');
+        },
+      );
+      expect(
+        transport.usedHosts.map((h) => h.addr),
+        ['wss://new.example/ws'],
+      );
+      expect(dials, isNot(contains('wss://old.example/ws')));
+    });
+
+    test('four failed probes forget a remembered relay', () async {
+      final signer = await DtmKeyPair.generate();
+      final pub = await signer.ed25519PublicKeyHex;
+      final second = _FakeHost(identityHex: pub, signer: signer);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+
+      final transport = await makeTransport(
+        reconnectBase: const Duration(milliseconds: 20),
+      );
+      await transport.addHost(HostEndpoint(addr: addr, edPubKey: pub));
+      await _until(() => transport.usedHosts.length == 1);
+
+      await second.dropAll();
+      await second.stop();
+      await _until(
+        () => transport.usedHosts.isEmpty,
+        timeout: const Duration(seconds: 15),
+      );
+      // The configured relay stays in the pool; only the memory is dropped.
+      expect(transport.hosts.map((h) => h.addr), contains(addr));
+    });
+
+    test('one fallback pass dials at most maxFallbackDials relays', () async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final key = List.filled(64, 'b').join();
+      final addrs = [
+        for (var i = 0; i < 5; i++) 'wss://relay$i.example/ws',
+      ];
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set('soty.learnedHosts', jsonEncode(addrs));
+      await settings.set(
+        'soty.relay.used',
+        jsonEncode([
+          for (final addr in addrs)
+            <String, Object>{
+              'addr': addr,
+              'edPubKey': key,
+              'lastOkMs': now,
+            },
+        ]),
+      );
+
+      var started = 0;
+      final gate = Completer<WebSocket>();
+      await makeTransport(
+        webSocketConnector: (url, interval) {
+          started++;
+          return gate.future;
+        },
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(started, maxFallbackDials);
+      gate.completeError(const WebSocketException('done'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+
+    test('a successful session resets the failure counter', () async {
+      final signer = await DtmKeyPair.generate();
+      final pub = await signer.ed25519PublicKeyHex;
+      final second = _FakeHost(identityHex: pub, signer: signer);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set(
+        'soty.hosts',
+        jsonEncode([HostEndpoint(addr: addr, edPubKey: pub).toJson()]),
+      );
+      await settings.set(
+        'soty.relay.used',
+        jsonEncode([
+          <String, Object>{
+            'addr': addr,
+            'edPubKey': pub,
+            'lastOkMs': now - 1000,
+            'failures': 3,
+          },
+        ]),
+      );
+
+      await makeTransport();
+      await _until(() => second.subscriptions >= 1);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final stored =
+          jsonDecode((await settings.get('soty.relay.used'))!) as List;
+      final entry = stored.single as Map<String, dynamic>;
+      expect(entry['failures'], 0);
     });
 
     test('relay mode is read from persisted settings on start', () async {

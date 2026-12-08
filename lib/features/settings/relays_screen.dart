@@ -228,7 +228,8 @@ class _RelaysScreenState extends State<RelaysScreen> {
           connected == null
               ? (key == null ? _tr('No pinned identity') : _shortKey(key))
               : '${_tr(connected ? 'Connected' : 'Offline')}'
-                    '${key == null ? '' : ' · ${_shortKey(key)}'}',
+                    '${key == null ? '' : ' · ${_shortKey(key)}'}'
+                    '${_verifiedSuffix(endpoint.addr)}',
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -247,6 +248,17 @@ class _RelaysScreenState extends State<RelaysScreen> {
         ),
       ),
     );
+  }
+
+  /// " · last verified 2026-12-08" for a relay that has carried a session.
+  String _verifiedSuffix(String addr) {
+    final at = widget.host.usedAt(addr);
+    if (at == null) return '';
+    final local = at.toLocal();
+    final date = '${local.year.toString().padLeft(4, '0')}-'
+        '${local.month.toString().padLeft(2, '0')}-'
+        '${local.day.toString().padLeft(2, '0')}';
+    return ' · ${_tr('Last verified {date}', {'date': date})}';
   }
 
   static String _shortKey(String key) => key.length <= 16

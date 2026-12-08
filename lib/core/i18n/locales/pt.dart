@@ -332,6 +332,7 @@ const Map<String, String> _pt = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Os relés que você já usou continuam disponíveis; novos '
       'relés de rastreadores são ignorados.',
+  'Last verified {date}': 'Última verificação {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'Use retransmissores aprendidos de hosts quando os '

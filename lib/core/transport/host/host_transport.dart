@@ -135,6 +135,7 @@ class HostTransport implements Transport {
   final Map<String, HostEndpoint> _used = <String, HostEndpoint>{};
   final Map<String, int> _usedAt = <String, int>{};
   final Map<String, int> _usedPersistedAt = <String, int>{};
+  final Map<String, int> _usedFailures = <String, int>{};
   final SendLedger _ledger = SendLedger();
   /// Tracker peers already imported, so the import counter counts each device
   /// once. Addresses are re-imported on every peer list: a peer that had only
@@ -254,6 +255,13 @@ class HostTransport implements Transport {
   List<HostEndpoint> get usedHosts =>
       List.unmodifiable(_used.values.toList(growable: false));
 
+  /// When [addr] last carried a verified session, or `null` if it never did.
+  DateTime? usedAt(String addr) {
+    final ms = _usedAt[addr];
+    if (ms == null || ms <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
+
   /// Hosts shown in settings: in [RelayMode.manual] a relay is visible only
   /// when it was configured or has already carried a session. Addresses a
   /// tracker merely advertised stay remembered but are never dialled.
@@ -297,6 +305,7 @@ class HostTransport implements Transport {
     final usedRaw = await settings.get(usedHostsKey);
     if (usedRaw != null && usedRaw.isNotEmpty) {
       var dropped = false;
+      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
       final decoded = _decodeUsed(usedRaw)
         ..sort((a, b) => b.lastOkMs.compareTo(a.lastOkMs));
       for (final entry in decoded.take(maxRememberedRelays)) {
@@ -312,9 +321,18 @@ class HostTransport implements Transport {
           dropped = true;
           continue;
         }
+        // A backwards clock jump makes the age negative and keeps the
+        // record; only a genuine age drops it.
+        if (entry.lastOkMs > 0 &&
+            nowMs - entry.lastOkMs >
+                maxRememberedRelayAge.inMilliseconds) {
+          dropped = true;
+          continue;
+        }
         _used[endpoint.addr] = endpoint;
         _usedAt[endpoint.addr] = entry.lastOkMs;
         _usedPersistedAt[endpoint.addr] = entry.lastOkMs;
+        _usedFailures[endpoint.addr] = entry.failures;
         _hosts.putIfAbsent(endpoint.addr, () => endpoint);
       }
       if (dropped) await _persistUsed();
@@ -362,6 +380,7 @@ class HostTransport implements Transport {
           <String, dynamic>{
             ...endpoint.toJson(),
             'lastOkMs': _usedAt[endpoint.addr] ?? 0,
+            'failures': _usedFailures[endpoint.addr] ?? 0,
           },
       ]),
     );
@@ -384,10 +403,12 @@ class HostTransport implements Transport {
         final endpoint =
             HostEndpoint.fromJson(item.cast<String, dynamic>());
         final at = item['lastOkMs'];
+        final failures = item['failures'];
         out.add(
           _UsedRelay(
             endpoint: endpoint,
             lastOkMs: at is int ? at : 0,
+            failures: failures is int && failures > 0 ? failures : 0,
           ),
         );
       } on FormatException {
@@ -432,8 +453,10 @@ class HostTransport implements Transport {
         now - persisted >= _usedRefresh.inMilliseconds;
     _used[addr] = endpoint;
     _usedAt[addr] = now;
+    final failuresReset = (_usedFailures[addr] ?? 0) != 0;
+    _usedFailures[addr] = 0;
     final evicted = _evictOldestUsed();
-    if (!isNew && !stale && !evicted) return;
+    if (!isNew && !stale && !evicted && !failuresReset) return;
     try {
       await _persistUsed();
       _usedPersistedAt[addr] = now;
@@ -460,6 +483,7 @@ class HostTransport implements Transport {
       _used.remove(oldest);
       _usedAt.remove(oldest);
       _usedPersistedAt.remove(oldest);
+      _usedFailures.remove(oldest);
       removed = true;
     }
     return removed;
@@ -506,14 +530,17 @@ class HostTransport implements Transport {
     final manual = _relayMode == RelayMode.manual;
     final hasConfigured =
         _hosts.keys.any((addr) => !_learnedAddrs.contains(addr));
+    var fallbackDials = 0;
     for (final endpoint in _hosts.values) {
       // In manual mode a remembered tracker relay is a fallback: it is
-      // dialled when the configured relays fail, not alongside them.
-      final fallbackOnly = manual &&
-          hasConfigured &&
-          _used.containsKey(endpoint.addr) &&
+      // dialled when the configured relays fail, not alongside them, and only
+      // a few at a time.
+      final fallback = _used.containsKey(endpoint.addr) &&
           _learnedAddrs.contains(endpoint.addr);
-      if (fallbackOnly) continue;
+      if (manual && fallback) {
+        if (hasConfigured || fallbackDials >= maxFallbackDials) continue;
+        fallbackDials++;
+      }
       unawaited(_ensureConnected(endpoint));
     }
   }
@@ -574,11 +601,24 @@ class HostTransport implements Transport {
   Future<void> _dialFallbacks() async {
     if (_stopping || _relayMode != RelayMode.manual) return;
     if (_hasConnectedConfigured()) return;
+    var dials = 0;
     for (final endpoint in _hosts.values) {
+      if (dials >= maxFallbackDials) break;
       if (!_used.containsKey(endpoint.addr)) continue;
       if (_conns.containsKey(endpoint.addr)) continue;
       unawaited(_ensureConnected(endpoint));
+      dials++;
     }
+  }
+
+  /// Drops a remembered relay that kept failing. A configured relay stays in
+  /// the pool; only the fallback memory goes away.
+  Future<void> _forgetUsed(String addr) async {
+    final removedUsed = _used.remove(addr) != null;
+    final removedAt = _usedAt.remove(addr) != null;
+    _usedPersistedAt.remove(addr);
+    _usedFailures.remove(addr);
+    if (removedUsed || removedAt) await _persistUsed();
   }
 
   /// Adds a host (e.g. from a `soty://host` deep link), persists it, and
@@ -898,7 +938,17 @@ class HostTransport implements Transport {
   /// otherwise manually added hosts keep retrying.
   void _noteFailure(_HostConnection conn) {
     conn.failures++;
-    if (!_learnedAddrs.contains(conn.endpoint.addr)) {
+    final addr = conn.endpoint.addr;
+    if (_used.containsKey(addr)) {
+      final failures = (_usedFailures[addr] ?? 0) + 1;
+      _usedFailures[addr] = failures;
+      if (failures >= maxRememberedRelayFailures) {
+        unawaited(_forgetUsed(addr));
+      } else {
+        unawaited(_persistUsed());
+      }
+    }
+    if (!_learnedAddrs.contains(addr)) {
       unawaited(_dialFallbacks());
     }
     if (conn.failures < maxHostFailures) return;
@@ -1202,8 +1252,13 @@ class HostTransport implements Transport {
 class _UsedRelay {
   final HostEndpoint endpoint;
   final int lastOkMs;
+  final int failures;
 
-  const _UsedRelay({required this.endpoint, required this.lastOkMs});
+  const _UsedRelay({
+    required this.endpoint,
+    required this.lastOkMs,
+    this.failures = 0,
+  });
 }
 
 class _HostConnection {

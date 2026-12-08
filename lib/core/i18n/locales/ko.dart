@@ -324,6 +324,7 @@ const Map<String, String> _ko = {
   'Automatic fallback': '자동 전환',
   'Relays you used before stay available; new tracker relays are ignored.':
       '이전에 사용한 릴레이는 계속 사용할 수 있으며, 트래커에서 받은 새 릴레이는 무시됩니다.',
+  'Last verified {date}': '마지막 확인 {date}',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':
       '설정된 릴레이에 연결할 수 없으면 호스트에서 알게 된 릴레이를 사용해요.',

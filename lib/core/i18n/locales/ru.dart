@@ -365,6 +365,7 @@ const Map<String, String> _ru = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Релеи, с которыми вы уже работали, остаются доступными; '
       'новые релеи от трекеров не добавляются.',
+  'Last verified {date}': 'Последняя проверка {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'Использовать релеи с хостов, если прописанные недоступны.',

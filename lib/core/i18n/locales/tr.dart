@@ -322,6 +322,7 @@ const Map<String, String> _tr = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Daha önce kullandığınız aktarıcılar kullanılabilir kalır; '
       'izleyicilerden gelen yeni aktarıcılar yok sayılır.',
+  'Last verified {date}': 'Son doğrulama {date}',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Tanımlı sunuculara ulaşılamadığında sunuculardan öğrenilen relay '
       'sunucularını kullan.',

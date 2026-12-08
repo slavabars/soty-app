@@ -325,6 +325,7 @@ const Map<String, String> _vi = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Các relay bạn đã dùng trước đây vẫn khả dụng; relay mới từ '
       'trình theo dõi sẽ bị bỏ qua.',
+  'Last verified {date}': 'Xác minh lần cuối {date}',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Dùng máy chủ relay học được từ máy chủ khác khi máy chủ đã cấu hình '
       'không truy cập được.',

@@ -116,6 +116,19 @@ const int maxHosts = 8;
 /// deep links or a hostile tracker.
 const int maxRememberedRelays = 32;
 
+/// A remembered relay that has not carried a session for this long is
+/// dropped: an address that stopped working is not a fallback worth keeping.
+const Duration maxRememberedRelayAge = Duration(days: 30);
+
+/// Consecutive failed probes after which a remembered relay is forgotten.
+/// Configured relays stay in the pool and keep retrying; only the memory of
+/// the fallback address is dropped.
+const int maxRememberedRelayFailures = 4;
+
+/// How many remembered relays a single fallback pass may dial, so an imported
+/// list cannot open dozens of sockets at once.
+const int maxFallbackDials = 3;
+
 /// Cap on subscription keys per host connection (a client subscribes with
 /// its own keys only).
 const int maxHostSubscriptionKeys = 16;

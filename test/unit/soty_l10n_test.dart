@@ -70,6 +70,22 @@ void main() {
       }
     });
 
+    test('the relay verification label is translated in every locale', () {
+      const key = 'Last verified {date}';
+      expect(SotyL10n.forLocale(const Locale('en'), key), key);
+      for (final locale in supportedLocales) {
+        final text = SotyL10n.forLocale(locale, key);
+        expect(text, isNotEmpty, reason: 'missing ${locale.languageCode}');
+        if (locale.languageCode != 'en') {
+          expect(
+            text,
+            isNot(key),
+            reason: 'untranslated ${locale.languageCode}',
+          );
+        }
+      }
+    });
+
     test('every update string is translated in every locale', () {
       const keys = [
         'Update available',
