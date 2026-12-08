@@ -127,6 +127,27 @@ void main() {
     expect(await dao.all(), hasLength(1));
   });
 
+test('pruneStale drops old discovered peers but never contacts', () async {
+    final now = DateTime.utc(2026, 12, 8);
+    final old = now.subtract(const Duration(days: 40));
+    await dao.upsert(peer('a' * 64, name: 'Stale', lastSeen: old));
+    await dao.upsert(
+      peer('b' * 64, name: 'Contact', lastSeen: old, isContact: true),
+    );
+    await dao.upsert(peer('c' * 64, name: 'Fresh', lastSeen: now));
+    await dao.upsert(peer('d' * 64, name: 'Verified', lastSeen: old));
+    await dao.markVerified('d' * 64, 'e' * 64);
+
+    final removed =
+        await dao.pruneStale(maxAge: const Duration(days: 30), now: now);
+
+    expect(removed, 1);
+    expect(
+      (await dao.all()).map((p) => p.pubKey).toSet(),
+      {'b' * 64, 'c' * 64, 'd' * 64},
+    );
+  });
+
 test('malformed addrs JSON degrades to an empty list', () async {
     await dao.upsert(peer('a' * 64, name: 'Anna'));
     await (db.update(db.peers)).write(

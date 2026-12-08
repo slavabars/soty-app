@@ -179,6 +179,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   Timer? _pruneTimer;
   Timer? _lanRefreshTimer;
   Timer? _presenceTimer;
+  bool _foreground = true;
   LanRelayWatcher? _lanWatcher;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   HostTransport? _hostTransport;
@@ -234,6 +235,12 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     final messenger = _messenger;
     if (messenger != null) {
       unawaited(messenger.setForeground(state == AppLifecycleState.resumed));
+    }
+    final foreground = state == AppLifecycleState.resumed;
+    if (foreground != _foreground) {
+      _foreground = foreground;
+      final transport = _p2pTransport;
+      if (transport != null) _startPresenceRefresh(transport);
     }
     if (state == AppLifecycleState.resumed) {
       // The phone may have switched Wi-Fi while backgrounded: re-enumerate
@@ -1413,7 +1420,9 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       ),
     );
     _presenceTimer = Timer.periodic(
-      const Duration(minutes: 2),
+      _foreground
+          ? presenceProbeIntervalForeground
+          : presenceProbeIntervalBackground,
       (_) => unawaited(p2p.refreshPresence()),
     );
   }

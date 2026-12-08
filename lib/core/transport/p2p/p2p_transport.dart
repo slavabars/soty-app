@@ -33,6 +33,7 @@ import '../transport.dart'
         Transport,
         TransportCapabilities,
         TransportSource;
+import 'presence_schedule.dart';
 
 /// libp2p protocol id for direct envelope delivery.
 const String envelopeProtocolId = '/dtm/envelope/2.0.0';
@@ -104,6 +105,10 @@ class P2PTransport implements Transport, PeerImportable {
   final CappedSet<String> _seenIds = CappedSet();
   final CappedSet<String> _identified = CappedSet();
   final SendLedger _ledger = SendLedger();
+
+  /// Which known peers to probe next; keeps a long contact list from being
+  /// dialled in full on every pass and backs off after failures.
+  final PresenceSchedule _presence = PresenceSchedule();
   int _maxActivePeers;
 
   final _peers = StreamController<DtmPeer>.broadcast();
@@ -549,23 +554,27 @@ class P2PTransport implements Transport, PeerImportable {
   /// Dials the known peers (bounded) and exchanges identity, without sending a
   /// message, so online state and `lastSeen` refresh on launch, on resume and
   /// periodically instead of only when a message happens to be sent.
-  Future<void> refreshPresence({
-    int limit = limits.maxActivePeersCeiling,
-  }) async {
+  Future<void> refreshPresence() async {
     final host = _host;
     if (!_running || host == null) return;
-    final candidates = _peersByPubKey.values
+    final known = _peersByPubKey.values
         .where((p) => p.peerId != null && p.addrs.isNotEmpty)
-        .take(limit)
         .toList(growable: false);
+    _presence.retain(known.map((p) => p.pubKey));
+    final due = _presence.due(known.map((p) => p.pubKey));
     await Future.wait(
-      candidates.map((peer) async {
+      due.map((key) async {
+        final peer = _peersByPubKey[key];
+        if (peer == null) return;
         final idStr = peer.peerId;
         if (idStr == null) return;
         try {
           final remoteId = PeerId.fromString(idStr);
           final targets = dialTargets(peer.addrs, _selfAddrs().toSet());
-          if (targets.isEmpty) return;
+          if (targets.isEmpty) {
+            _presence.markFailure(key);
+            return;
+          }
           await host.connect(
             AddrInfo(remoteId, [for (final a in targets) MultiAddr(a)]),
             context: Context(timeout: _presenceTimeout),
@@ -579,7 +588,9 @@ class P2PTransport implements Transport, PeerImportable {
           );
           _indexPeer(updated);
           _peers.add(updated);
+          _presence.markSuccess(key);
         } catch (_) {
+          _presence.markFailure(key);
           _markOffline(peer.pubKey);
         }
       }),

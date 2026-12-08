@@ -222,6 +222,27 @@ const int maxPeerIdLength = 128;
 const int maxActivePeersDefault = 25;
 const int maxActivePeersCeiling = 50;
 
+/// How many known peers one p2p presence pass may probe. The book can hold
+/// [maxActivePeersCeiling] peers; dialling all of them every few minutes was
+/// the main battery cost of the transport.
+const int presenceProbeBatch = 6;
+
+/// Probe interval while the app is in the foreground: presence through relays
+/// is the primary source, this only sharpens it.
+const Duration presenceProbeIntervalForeground = Duration(minutes: 2);
+
+/// Probe interval while the app is in the background.
+const Duration presenceProbeIntervalBackground = Duration(minutes: 15);
+
+/// Per-peer backoff after a failed probe: doubled on every failure up to the
+/// ceiling, reset by a successful identify.
+const Duration presenceProbeBackoffBase = Duration(minutes: 2);
+const Duration presenceProbeBackoffMax = Duration(hours: 1);
+
+/// A peer that is not a contact and was not seen for this long is dropped
+/// from the local book.
+const Duration maxPeerAge = Duration(days: 30);
+
 /// Per-sender and aggregate inbound-envelope budgets on the p2p transport.
 /// A LAN peer cannot turn the device into an unbounded ciphertext relay.
 const int p2pInboundPerWindow = 300;

@@ -126,6 +126,25 @@ class PeerDao extends DatabaseAccessor<AppDatabase> {
     }
   }
 
+  /// Drops peers that are not contacts, never had their key verified and have
+  /// not been seen for [maxAge]. A contact may be offline for months and is
+  /// never touched; a discovered peer whose addresses stopped working is not
+  /// worth keeping forever.
+  Future<int> pruneStale({
+    required Duration maxAge,
+    DateTime? now,
+  }) async {
+    final cutoff = (now ?? DateTime.now())
+        .subtract(maxAge)
+        .toUtc()
+        .millisecondsSinceEpoch;
+    return (delete(db.peers)
+          ..where((p) => p.isContact.equals(false))
+          ..where((p) => p.verifiedEdPubKey.isNull())
+          ..where((p) => p.lastSeen.isSmallerThanValue(cutoff)))
+        .go();
+  }
+
   DtmPeer _fromRow(Peer row) {
     return DtmPeer(
       pubKey: row.pubKey,

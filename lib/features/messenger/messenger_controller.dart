@@ -18,6 +18,7 @@ import '../../core/security_limits.dart'
     show
         maxActivePeersCeiling,
         maxDisplayNameLength,
+        maxPeerAge,
         maxGroupMembers,
         maxGroupTitleLength,
         autoDownloadBytes,
@@ -393,6 +394,7 @@ class MessengerController {
   Future<void> init() async {
     myXPubKey = await processor.myXPubKey;
     myEdPubKey = await processor.myEdPubKey;
+    await peerDao.pruneStale(maxAge: maxPeerAge);
     for (final stored in await peerDao.all()) {
       _peers[stored.pubKey] = stored;
     }
