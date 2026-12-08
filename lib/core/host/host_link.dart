@@ -48,6 +48,18 @@ class HostEndpoint {
     return _isPrivateAddress(ip);
   }
 
+  /// Whether [raw] is a relay address that may be shared with other people:
+  /// a valid `wss://` endpoint on a public host. LAN, loopback and plaintext
+  /// relays are never shareable.
+  static bool isPublicAddr(String raw) {
+    if (!isValidAddr(raw)) return false;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'wss') return false;
+    final ip = InternetAddress.tryParse(uri.host);
+    if (ip != null && _isPrivateAddress(ip)) return false;
+    return true;
+  }
+
   static bool _isPrivateAddress(InternetAddress address) {
     final raw = address.rawAddress;
     if (raw.length == 4) {

@@ -301,6 +301,8 @@ const Map<String, String> _zh = {
   'Automatic fallback': '自动切换',
   'Relays you used before stay available; new tracker relays are ignored.':
       '用过的中继仍然可用；来自追踪器的新中继会被忽略。',
+  'Private relay': '私有中继',
+  'Only public wss:// relays can be shared.': '只能分享公共 wss:// 中继。',
   'Last verified {date}': '上次验证 {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

@@ -330,6 +330,10 @@ const Map<String, String> _id = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Relai yang pernah Anda gunakan tetap tersedia; relai baru '
       'dari pelacak diabaikan.',
+  'Private relay': 'Relai privat',
+  'Only public wss:// relays can be shared.':
+      'Hanya relai publik wss:// yang '
+      'dapat dibagikan.',
   'Last verified {date}': 'Terakhir diverifikasi {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

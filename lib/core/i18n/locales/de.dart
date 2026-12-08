@@ -345,6 +345,10 @@ const Map<String, String> _de = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Von Ihnen bereits genutzte Relays bleiben verfügbar; neue '
       'Relay-Adressen von Trackern werden ignoriert.',
+  'Private relay': 'Privates Relay',
+  'Only public wss:// relays can be shared.':
+      'Nur öffentliche wss://-Relays '
+      'können geteilt werden.',
   'Last verified {date}': 'Zuletzt geprüft {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

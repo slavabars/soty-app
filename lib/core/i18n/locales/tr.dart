@@ -322,6 +322,10 @@ const Map<String, String> _tr = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Daha önce kullandığınız aktarıcılar kullanılabilir kalır; '
       'izleyicilerden gelen yeni aktarıcılar yok sayılır.',
+  'Private relay': 'Özel aktarıcı',
+  'Only public wss:// relays can be shared.':
+      'Yalnızca genel wss:// aktarıcıları '
+      'paylaşılabilir.',
   'Last verified {date}': 'Son doğrulama {date}',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Tanımlı sunuculara ulaşılamadığında sunuculardan öğrenilen relay '

@@ -365,6 +365,10 @@ const Map<String, String> _ru = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'Релеи, с которыми вы уже работали, остаются доступными; '
       'новые релеи от трекеров не добавляются.',
+  'Private relay': 'Приватный релей',
+  'Only public wss:// relays can be shared.':
+      'Делиться можно только публичными '
+      'wss:// релеями.',
   'Last verified {date}': 'Последняя проверка {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

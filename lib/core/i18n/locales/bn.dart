@@ -325,6 +325,10 @@ const Map<String, String> _bn = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'আপনি আগে ব্যবহার করা রিলে ব্যবহারযোগ্য থাকে; ট্র্যাকার থেকে '
       'পাওয়া নতুন রিলে উপেক্ষা করা হয়।',
+  'Private relay': 'ব্যক্তিগত রিলে',
+  'Only public wss:// relays can be shared.':
+      'শুধু পাবলিক wss:// রিলে '
+      'শেয়ার করা যায়।',
   'Last verified {date}': 'শেষ যাচাই {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

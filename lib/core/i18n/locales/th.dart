@@ -318,6 +318,10 @@ const Map<String, String> _th = {
   'Automatic fallback': 'สลับอัตโนมัติ',
   'Relays you used before stay available; new tracker relays are ignored.':
       'รีเลย์ที่คุณเคยใช้จะยังคงใช้งานได้ รีเลย์ใหม่จากตัวติดตามจะถูกเพิกเฉย',
+  'Private relay': 'รีเลย์ส่วนตัว',
+  'Only public wss:// relays can be shared.':
+      'แชร์ได้เฉพาะรีเลย์ wss:// '
+      'สาธารณะเท่านั้น',
   'Last verified {date}': 'ตรวจสอบล่าสุด {date}',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':

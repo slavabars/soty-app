@@ -996,6 +996,40 @@ Future<HostTransport> makeTransport({
       expect(entry['failures'], 0);
     });
 
+    test('sharing is opt-in and only for public wss relays', () async {
+      const key =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const public = HostEndpoint(
+        addr: 'wss://relay.example/ws',
+        edPubKey: key,
+      );
+      const lan = HostEndpoint(
+        addr: 'ws://192.168.1.2:3100/ws',
+        edPubKey: key,
+      );
+      final transport = await makeTransport(
+        webSocketConnector: (url, interval) async {
+          throw const WebSocketException('refused');
+        },
+      );
+      await transport.addHost(public);
+      await transport.addHost(lan);
+
+      expect(transport.isShareable(public.addr), isFalse);
+      expect(transport.shareableHosts, isEmpty);
+      expect(await transport.setShareable(lan.addr, true), isFalse);
+      expect(await transport.setShareable(public.addr, true), isTrue);
+
+      expect(transport.isShareable(public.addr), isTrue);
+      expect(
+        transport.shareableHosts.map((h) => h.addr),
+        [public.addr],
+      );
+      final stored =
+          jsonDecode((await settings.get(shareableHostsKey))!) as List;
+      expect(stored, [public.addr]);
+    });
+
     test('relay mode is read from persisted settings on start', () async {
       await settings.set('soty.relayMode', 'manual');
       final transport = await makeTransport();

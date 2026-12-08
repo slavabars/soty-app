@@ -109,6 +109,32 @@ void main() {
     expect(find.text(declined.addr), findsNothing);
   });
 
+  testWidgets('a relay is shared only after opting in', (tester) async {
+    const active = HostEndpoint(
+      addr: 'wss://relay.example/ws',
+      edPubKey:
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    );
+    await host.addHost(active);
+
+    await tester.pumpWidget(
+      wrap(RelaysScreen(host: host, changes: const Stream<void>.empty())),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(active.addr));
+    await tester.pumpAndSettle();
+    expect(find.text('Private relay'), findsOneWidget);
+    expect(find.text('Share'), findsNothing);
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(host.isShareable(active.addr), isTrue);
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.textContaining('soty://host'), findsOneWidget);
+  });
+
   testWidgets('the default relay is offered when nothing is configured', (
     tester,
   ) async {

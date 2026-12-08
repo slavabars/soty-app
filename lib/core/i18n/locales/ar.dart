@@ -321,6 +321,10 @@ const Map<String, String> _ar = {
   'Relays you used before stay available; new tracker relays are ignored.':
       'تبقى المرحّلات التي استخدمتها سابقًا متاحة، وتُهمَل '
       'المرحّلات الجديدة القادمة من المتعقّبات.',
+  'Private relay': 'مرحّل خاص',
+  'Only public wss:// relays can be shared.':
+      'يمكن مشاركة مرحّلات wss:// '
+      'العامة فقط.',
   'Last verified {date}': 'آخر تحقّق {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

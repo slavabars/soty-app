@@ -42,6 +42,9 @@ const String removedHostsKey = 'soty.relay.removed';
 /// Relay invitations the user declined (a deep link or a LAN suggestion).
 const String declinedHostsKey = 'soty.relay.declined';
 
+/// Relays the user allowed to share with other people.
+const String shareableHostsKey = 'soty.relay.shareable';
+
 /// Relays that completed a verified handshake and a subscription. Kept
 /// separately from configured and tracker-learned addresses so a blocked
 /// primary relay never leaves the device without an address it has already
@@ -136,6 +139,7 @@ class HostTransport implements Transport {
   final Map<String, int> _usedAt = <String, int>{};
   final Map<String, int> _usedPersistedAt = <String, int>{};
   final Map<String, int> _usedFailures = <String, int>{};
+  final Set<String> _shareable = <String>{};
   final SendLedger _ledger = SendLedger();
   /// Tracker peers already imported, so the import counter counts each device
   /// once. Addresses are re-imported on every peer list: a peer that had only
@@ -255,6 +259,36 @@ class HostTransport implements Transport {
   List<HostEndpoint> get usedHosts =>
       List.unmodifiable(_used.values.toList(growable: false));
 
+  /// Whether the user allowed sharing [addr]. Only a public `wss://` relay
+  /// with a pinned key can ever be shared, so a LAN relay cannot leak by
+  /// accident.
+  bool isShareable(String addr) =>
+      _shareable.contains(addr) && HostEndpoint.isPublicAddr(addr);
+
+  /// Relays the device may hand to another person or peer.
+  List<HostEndpoint> get shareableHosts => _hosts.values
+      .where(
+        (h) =>
+            _shareable.contains(h.addr) &&
+            HostEndpoint.isPublicAddr(h.addr) &&
+            (h.edPubKey?.isNotEmpty ?? false),
+      )
+      .toList(growable: false);
+
+  /// Turns sharing for one relay on or off. A relay that is not a public
+  /// `wss://` endpoint is refused: the user can only opt out of leaking a
+  /// private address, never opt in.
+  Future<bool> setShareable(String addr, bool shareable) async {
+    if (shareable) {
+      if (!HostEndpoint.isPublicAddr(addr)) return false;
+      _shareable.add(addr);
+    } else {
+      _shareable.remove(addr);
+    }
+    await _persistShareable();
+    return true;
+  }
+
   /// When [addr] last carried a verified session, or `null` if it never did.
   DateTime? usedAt(String addr) {
     final ms = _usedAt[addr];
@@ -300,6 +334,13 @@ class HostTransport implements Transport {
     if (declinedRaw != null) {
       for (final endpoint in HostLink.decodeStoredList(declinedRaw)) {
         _declined.putIfAbsent(endpoint.addr, () => endpoint);
+      }
+    }
+    final shareableRaw = await settings.get(shareableHostsKey);
+    if (shareableRaw != null && shareableRaw.isNotEmpty) {
+      final decoded = _decodeLearned(shareableRaw);
+      if (decoded != null) {
+        _shareable.addAll(decoded.where(HostEndpoint.isPublicAddr));
       }
     }
     final usedRaw = await settings.get(usedHostsKey);
@@ -383,6 +424,13 @@ class HostTransport implements Transport {
             'failures': _usedFailures[endpoint.addr] ?? 0,
           },
       ]),
+    );
+  }
+
+  Future<void> _persistShareable() async {
+    await settings.set(
+      shareableHostsKey,
+      jsonEncode(_shareable.toList(growable: false)),
     );
   }
 
@@ -511,6 +559,7 @@ class HostTransport implements Transport {
     for (final addr in retiredHosts) {
       if (_hosts.remove(addr) != null) changed = true;
       if (_learnedAddrs.remove(addr)) changed = true;
+      if (_shareable.remove(addr)) changed = true;
       if (_used.remove(addr) != null) usedChanged = true;
       if (_usedAt.remove(addr) != null) usedChanged = true;
     }
@@ -685,6 +734,8 @@ class HostTransport implements Transport {
       _removed.putIfAbsent(addr, () => existing ?? HostEndpoint(addr: addr));
     }
     final hadLearned = _learnedAddrs.remove(addr);
+    final hadShareable = _shareable.remove(addr);
+    if (hadShareable) await _persistShareable();
     final hadUsed = _used.remove(addr) != null;
     final hadUsedAt = _usedAt.remove(addr) != null;
     _usedPersistedAt.remove(addr);

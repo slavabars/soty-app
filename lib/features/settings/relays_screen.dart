@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/host/host_link.dart';
 import '../../core/i18n/soty_l10n.dart';
@@ -53,6 +54,71 @@ class _RelaysScreenState extends State<RelaysScreen> {
   Future<void> _remove(HostEndpoint endpoint) async {
     await widget.host.removeHost(endpoint.addr);
     if (mounted) setState(() {});
+  }
+
+  Future<void> _openDetails(HostEndpoint endpoint) async {
+    final canShare = HostEndpoint.isPublicAddr(endpoint.addr) &&
+        (endpoint.edPubKey?.isNotEmpty ?? false);
+    var shareable = widget.host.isShareable(endpoint.addr);
+    final link = HostLink.encode(endpoint);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(
+            endpoint.addr,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_tr('Private relay')),
+                subtitle: canShare
+                    ? null
+                    : Text(
+                        _tr('Only public wss:// relays can be shared.'),
+                      ),
+                value: !shareable,
+                onChanged: canShare
+                    ? (value) async {
+                        await widget.host.setShareable(
+                          endpoint.addr,
+                          !value,
+                        );
+                        if (!ctx.mounted) return;
+                        setLocal(() => shareable = !value);
+                        if (mounted) setState(() {});
+                      }
+                    : null,
+              ),
+              if (shareable)
+                SelectableText(
+                  link,
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(_tr('Close')),
+            ),
+            if (shareable)
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: link));
+                  if (mounted) _snack(_tr('Copied'));
+                },
+                child: Text(_tr('Share')),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _searchLan() async {
@@ -145,6 +211,9 @@ class _RelaysScreenState extends State<RelaysScreen> {
                     theme,
                     endpoint,
                     connected: connected.contains(endpoint.addr),
+                    onTap: endpoint.edPubKey == null
+                        ? null
+                        : () => unawaited(_openDetails(endpoint)),
                     onConnect: () => unawaited(_connect(endpoint)),
                     onRemove: () => unawaited(_remove(endpoint)),
                     removeLabel: 'Remove host',
@@ -211,6 +280,7 @@ class _RelaysScreenState extends State<RelaysScreen> {
     ThemeData theme,
     HostEndpoint endpoint, {
     bool? connected,
+    VoidCallback? onTap,
     required VoidCallback onConnect,
     required VoidCallback onRemove,
     required String removeLabel,
@@ -218,6 +288,7 @@ class _RelaysScreenState extends State<RelaysScreen> {
     final key = endpoint.edPubKey;
     return Card(
       child: ListTile(
+        onTap: onTap,
         leading: const Icon(Icons.dns_outlined),
         title: Text(
           endpoint.addr,
