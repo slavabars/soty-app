@@ -322,6 +322,10 @@ const Map<String, String> _th = {
   'Only public wss:// relays can be shared.':
       'แชร์ได้เฉพาะรีเลย์ wss:// '
       'สาธารณะเท่านั้น',
+  'Relay sharing': 'การแชร์รีเลย์',
+  'Share your public relays with people you talk to.':
+      'แชร์รีเลย์สาธารณะของค'
+      'ุณกับคนที่คุณคุยด้วย',
   'Last verified {date}': 'ตรวจสอบล่าสุด {date}',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':

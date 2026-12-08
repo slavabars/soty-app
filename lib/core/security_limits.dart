@@ -243,6 +243,19 @@ const Duration presenceProbeBackoffMax = Duration(hours: 1);
 /// from the local book.
 const Duration maxPeerAge = Duration(days: 30);
 
+/// Most relays one sharing message may carry.
+const int maxSharedRelays = 8;
+
+/// A peer is offered relays at most this often.
+const Duration relayShareCooldown = Duration(hours: 6);
+
+/// A relay received from another device is remembered for this long without
+/// a successful session; after that it is dropped.
+const Duration maxSharedRelayAge = Duration(days: 7);
+
+/// Failed probes after which a received relay is dropped.
+const int maxSharedRelayProbes = 2;
+
 /// Per-sender and aggregate inbound-envelope budgets on the p2p transport.
 /// A LAN peer cannot turn the device into an unbounded ciphertext relay.
 const int p2pInboundPerWindow = 300;

@@ -334,6 +334,10 @@ const Map<String, String> _id = {
   'Only public wss:// relays can be shared.':
       'Hanya relai publik wss:// yang '
       'dapat dibagikan.',
+  'Relay sharing': 'Berbagi relai',
+  'Share your public relays with people you talk to.':
+      'Bagikan relai publik Anda dengan orang '
+      'yang Anda ajak bicara.',
   'Last verified {date}': 'Terakhir diverifikasi {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

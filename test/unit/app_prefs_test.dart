@@ -22,6 +22,7 @@ void main() {
       expect(prefs.background, isTrue);
       expect(prefs.sendOnEnter, isTrue);
       expect(prefs.relayMode, RelayMode.manual);
+      expect(prefs.relayShare, isFalse);
       expect(prefs.loraEnabled, isFalse);
       expect(prefs.loraMode, LoraMode.fallback);
       expect(prefs.loraHost, isEmpty);
@@ -84,7 +85,11 @@ void main() {
       expect(prefs.relayMode, RelayMode.manual);
       expect(await dao.get(relayModeSettingsKey), 'manual');
 
-      expect(notified, 4);
+      await prefs.setRelayShare(true);
+      expect(prefs.relayShare, isTrue);
+      expect(await dao.get(AppPrefs.relayShareKey), 'true');
+
+      expect(notified, 5);
     });
 
     test('load restores persisted values', () async {
@@ -95,6 +100,7 @@ void main() {
       await dao.set(AppPrefs.themeKey, 'light');
       await dao.set(AppPrefs.storeOutgoingKey, 'true');
       await dao.set(relayModeSettingsKey, 'manual');
+      await dao.set(AppPrefs.relayShareKey, 'true');
 
       final restored = AppPrefs()..attach(SettingsDao(db));
       await restored.load();
@@ -102,6 +108,7 @@ void main() {
       expect(restored.theme, SotyTheme.light);
       expect(restored.storeOutgoing, isTrue);
       expect(restored.relayMode, RelayMode.manual);
+      expect(restored.relayShare, isTrue);
     });
 
     test('LoRa settings notify and survive a restart', () async {

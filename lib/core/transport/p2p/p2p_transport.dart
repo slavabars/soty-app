@@ -21,6 +21,7 @@ import '../../../models/peer.dart';
 import '../../crypto/hex.dart' show hexToBytes;
 import '../../crypto/identity_claim.dart';
 import '../../host/rate_limiter.dart';
+import '../../host/relay_share.dart';
 import '../../security_limits.dart' as limits;
 import '../../util/capped_set.dart';
 import '../length_prefixed.dart';
@@ -109,6 +110,13 @@ class P2PTransport implements Transport, PeerImportable {
   /// Which known peers to probe next; keeps a long contact list from being
   /// dialled in full on every pass and backs off after failures.
   final PresenceSchedule _presence = PresenceSchedule();
+
+  /// Relays this device may offer to peers, and where received ones go. The
+  /// feature is off unless the settings callback says otherwise.
+  List<SharedRelay> Function()? relayShareSource;
+  bool Function()? relayShareEnabled;
+  void Function(String fromXPubKey, List<SharedRelay> relays)? onRelayList;
+  final Map<String, DateTime> _relayShareSent = {};
   int _maxActivePeers;
 
   final _peers = StreamController<DtmPeer>.broadcast();
@@ -300,6 +308,7 @@ class P2PTransport implements Transport, PeerImportable {
 
     host.setStreamHandler(envelopeProtocolId, _handleEnvelopeStream);
     host.setStreamHandler(identifyProtocolId, _handleIdentifyStream);
+    host.setStreamHandler(relayShareProtocolId, _handleRelayListStream);
 
     await host.start();
     _host = host;
@@ -385,6 +394,7 @@ class P2PTransport implements Transport, PeerImportable {
       await stream.closeWrite();
       if (myClaim != null) {
         _rememberClaimedPeer(remotePeer, claim);
+        unawaited(_maybeShareRelays(remotePeer, claim.xPubKey));
       }
     } catch (_) {
       try {
@@ -597,6 +607,76 @@ class P2PTransport implements Transport, PeerImportable {
     );
   }
 
+  Future<void> _maybeShareRelays(PeerId remote, String xPubKey) async {
+    if (relayShareEnabled?.call() != true) return;
+    final host = _host;
+    if (host == null) return;
+    final source = relayShareSource?.call() ?? const <SharedRelay>[];
+    final relays = source
+        .where((relay) => relay.isShareable)
+        .take(limits.maxSharedRelays)
+        .toList(growable: false);
+    if (relays.isEmpty) return;
+    final key = remote.toString();
+    final now = DateTime.now();
+    final last = _relayShareSent[key];
+    if (last != null &&
+        now.difference(last) < limits.relayShareCooldown) {
+      return;
+    }
+    _relayShareSent[key] = now;
+    final ts = now.toUtc().millisecondsSinceEpoch;
+    try {
+      final sig = await signRelayShare(
+        relaySharePayload(relays, ts),
+        _ed25519SeedHex,
+      );
+      final message = RelayListMessage(relays: relays, ts: ts, sig: sig);
+      final stream = await host.newStream(remote, [
+        relayShareProtocolId,
+      ], Context(timeout: _rpcTimeout));
+      try {
+        await stream.write(framePayload(utf8.encode(message.encode())));
+        await stream.closeWrite();
+      } finally {
+        try {
+          await stream.reset();
+        } catch (_) {}
+      }
+    } catch (_) {
+      // Sharing is best-effort: a peer that cannot read the frame is ignored.
+    }
+  }
+
+  Future<void> _handleRelayListStream(
+    P2PStream<dynamic> stream,
+    PeerId remotePeer,
+  ) async {
+    try {
+      final frame = await _readFrame(stream);
+      if (frame == null) return;
+      final peer = _peersByPeerId[remotePeer.toString()];
+      final ed = peer?.edPubKey;
+      if (peer == null || ed == null || ed.isEmpty) return;
+      final message = RelayListMessage.decode(utf8.decode(frame));
+      final valid = await verifyRelayShare(
+        edPubKeyHex: ed,
+        payload: relaySharePayload(message.relays, message.ts),
+        sigHex: message.sig,
+      );
+      if (!valid) return;
+      onRelayList?.call(peer.pubKey, message.relays);
+    } catch (_) {
+      try {
+        await stream.reset();
+      } catch (_) {}
+    } finally {
+      try {
+        await stream.closeWrite();
+      } catch (_) {}
+    }
+  }
+
   /// Opens an outbound identify exchange so both sides learn the Ed25519↔X25519
   /// binding even when the peer was added manually with only its X key.
   /// Returns `true` once the remote's signed claim verified and was remembered.
@@ -628,6 +708,7 @@ class P2PTransport implements Transport, PeerImportable {
       // not be able to receive that victim's ciphertext via this channel.
       if (claim.xPubKey != expectedX) return false;
       _rememberClaimedPeer(remoteId, claim, addrs: addrs);
+      unawaited(_maybeShareRelays(remoteId, claim.xPubKey));
       return true;
     } finally {
       try {

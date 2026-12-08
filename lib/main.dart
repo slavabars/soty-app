@@ -18,6 +18,7 @@ import 'core/crypto/identity_claim.dart';
 import 'core/crypto/keypair.dart';
 import 'core/deep_link_inbox.dart';
 import 'core/host/host_link.dart';
+import 'core/host/relay_share.dart';
 import 'core/i18n/app_prefs.dart';
 import 'core/i18n/soty_l10n.dart';
 import 'core/invite_link.dart';
@@ -683,6 +684,25 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         retiredHosts: _retiredRelayHosts,
       );
       _hostTransport = host;
+      p2p.relayShareEnabled = () => _prefs.relayShare;
+      p2p.relayShareSource = () {
+        final current = _hostTransport;
+        if (current == null) return const <SharedRelay>[];
+        return [
+          for (final endpoint in current.shareableHosts)
+            if (endpoint.edPubKey != null)
+              SharedRelay(
+                addr: endpoint.addr,
+                edPubKey: endpoint.edPubKey!,
+                lastOkMs:
+                    current.usedAt(endpoint.addr)?.millisecondsSinceEpoch ?? 0,
+              ),
+        ];
+      };
+      p2p.onRelayList = (fromX, relays) => unawaited(
+        _hostTransport?.importSharedRelays(fromX, relays) ??
+            Future<int>.value(0),
+      );
       _lanWatcher = LanRelayWatcher(
         host: host,
         discover: LanRelayDiscovery().discover,

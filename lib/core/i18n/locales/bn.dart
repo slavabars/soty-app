@@ -329,6 +329,10 @@ const Map<String, String> _bn = {
   'Only public wss:// relays can be shared.':
       'শুধু পাবলিক wss:// রিলে '
       'শেয়ার করা যায়।',
+  'Relay sharing': 'রিলে শেয়ারিং',
+  'Share your public relays with people you talk to.':
+      'যাদের সাথে কথা বলেন তাদের সাথে '
+      'পাবলিক রিলে শেয়ার করুন।',
   'Last verified {date}': 'শেষ যাচাই {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

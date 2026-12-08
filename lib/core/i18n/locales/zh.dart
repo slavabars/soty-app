@@ -303,6 +303,8 @@ const Map<String, String> _zh = {
       '用过的中继仍然可用；来自追踪器的新中继会被忽略。',
   'Private relay': '私有中继',
   'Only public wss:// relays can be shared.': '只能分享公共 wss:// 中继。',
+  'Relay sharing': '共享中继',
+  'Share your public relays with people you talk to.': '与你聊天的人共享你的公共中继。',
   'Last verified {date}': '上次验证 {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

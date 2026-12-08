@@ -27,6 +27,7 @@ class AppPrefs extends ChangeNotifier {
   static const String sendOnEnterKey = 'soty.sendOnEnter';
   static const String readReceiptsKey = 'soty.readReceipts';
   static const String emojiRecentsKey = 'soty.emojiRecents';
+  static const String relayShareKey = 'soty.relayShare';
   static const String loraEnabledKey = 'soty.lora.enabled';
   static const String loraModeKey = 'soty.lora.mode';
   static const String loraHostKey = 'soty.lora.host';
@@ -41,6 +42,7 @@ class AppPrefs extends ChangeNotifier {
   bool _sendOnEnter = true;
   bool _readReceipts = true;
   RelayMode _relayMode = RelayMode.manual;
+  bool _relayShare = false;
   bool _loraEnabled = false;
   LoraMode _loraMode = LoraMode.fallback;
   String _loraHost = '';
@@ -71,6 +73,10 @@ class AppPrefs extends ChangeNotifier {
 
   /// How the device handles relays learned from tracker-capable hosts.
   RelayMode get relayMode => _relayMode;
+
+  /// Whether this device offers its public relays to identified peers and
+  /// accepts theirs. Off by default: it reveals which relays you use.
+  bool get relayShare => _relayShare;
 
   /// The most recently used emoji, newest first, for the picker's recents row.
   List<String> get emojiRecents => List.unmodifiable(_emojiRecents);
@@ -126,6 +132,7 @@ class AppPrefs extends ChangeNotifier {
       (mode) => mode.name == relayModeRaw,
       orElse: () => RelayMode.manual,
     );
+    _relayShare = await settings.get(relayShareKey) == 'true';
     _loraEnabled = await settings.get(loraEnabledKey) == 'true';
     final loraModeRaw = await settings.get(loraModeKey);
     _loraMode = LoraMode.values.firstWhere(
@@ -214,6 +221,12 @@ class AppPrefs extends ChangeNotifier {
     _relayMode = mode;
     notifyListeners();
     await _settings?.set(relayModeSettingsKey, mode.name);
+  }
+
+  Future<void> setRelayShare(bool value) async {
+    _relayShare = value;
+    notifyListeners();
+    await _settings?.set(relayShareKey, '$value');
   }
 
   Future<void> setLoraEnabled(bool value) async {

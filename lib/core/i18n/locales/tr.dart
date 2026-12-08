@@ -326,6 +326,10 @@ const Map<String, String> _tr = {
   'Only public wss:// relays can be shared.':
       'Yalnızca genel wss:// aktarıcıları '
       'paylaşılabilir.',
+  'Relay sharing': 'Aktarıcı paylaşımı',
+  'Share your public relays with people you talk to.':
+      'Genel aktarıcılarınızı konuştuğunuz '
+      'kişilerle paylaşın.',
   'Last verified {date}': 'Son doğrulama {date}',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Tanımlı sunuculara ulaşılamadığında sunuculardan öğrenilen relay '

@@ -1319,6 +1319,19 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   ),
                 ],
                 const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.share_outlined),
+                  title: Text(tr('Relay sharing')),
+                  subtitle: Text(
+                    tr('Share your public relays with people you talk to.'),
+                  ),
+                  value: widget.prefs.relayShare,
+                  onChanged: (value) async {
+                    await widget.prefs.setRelayShare(value);
+                    if (mounted) setState(() {});
+                  },
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.swap_horiz),
                   title: Text(tr('Manage relays')),

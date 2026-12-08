@@ -329,6 +329,10 @@ const Map<String, String> _vi = {
   'Only public wss:// relays can be shared.':
       'Chỉ có thể chia sẻ relay '
       'wss:// công khai.',
+  'Relay sharing': 'Chia sẻ relay',
+  'Share your public relays with people you talk to.':
+      'Chia sẻ relay công khai của bạn với '
+      'người bạn trò chuyện.',
   'Last verified {date}': 'Xác minh lần cuối {date}',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Dùng máy chủ relay học được từ máy chủ khác khi máy chủ đã cấu hình '

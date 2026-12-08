@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../../../models/envelope.dart';
 import '../../../models/peer.dart';
 import '../../crypto/handshake.dart';
+import '../../crypto/hex.dart' show isHexOfLength;
 import '../../host/host_link.dart';
+import '../../host/relay_share.dart';
 import '../../security_limits.dart';
 import '../../storage/settings_dao.dart';
 import '../../sync/gossip_message.dart';
@@ -44,6 +46,11 @@ const String declinedHostsKey = 'soty.relay.declined';
 
 /// Relays the user allowed to share with other people.
 const String shareableHostsKey = 'soty.relay.shareable';
+
+/// Relays received from other devices. They are never dialled until the
+/// primary and remembered relays are unavailable, and only after a successful
+/// probe are they promoted to the used list.
+const String sharedHostsKey = 'soty.relay.shared';
 
 /// Relays that completed a verified handshake and a subscription. Kept
 /// separately from configured and tracker-learned addresses so a blocked
@@ -115,6 +122,10 @@ class HostTransport implements Transport {
   /// clients reject them so a hostile PEER_LIST cannot probe local services.
   final bool allowLoopbackHosts;
 
+  /// Test-only: accept a plaintext loopback relay received from a peer, so
+  /// the promotion and drop paths can be exercised without a public host.
+  final bool allowPrivateShared;
+
   /// Test seam: how a host websocket is opened. The default keeps the socket
   /// alive with [keepAliveInterval] protocol pings; tests inject a stub and
   /// assert the interval is passed through.
@@ -140,6 +151,7 @@ class HostTransport implements Transport {
   final Map<String, int> _usedPersistedAt = <String, int>{};
   final Map<String, int> _usedFailures = <String, int>{};
   final Set<String> _shareable = <String>{};
+  final Map<String, _SharedRelay> _shared = <String, _SharedRelay>{};
   final SendLedger _ledger = SendLedger();
   /// Tracker peers already imported, so the import counter counts each device
   /// once. Addresses are re-imported on every peer list: a peer that had only
@@ -188,6 +200,7 @@ class HostTransport implements Transport {
     this.reconnectMax = _reconnectMax,
     this.presenceRefresh = const Duration(seconds: 30),
     this.allowLoopbackHosts = false,
+    this.allowPrivateShared = false,
     this.webSocketConnector,
   }) {
     _peerController = StreamController<DtmPeer>.broadcast(
@@ -289,6 +302,54 @@ class HostTransport implements Transport {
     return true;
   }
 
+  /// Relays received from other devices that have not been promoted yet.
+  List<HostEndpoint> get sharedHosts => List.unmodifiable(
+    _shared.values.map((entry) => entry.endpoint).toList(growable: false),
+  );
+
+  /// Takes relay addresses from an identified peer. Entries are validated,
+  /// deduplicated against configured/used/removed/declined relays and stored
+  /// as untrusted fallbacks: nothing is dialled or promoted here.
+  Future<int> importSharedRelays(
+    String fromXPubKey,
+    List<SharedRelay> relays,
+  ) async {
+    if (!isHexOfLength(fromXPubKey, 32)) return 0;
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    var added = 0;
+    var changed = false;
+    for (final relay in relays.take(maxSharedRelays)) {
+      if (!_validSharedAddr(relay.addr) ||
+          !isHexOfLength(relay.edPubKey, 32)) {
+        continue;
+      }
+      final addr = relay.addr;
+      if (_removed.containsKey(addr) ||
+          _declined.containsKey(addr) ||
+          _hosts.containsKey(addr) ||
+          _used.containsKey(addr)) {
+        continue;
+      }
+      final existing = _shared[addr];
+      if (existing != null) {
+        existing
+          ..source = fromXPubKey
+          ..receivedAt = now;
+        changed = true;
+        continue;
+      }
+      if (_shared.length >= maxRememberedRelays) break;
+      _shared[addr] = _SharedRelay(
+        endpoint: HostEndpoint(addr: addr, edPubKey: relay.edPubKey),
+        source: fromXPubKey,
+        receivedAt: now,
+      );
+      added++;
+    }
+    if (added > 0 || changed) await _persistShared();
+    return added;
+  }
+
   /// When [addr] last carried a verified session, or `null` if it never did.
   DateTime? usedAt(String addr) {
     final ms = _usedAt[addr];
@@ -378,6 +439,28 @@ class HostTransport implements Transport {
       }
       if (dropped) await _persistUsed();
     }
+    final sharedRaw = await settings.get(sharedHostsKey);
+    if (sharedRaw != null && sharedRaw.isNotEmpty) {
+      var dropped = false;
+      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+      for (final entry in _decodeShared(sharedRaw)) {
+        final endpoint = entry.endpoint;
+        if (entry.receivedAt > 0 &&
+            nowMs - entry.receivedAt > maxSharedRelayAge.inMilliseconds) {
+          dropped = true;
+          continue;
+        }
+        if (_removed.containsKey(endpoint.addr) ||
+            _declined.containsKey(endpoint.addr) ||
+            _hosts.containsKey(endpoint.addr) ||
+            _used.containsKey(endpoint.addr)) {
+          dropped = true;
+          continue;
+        }
+        _shared[endpoint.addr] = entry;
+      }
+      if (dropped) await _persistShared();
+    }
   }
 
   Future<void> _persistRemembered(
@@ -432,6 +515,71 @@ class HostTransport implements Transport {
       shareableHostsKey,
       jsonEncode(_shareable.toList(growable: false)),
     );
+  }
+
+  Future<void> _persistShared() async {
+    await settings.set(
+      sharedHostsKey,
+      jsonEncode([
+        for (final entry in _shared.values)
+          <String, dynamic>{
+            ...entry.endpoint.toJson(),
+            'source': entry.source,
+            'receivedAt': entry.receivedAt,
+            'failures': entry.failures,
+          },
+      ]),
+    );
+  }
+
+  /// Only a public `wss://` relay may be shared in production. The test flag
+  /// also accepts a plaintext loopback address so the promotion path can be
+  /// exercised against the fake host.
+  bool _validSharedAddr(String addr) {
+    if (allowPrivateShared) {
+      return (addr.startsWith('ws://') || addr.startsWith('wss://')) &&
+          addr.length <= maxAddrLength;
+    }
+    return HostEndpoint.isPublicAddr(addr);
+  }
+
+  List<_SharedRelay> _decodeShared(String raw) {
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return const <_SharedRelay>[];
+    }
+    if (decoded is! List) return const <_SharedRelay>[];
+    final out = <_SharedRelay>[];
+    var scanned = 0;
+    for (final item in decoded) {
+      if (++scanned > _maxUsedScan) break;
+      if (item is! Map) continue;
+      try {
+        final endpoint = HostEndpoint.fromJson(item.cast<String, dynamic>());
+        final validAddr = _validSharedAddr(endpoint.addr);
+        if (!validAddr || !(endpoint.edPubKey?.isNotEmpty ?? false)) {
+          continue;
+        }
+        final source = item['source'];
+        final receivedAt = item['receivedAt'];
+        final failures = item['failures'];
+        out.add(
+          _SharedRelay(
+            endpoint: endpoint,
+            source: source is String ? source : '',
+            receivedAt: receivedAt is int ? receivedAt : 0,
+            failures: failures is int && failures > 0 ? failures : 0,
+          ),
+        );
+      } on FormatException {
+        continue;
+      } on TypeError {
+        continue;
+      }
+    }
+    return out;
   }
 
   static List<_UsedRelay> _decodeUsed(String raw) {
@@ -503,6 +651,8 @@ class HostTransport implements Transport {
     _usedAt[addr] = now;
     final failuresReset = (_usedFailures[addr] ?? 0) != 0;
     _usedFailures[addr] = 0;
+    final promoted = _shared.remove(addr) != null;
+    if (promoted) await _persistShared();
     final evicted = _evictOldestUsed();
     if (!isNew && !stale && !evicted && !failuresReset) return;
     try {
@@ -592,6 +742,11 @@ class HostTransport implements Transport {
       }
       unawaited(_ensureConnected(endpoint));
     }
+    if (manual && !hasConfigured && _used.isEmpty && _shared.isNotEmpty) {
+      // Nothing else is dialable: a relay received from a peer is the only
+      // remaining chance, and it is still probed before being trusted.
+      unawaited(_dialFallbacks());
+    }
   }
 
   /// Caps the pool at [maxHosts]. Tracker addresses that never carried
@@ -657,6 +812,14 @@ class HostTransport implements Transport {
       if (_conns.containsKey(endpoint.addr)) continue;
       unawaited(_ensureConnected(endpoint));
       dials++;
+    }
+    if (dials > 0) return;
+    // Nothing remembered worked: try at most one relay received from a peer.
+    for (final entry in _shared.values) {
+      if (entry.failures >= maxSharedRelayProbes) continue;
+      if (_conns.containsKey(entry.endpoint.addr)) continue;
+      unawaited(_ensureConnected(entry.endpoint, shared: true));
+      break;
     }
   }
 
@@ -883,11 +1046,14 @@ class HostTransport implements Transport {
     return ack;
   }
 
-  Future<void> _ensureConnected(HostEndpoint endpoint) async {
-    if (!_isRelayActive(endpoint)) return;
+  Future<void> _ensureConnected(
+    HostEndpoint endpoint, {
+    bool shared = false,
+  }) async {
+    if (!shared && !_isRelayActive(endpoint)) return;
     var conn = _conns[endpoint.addr];
     if (conn != null && conn.connected) return;
-    conn = _HostConnection(endpoint: endpoint);
+    conn = _HostConnection(endpoint: endpoint)..shared = shared;
     _conns[endpoint.addr] = conn;
     await _connect(conn);
   }
@@ -909,7 +1075,7 @@ class HostTransport implements Transport {
 
   Future<void> _connect(_HostConnection conn) async {
     if (_stopping || conn.closing) return;
-    if (!_isRelayActive(conn.endpoint)) return;
+    if (!conn.shared && !_isRelayActive(conn.endpoint)) return;
     conn.pinnedOk = null;
     try {
       final connector = webSocketConnector ?? _webSocketDefault;
@@ -990,6 +1156,14 @@ class HostTransport implements Transport {
   void _noteFailure(_HostConnection conn) {
     conn.failures++;
     final addr = conn.endpoint.addr;
+    final shared = _shared[addr];
+    if (shared != null) {
+      shared.failures++;
+      if (shared.failures >= maxSharedRelayProbes) {
+        _shared.remove(addr);
+      }
+      unawaited(_persistShared());
+    }
     if (_used.containsKey(addr)) {
       final failures = (_usedFailures[addr] ?? 0) + 1;
       _usedFailures[addr] = failures;
@@ -1312,9 +1486,26 @@ class _UsedRelay {
   });
 }
 
+class _SharedRelay {
+  _SharedRelay({
+    required this.endpoint,
+    required this.source,
+    required this.receivedAt,
+    this.failures = 0,
+  });
+
+  final HostEndpoint endpoint;
+  String source;
+  int receivedAt;
+  int failures;
+}
+
 class _HostConnection {
   final HostEndpoint endpoint;
   WebSocket? ws;
+
+  /// Dialled as an untrusted relay received from a peer, not from the pool.
+  bool shared = false;
   bool connected = false;
   bool closing = false;
   int attempt = 0;

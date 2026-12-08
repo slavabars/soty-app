@@ -338,6 +338,10 @@ const Map<String, String> _fr = {
   'Only public wss:// relays can be shared.':
       'Seuls les relais publics wss:// '
       'peuvent être partagés.',
+  'Relay sharing': 'Partage de relais',
+  'Share your public relays with people you talk to.':
+      'Partagez vos relais publics avec '
+      'vos interlocuteurs.',
   'Last verified {date}': 'Dernière vérification {date}',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':

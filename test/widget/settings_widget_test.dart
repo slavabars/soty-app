@@ -545,6 +545,33 @@ void main() {
       expect(fingerSwitch().value, isFalse);
     });
 
+    testWidgets('relay sharing is off by default and toggles', (tester) async {
+      final prefs = AppPrefs();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            identity: identity,
+            messenger: messenger,
+            appLock: lock,
+            prefs: prefs,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Relay sharing'), 300);
+      await tester.pumpAndSettle();
+      SwitchListTile tile() => tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Relay sharing'),
+      );
+      expect(tile().value, isFalse);
+
+      await tester.tap(find.text('Relay sharing'));
+      await tester.pumpAndSettle();
+      expect(prefs.relayShare, isTrue);
+      expect(tile().value, isTrue);
+    });
+
     testWidgets('relay failover switches between manual and auto mode',
         (tester) async {
       final prefs = AppPrefs();

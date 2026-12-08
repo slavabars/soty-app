@@ -322,6 +322,8 @@ const Map<String, String> _ja = {
       '以前に使用したリレーは引き続き利用できます。トラッカーから届く新しいリレーは無視されます。',
   'Private relay': 'プライベートリレー',
   'Only public wss:// relays can be shared.': '共有できるのは公開 wss:// リレーだけです。',
+  'Relay sharing': 'リレーの共有',
+  'Share your public relays with people you talk to.': '会話している相手と公開リレーを共有します。',
   'Last verified {date}': '最終確認 {date}',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':

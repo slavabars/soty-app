@@ -6,6 +6,7 @@ import 'package:dtm_app/core/crypto/envelope_crypto.dart';
 import 'package:dtm_app/core/crypto/handshake.dart';
 import 'package:dtm_app/core/crypto/keypair.dart';
 import 'package:dtm_app/core/host/host_link.dart';
+import 'package:dtm_app/core/host/relay_share.dart';
 import 'package:dtm_app/core/security_limits.dart'
     show
         hostPoolMaxFailures,
@@ -59,6 +60,7 @@ Future<HostTransport> makeTransport({
     Duration reconnectBase = const Duration(seconds: 2),
     int? maxHostFailures,
     bool allowLoopbackHosts = true,
+    bool allowPrivateShared = false,
     Duration presenceRefresh = const Duration(seconds: 30),
     Future<WebSocket> Function(String, Duration)? webSocketConnector,
   }) async {
@@ -72,6 +74,7 @@ Future<HostTransport> makeTransport({
       reconnectBase: reconnectBase,
       maxHostFailures: maxHostFailures ?? hostPoolMaxFailures,
       allowLoopbackHosts: allowLoopbackHosts,
+      allowPrivateShared: allowPrivateShared,
       presenceRefresh: presenceRefresh,
       webSocketConnector: webSocketConnector,
     );
@@ -1028,6 +1031,108 @@ Future<HostTransport> makeTransport({
       final stored =
           jsonDecode((await settings.get(shareableHostsKey))!) as List;
       expect(stored, [public.addr]);
+    });
+
+    test('a shared relay is stored but not dialled', () async {
+      final transport = await makeTransport(
+        allowPrivateShared: true,
+        webSocketConnector: (url, interval) async {
+          throw const WebSocketException('refused');
+        },
+      );
+      final added = await transport.importSharedRelays(
+        'c' * 64,
+        const [
+          SharedRelay(
+            addr: 'ws://192.168.1.9:3100/ws',
+            edPubKey:
+                'dddddddddddddddddddddddddddddddd'
+                'dddddddddddddddddddddddddddddddd',
+            lastOkMs: 1,
+          ),
+        ],
+      );
+      expect(added, 1);
+      expect(transport.sharedHosts, hasLength(1));
+      // Importing is not a reason to dial: only a fallback pass probes it.
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(transport.usedHosts, isEmpty);
+    });
+
+    test('shared relays are refused without the private test flag', () async {
+      final transport = await makeTransport();
+      final added = await transport.importSharedRelays(
+        'c' * 64,
+        const [
+          SharedRelay(
+            addr: 'ws://192.168.1.9:3100/ws',
+            edPubKey:
+                'dddddddddddddddddddddddddddddddd'
+                'dddddddddddddddddddddddddddddddd',
+            lastOkMs: 1,
+          ),
+        ],
+      );
+      expect(added, 0);
+      expect(transport.sharedHosts, isEmpty);
+    });
+
+    test('a shared relay is promoted after a verified session', () async {
+      final signer = await DtmKeyPair.generate();
+      final pub = await signer.ed25519PublicKeyHex;
+      final second = _FakeHost(identityHex: pub, signer: signer);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set(
+        'soty.relay.shared',
+        jsonEncode([
+          <String, Object>{
+            'addr': addr,
+            'edPubKey': pub,
+            'source': 'c' * 64,
+            'receivedAt': now,
+            'failures': 0,
+          },
+        ]),
+      );
+
+      final transport = await makeTransport(allowPrivateShared: true);
+      await _until(() => second.subscriptions >= 1);
+      await _until(() => transport.usedHosts.length == 1);
+      expect(transport.usedHosts.single.addr, addr);
+      expect(transport.sharedHosts, isEmpty);
+    });
+
+    test('a shared relay is dropped after two failed probes', () async {
+      final dead = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final addr = 'ws://127.0.0.1:${dead.port}/ws';
+      await dead.close(force: true);
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set(
+        'soty.relay.shared',
+        jsonEncode([
+          <String, Object>{
+            'addr': addr,
+            'edPubKey': 'd' * 64,
+            'source': 'c' * 64,
+            'receivedAt': now,
+            'failures': 0,
+          },
+        ]),
+      );
+
+      final transport = await makeTransport(
+        allowPrivateShared: true,
+        reconnectBase: const Duration(milliseconds: 20),
+      );
+      await _until(
+        () => transport.sharedHosts.isEmpty,
+        timeout: const Duration(seconds: 10),
+      );
     });
 
     test('relay mode is read from persisted settings on start', () async {

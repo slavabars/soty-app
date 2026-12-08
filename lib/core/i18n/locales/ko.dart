@@ -326,6 +326,8 @@ const Map<String, String> _ko = {
       '이전에 사용한 릴레이는 계속 사용할 수 있으며, 트래커에서 받은 새 릴레이는 무시됩니다.',
   'Private relay': '비공개 릴레이',
   'Only public wss:// relays can be shared.': '공용 wss:// 릴레이만 공유할 수 있습니다.',
+  'Relay sharing': '릴레이 공유',
+  'Share your public relays with people you talk to.': '대화 상대와 공용 릴레이를 공유합니다.',
   'Last verified {date}': '마지막 확인 {date}',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':
