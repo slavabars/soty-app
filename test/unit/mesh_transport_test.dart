@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dtm_app/core/crypto/envelope_crypto.dart';
 import 'package:dtm_app/core/crypto/keypair.dart';
+import 'package:dtm_app/core/host/relay_share.dart';
 import 'package:dtm_app/core/security_limits.dart';
 import 'package:dtm_app/core/sync/envelope_processor.dart' show maxRelayHops;
 import 'package:dtm_app/core/transport/mesh/mesh_transport.dart';
@@ -104,6 +105,79 @@ void main() {
 
   Future<void> start() =>
       transport.start(myEdPubKey: 'ed', myXPubKey: 'x', displayName: 'Me');
+
+  group('relay sharing', () {
+    const ed =
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    final relays = [
+      const SharedRelay(
+        addr: 'wss://relay.example/ws',
+        edPubKey: ed,
+        lastOkMs: 1,
+      ),
+    ];
+    late List<SharedRelay> received;
+    late String from;
+
+    Future<void> startSharing({bool enabled = true}) async {
+      received = const <SharedRelay>[];
+      transport.relayShareEnabled = () => enabled;
+      transport.relayShareSource = () => relays;
+      transport.onRelayList = (sender, list) {
+        from = sender;
+        received = list;
+      };
+      await start();
+    }
+
+    test('a new neighbour receives the shareable list once', () async {
+      await startSharing();
+      session.changeNode(
+        MeshNode(id: 'node-1', name: 'N', lastSeen: DateTime.now()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(session.sent, hasLength(1));
+      expect(session.sent.single, startsWith(meshRelayFramePrefix));
+
+      session.changeNode(
+        MeshNode(id: 'node-1', name: 'N', lastSeen: DateTime.now()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(session.sent, hasLength(1), reason: 'cooldown per neighbour');
+    });
+
+    test('sharing off sends nothing', () async {
+      await startSharing(enabled: false);
+      session.changeNode(
+        MeshNode(id: 'node-2', name: 'N', lastSeen: DateTime.now()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(session.sent, isEmpty);
+    });
+
+    test('a direct neighbour frame is accepted and never stored', () async {
+      await startSharing();
+      session.deliver(
+        messageFor(encodeMeshRelayFrame(relays), hopCount: 0),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(received, hasLength(1));
+      expect(from, 'sender');
+      expect(
+        sink.envelopes,
+        isEmpty,
+        reason: 'a control frame is not a message',
+      );
+
+      session.deliver(
+        messageFor(encodeMeshRelayFrame(relays), hopCount: 2),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(received, hasLength(1), reason: 'forwarded frames are dropped');
+    });
+  });
 
   group('send', () {
     test('is a no-op before start', () async {

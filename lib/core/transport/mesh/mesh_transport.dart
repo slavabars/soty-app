@@ -5,6 +5,7 @@ import 'package:flutter_mesh_network/flutter_mesh_network.dart';
 
 import '../../../models/envelope.dart';
 import '../../../models/peer.dart';
+import '../../host/relay_share.dart';
 import '../../security_limits.dart' as limits;
 import '../../sync/envelope_processor.dart' show maxRelayHops;
 import '../../util/capped_set.dart';
@@ -79,6 +80,13 @@ class MeshTransport implements Transport {
   StreamSubscription<MeshNode>? _nodeSub;
   final MeshPermissions _permissions;
   final Future<bool> Function(String id)? _isKnownPeer;
+
+  /// Relays this device may offer to a direct neighbour, and where received
+  /// ones go. Off unless the settings callback says otherwise.
+  List<SharedRelay> Function()? relayShareSource;
+  bool Function()? relayShareEnabled;
+  void Function(String senderId, List<SharedRelay> relays)? onRelayList;
+  final Map<String, DateTime> _relaySentTo = {};
 
   /// Transport addresses seen on the mesh, newest last. Bounded: a hostile or
   /// busy environment must not grow this without limit.
@@ -208,6 +216,11 @@ class MeshTransport implements Transport {
     // Reject oversized payloads before JSON parsing (H2/H4 in the audit).
     if (msg.payload.length > limits.maxFrameBytes) return;
 
+    if (msg.payload.startsWith(meshRelayFramePrefix)) {
+      _onRelayFrame(msg);
+      return;
+    }
+
     Envelope? envelope;
     try {
       envelope = Envelope.decode(msg.payload);
@@ -235,6 +248,42 @@ class MeshTransport implements Transport {
   void _onNodeChanged(MeshNode node) {
     _nodeIds.add(node.id);
     unawaited(_publishNode(node));
+    unawaited(_maybeShareRelays(node.id));
+  }
+
+  /// A control frame is never stored, never relayed by us and accepted only
+  /// from a direct neighbour (the library may forward, so hops are checked).
+  void _onRelayFrame(MeshMessage msg) {
+    if (relayShareEnabled?.call() != true) return;
+    final List<SharedRelay> relays;
+    try {
+      relays = decodeMeshRelayFrame(msg.payload, hops: msg.hopCount);
+    } on FormatException {
+      return;
+    }
+    if (relays.isEmpty) return;
+    onRelayList?.call(msg.senderId, relays);
+  }
+
+  Future<void> _maybeShareRelays(String nodeId) async {
+    if (relayShareEnabled?.call() != true) return;
+    final source = relayShareSource?.call() ?? const <SharedRelay>[];
+    final relays = source
+        .where((relay) => relay.isShareable)
+        .take(limits.maxSharedRelays)
+        .toList(growable: false);
+    if (relays.isEmpty) return;
+    final now = DateTime.now();
+    final last = _relaySentTo[nodeId];
+    if (last != null && now.difference(last) < limits.relayShareCooldown) {
+      return;
+    }
+    _relaySentTo[nodeId] = now;
+    try {
+      await _session.sendText(encodeMeshRelayFrame(relays));
+    } catch (_) {
+      // Best-effort, like every other mesh send.
+    }
   }
 
   /// A mesh node id is a transport address — a MAC on some radios — and only

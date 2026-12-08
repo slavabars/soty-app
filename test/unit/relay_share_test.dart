@@ -89,6 +89,42 @@ void main() {
     );
   });
 
+  test('a mesh frame round-trips and refuses a forwarded copy', () {
+    final relays = [relay('wss://relay.example/ws')];
+    final frame = encodeMeshRelayFrame(relays);
+
+    final decoded = decodeMeshRelayFrame(frame, hops: 1);
+    expect(decoded.single.addr, 'wss://relay.example/ws');
+    expect(
+      () => decodeMeshRelayFrame(frame, hops: 2),
+      throwsFormatException,
+      reason: 'a relay frame is direct-neighbour only',
+    );
+    expect(
+      () => decodeMeshRelayFrame('nope', hops: 0),
+      throwsFormatException,
+    );
+  });
+
+  test('a mesh frame rejects private entries and oversize lists', () {
+    final frame = encodeMeshRelayFrame([relay('wss://relay.example/ws')]);
+    expect(
+      () => decodeMeshRelayFrame(
+        'SR1 [{"addr":"ws://192.168.1.2:3100/ws","ed":"$ed"}]',
+        hops: 0,
+      ),
+      throwsFormatException,
+    );
+    final tooLong = encodeMeshRelayFrame([
+      for (var i = 0; i < 9; i++) relay('wss://relay$i.example/ws'),
+    ]);
+    expect(
+      () => decodeMeshRelayFrame(tooLong, hops: 0),
+      throwsFormatException,
+    );
+    expect(frame, startsWith(meshRelayFramePrefix));
+  });
+
   test('broken JSON is rejected', () {
     expect(() => RelayListMessage.decode('not json'), throwsFormatException);
     expect(() => RelayListMessage.decode('[]'), throwsFormatException);

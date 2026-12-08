@@ -684,8 +684,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         retiredHosts: _retiredRelayHosts,
       );
       _hostTransport = host;
-      p2p.relayShareEnabled = () => _prefs.relayShare;
-      p2p.relayShareSource = () {
+      List<SharedRelay> shareableRelays() {
         final current = _hostTransport;
         if (current == null) return const <SharedRelay>[];
         return [
@@ -698,10 +697,19 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
                     current.usedAt(endpoint.addr)?.millisecondsSinceEpoch ?? 0,
               ),
         ];
-      };
-      p2p.onRelayList = (fromX, relays) => unawaited(
-        _hostTransport?.importSharedRelays(fromX, relays) ??
-            Future<int>.value(0),
+      }
+
+      Future<void> importRelays(String from, List<SharedRelay> relays) async {
+        await _hostTransport?.importSharedRelays(from, relays);
+      }
+
+      p2p.relayShareEnabled = () => _prefs.relayShare;
+      p2p.relayShareSource = shareableRelays;
+      p2p.onRelayList = importRelays;
+      mesh.relayShareEnabled = () => _prefs.relayShare;
+      mesh.relayShareSource = shareableRelays;
+      mesh.onRelayList = (sender, relays) => unawaited(
+        importRelays(sender, relays),
       );
       _lanWatcher = LanRelayWatcher(
         host: host,

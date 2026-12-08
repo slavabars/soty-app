@@ -114,6 +114,54 @@ class RelayListMessage {
   }
 }
 
+/// Prefix of a relay-list control frame carried by the mesh. The frame is
+/// never an envelope, is never stored and is accepted only from a direct
+/// neighbour.
+const String meshRelayFramePrefix = 'SR1 ';
+
+String encodeMeshRelayFrame(List<SharedRelay> relays) =>
+    meshRelayFramePrefix +
+    jsonEncode(relays.map((relay) => relay.toJson()).toList(growable: false));
+
+/// Parses a mesh relay frame. Throws [FormatException] for anything that a
+/// direct neighbour could not legitimately have sent: a frame that hopped,
+/// an oversized or malformed body, or an entry that is not shareable.
+List<SharedRelay> decodeMeshRelayFrame(
+  String payload, {
+  required int hops,
+}) {
+  if (hops > 1) {
+    throw const FormatException('relay frame was forwarded');
+  }
+  if (!payload.startsWith(meshRelayFramePrefix)) {
+    throw const FormatException('not a relay frame');
+  }
+  final body = payload.substring(meshRelayFramePrefix.length);
+  if (body.length > maxFrameBytes) {
+    throw const FormatException('relay frame is oversized');
+  }
+  final dynamic decoded;
+  try {
+    decoded = jsonDecode(body);
+  } on FormatException {
+    throw const FormatException('relay frame is not JSON');
+  }
+  if (decoded is! List) {
+    throw const FormatException('relay frame is not a list');
+  }
+  if (decoded.length > maxSharedRelays) {
+    throw const FormatException('relay frame is too long');
+  }
+  final out = <SharedRelay>[];
+  for (final item in decoded) {
+    if (item is! Map) {
+      throw const FormatException('relay entry is not an object');
+    }
+    out.add(SharedRelay.fromJson(item.cast<String, dynamic>()));
+  }
+  return out;
+}
+
 /// Signs [payload] with the device Ed25519 seed. Only the signature is
 /// returned; the recipient already knows the public key from identify.
 Future<String> signRelayShare(List<int> payload, String edSeedHex) async {
