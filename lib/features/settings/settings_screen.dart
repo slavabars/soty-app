@@ -1869,7 +1869,12 @@ class _RelayModeDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(RelayMode.manual),
           child: ListTile(
             title: Text(tr('Only configured relays')),
-            subtitle: Text(tr('Never use relays learned from trackers.')),
+            subtitle: Text(
+              tr(
+                'Relays you used before stay available; new tracker '
+                'relays are ignored.',
+              ),
+            ),
             trailing: current == RelayMode.manual
                 ? const Icon(Icons.check)
                 : null,

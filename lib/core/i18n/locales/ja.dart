@@ -318,8 +318,8 @@ const Map<String, String> _ja = {
   'Relay failover': 'リレーのフェイルオーバー',
   'Only configured relays': '設定済みのリレーのみ',
   'Automatic fallback': '自動フォールバック',
-  'Never use relays learned from trackers.':
-      'トラッカーから学習したリレーは使いません。',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      '以前に使用したリレーは引き続き利用できます。トラッカーから届く新しいリレーは無視されます。',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':
       '設定済みのリレーに届かないとき、ホストから学習したリレーを使います。',

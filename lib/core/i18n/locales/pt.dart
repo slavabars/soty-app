@@ -329,8 +329,9 @@ const Map<String, String> _pt = {
   'Relay failover': 'Comutação de retransmissores',
   'Only configured relays': 'Somente retransmissores configurados',
   'Automatic fallback': 'Substituição automática',
-  'Never use relays learned from trackers.':
-      'Nunca use retransmissores aprendidos de rastreadores.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'Os relés que você já usou continuam disponíveis; novos '
+      'relés de rastreadores são ignorados.',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'Use retransmissores aprendidos de hosts quando os '

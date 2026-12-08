@@ -327,8 +327,9 @@ const Map<String, String> _id = {
   'Relay failover': 'Pengalihan relay',
   'Only configured relays': 'Hanya relay yang dikonfigurasi',
   'Automatic fallback': 'Cadangan otomatis',
-  'Never use relays learned from trackers.':
-      'Jangan gunakan relay yang dipelajari dari pelacak.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'Relai yang pernah Anda gunakan tetap tersedia; relai baru '
+      'dari pelacak diabaikan.',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'Gunakan relay dari host bila yang dikonfigurasi tidak '

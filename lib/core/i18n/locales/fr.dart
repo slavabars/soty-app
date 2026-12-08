@@ -331,8 +331,9 @@ const Map<String, String> _fr = {
   'Relay failover': 'Bascule des relais',
   'Only configured relays': 'Relais configurés uniquement',
   'Automatic fallback': 'Bascule automatique',
-  'Never use relays learned from trackers.':
-      'Ne jamais utiliser les relais appris des trackers.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'Les relais que vous avez déjà utilisés restent disponibles '
+      '; les nouveaux relais des traceurs sont ignorés.',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'Utiliser les relais appris des hôtes si ceux configurés '

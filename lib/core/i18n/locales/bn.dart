@@ -322,8 +322,9 @@ const Map<String, String> _bn = {
   'Relay failover': 'রিলে ফেইলওভার',
   'Only configured relays': 'শুধুমাত্র কনফিগার করা রিলে',
   'Automatic fallback': 'স্বয়ংক্রিয় বিকল্প',
-  'Never use relays learned from trackers.':
-      'ট্র্যাকার থেকে শেখা রিলে কখনও ব্যবহার করবেন না।',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'আপনি আগে ব্যবহার করা রিলে ব্যবহারযোগ্য থাকে; ট্র্যাকার থেকে '
+      'পাওয়া নতুন রিলে উপেক্ষা করা হয়।',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'কনফিগার করা রিলে অপ্রাপ্ত হলে হোস্ট থেকে শেখা রিলে '

@@ -316,8 +316,8 @@ const Map<String, String> _th = {
   'Relay failover': 'การสลับรีเลย์',
   'Only configured relays': 'เฉพาะรีเลย์ที่ตั้งค่าไว้',
   'Automatic fallback': 'สลับอัตโนมัติ',
-  'Never use relays learned from trackers.':
-      'ไม่ใช้รีเลย์ที่เรียนรู้จากแทร็กเกอร์',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'รีเลย์ที่คุณเคยใช้จะยังคงใช้งานได้ รีเลย์ใหม่จากตัวติดตามจะถูกเพิกเฉย',
   'Use relays learned from hosts when the configured ones '
   'are unreachable.':
       'ใช้รีเลย์ที่เรียนรู้จากโฮสต์เมื่อติดต่อรีเลย์ที่ตั้งค่าไว้ไม่ได้',

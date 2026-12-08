@@ -7,7 +7,12 @@ import 'package:dtm_app/core/crypto/handshake.dart';
 import 'package:dtm_app/core/crypto/keypair.dart';
 import 'package:dtm_app/core/host/host_link.dart';
 import 'package:dtm_app/core/security_limits.dart'
-    show hostPoolMaxFailures, maxFrameBytes, trackerStopPeerListCount;
+    show
+        hostPoolMaxFailures,
+        maxFrameBytes,
+        maxHosts,
+        maxRememberedRelays,
+        trackerStopPeerListCount;
 import 'package:dtm_app/core/storage/database.dart';
 import 'package:dtm_app/core/storage/message_dao.dart';
 import 'package:dtm_app/core/storage/settings_dao.dart';
@@ -53,6 +58,7 @@ Future<HostTransport> makeTransport({
     int? maxHostFailures,
     bool allowLoopbackHosts = true,
     Duration presenceRefresh = const Duration(seconds: 30),
+    Future<WebSocket> Function(String, Duration)? webSocketConnector,
   }) async {
     final transport = HostTransport(
       settings: settings,
@@ -65,6 +71,7 @@ Future<HostTransport> makeTransport({
       maxHostFailures: maxHostFailures ?? hostPoolMaxFailures,
       allowLoopbackHosts: allowLoopbackHosts,
       presenceRefresh: presenceRefresh,
+      webSocketConnector: webSocketConnector,
     );
     transport.setEnvelopeSink(sink);
     await transport.start(
@@ -586,8 +593,64 @@ Future<HostTransport> makeTransport({
       ]);
     });
 
-    test('switching to manual drains learned hosts; back to auto redials',
+    test('a remembered tracker relay waits until the configured relay fails',
         () async {
+      final signer = await DtmKeyPair.generate();
+      final pub = await signer.ed25519PublicKeyHex;
+      final second = _FakeHost(identityHex: pub, signer: signer);
+      await second.start();
+      addTearDown(second.stop);
+      final secondEndpoint = HostEndpoint(
+        addr: 'ws://127.0.0.1:${second.port}/ws',
+        edPubKey: pub,
+      );
+      final fakeEndpoint = HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws');
+      fake.hostListReply = [secondEndpoint];
+
+      final transport = await makeTransport(
+        reconnectBase: const Duration(milliseconds: 20),
+      );
+      await transport.setRelayMode(RelayMode.auto);
+      await transport.addHost(fakeEndpoint);
+      await _until(() => second.subscriptions >= 1);
+      await _until(() => transport.usedHosts.length == 1);
+      expect(transport.connectedHosts, hasLength(2));
+
+      // Manual mode is a fallback: with the configured relay healthy the
+      // remembered tracker relay is dropped, but stays visible and known.
+      await transport.setRelayMode(RelayMode.manual);
+      await _until(() => transport.connectedHosts.length == 1);
+      expect(transport.visibleHosts, hasLength(2));
+      final learned =
+          jsonDecode((await settings.get('soty.learnedHosts'))!) as List;
+      expect(learned, contains(secondEndpoint.addr));
+
+      // The primary dies: the remembered relay is dialled.
+      await fake.dropAll();
+      await fake.stop();
+      await _until(() => second.subscriptions >= 2);
+      expect(
+        transport.connectedHosts.map((h) => h.addr),
+        contains(secondEndpoint.addr),
+      );
+    });
+
+    test('an unpinned session is never remembered', () async {
+      final unsigned = _FakeHost(identityHex: identityHex);
+      await unsigned.start();
+      addTearDown(unsigned.stop);
+
+      final transport = await makeTransport();
+      await transport.addHost(
+        HostEndpoint(addr: 'ws://127.0.0.1:${unsigned.port}/ws'),
+      );
+      await _until(() => unsigned.subscriptions >= 1);
+      expect(transport.usedHosts, isEmpty);
+    });
+
+    test(
+        'manual drains a learned relay that never carried traffic and auto '
+        'redials it', () async {
       final second = _FakeHost(identityHex: identityHex);
       await second.start();
       addTearDown(second.stop);
@@ -603,15 +666,200 @@ Future<HostTransport> makeTransport({
         HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
       );
       await _until(() => second.subscriptions >= 1);
-      expect(transport.connectedHosts, hasLength(2));
+      // Unpinned: it completes a session but is never remembered.
+      expect(transport.usedHosts, isEmpty);
 
       await transport.setRelayMode(RelayMode.manual);
       await _until(() => transport.connectedHosts.length == 1);
-      expect(transport.hosts, hasLength(2));
       expect(transport.visibleHosts, hasLength(1));
 
       await transport.setRelayMode(RelayMode.auto);
       await _until(() => transport.connectedHosts.length == 2);
+    });
+
+    test('a learned relay that never carried traffic stays off in manual',
+        () async {
+      final second = _FakeHost(identityHex: identityHex);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set(
+        'soty.hosts',
+        jsonEncode([HostEndpoint(addr: addr).toJson()]),
+      );
+      await settings.set('soty.learnedHosts', jsonEncode([addr]));
+
+      final transport = await makeTransport();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(second.subscriptions, 0);
+      expect(transport.connectedHosts, isEmpty);
+    });
+
+    test('connecting a learned relay explicitly dials it in manual mode',
+        () async {
+      final second = _FakeHost(identityHex: identityHex);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set(
+        'soty.hosts',
+        jsonEncode([HostEndpoint(addr: addr).toJson()]),
+      );
+      await settings.set('soty.learnedHosts', jsonEncode([addr]));
+
+      final transport = await makeTransport();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(second.subscriptions, 0);
+
+      await transport.addHost(HostEndpoint(addr: addr));
+      await _until(() => second.subscriptions >= 1);
+    });
+
+    test('connecting a learned relay missing from the pool drops the mark',
+        () async {
+      final second = _FakeHost(identityHex: identityHex);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set('soty.learnedHosts', jsonEncode([addr]));
+
+      final transport = await makeTransport();
+      await transport.addHost(HostEndpoint(addr: addr));
+      await _until(() => second.subscriptions >= 1);
+      final learned =
+          jsonDecode((await settings.get('soty.learnedHosts'))!) as List;
+      expect(learned, isNot(contains(addr)));
+    });
+
+    test('a session is remembered across a restart and dialled in manual',
+        () async {
+      final signer = await DtmKeyPair.generate();
+      final pub = await signer.ed25519PublicKeyHex;
+      final second = _FakeHost(identityHex: pub, signer: signer);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+
+      final first = await makeTransport();
+      await first.addHost(HostEndpoint(addr: addr, edPubKey: pub));
+      await _until(() => second.subscriptions >= 1);
+      await _until(() => first.usedHosts.length == 1);
+      await first.stop();
+
+      // A later start knows the address only as a relay this device used:
+      // the tracker marked it learned and the configured list is empty.
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set('soty.hosts', jsonEncode(const <Object>[]));
+      await settings.set('soty.learnedHosts', jsonEncode([addr]));
+
+      final restarted = await makeTransport();
+      expect(restarted.relayMode, RelayMode.manual);
+      await _until(() => second.subscriptions >= 2);
+      expect(
+        restarted.connectedHosts.map((h) => h.addr),
+        contains(addr),
+      );
+    });
+
+    test('removing a remembered relay clears the memory', () async {
+      final signer = await DtmKeyPair.generate();
+      final pub = await signer.ed25519PublicKeyHex;
+      final second = _FakeHost(identityHex: pub, signer: signer);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+
+      final transport = await makeTransport();
+      await transport.addHost(HostEndpoint(addr: addr, edPubKey: pub));
+      await _until(() => transport.usedHosts.length == 1);
+
+      await transport.removeHost(addr);
+      expect(transport.usedHosts, isEmpty);
+      final stored = (await settings.get('soty.relay.used')) ?? '[]';
+      expect(jsonDecode(stored), isEmpty);
+    });
+
+    test('a relay that fails the pin check is never remembered', () async {
+      final second = _FakeHost(identityHex: identityHex);
+      await second.start();
+      addTearDown(second.stop);
+      final addr = 'ws://127.0.0.1:${second.port}/ws';
+      await settings.set('soty.relayMode', 'auto');
+      await settings.set(
+        'soty.hosts',
+        jsonEncode([
+          HostEndpoint(addr: addr, edPubKey: List.filled(64, 'a').join())
+              .toJson(),
+        ]),
+      );
+      await settings.set('soty.learnedHosts', jsonEncode([addr]));
+
+      final transport = await makeTransport();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(second.subscriptions, 0);
+      expect(transport.connectedHosts, isEmpty);
+      expect(transport.usedHosts, isEmpty);
+      final learned =
+          jsonDecode((await settings.get('soty.learnedHosts'))!) as List;
+      expect(learned, contains(addr));
+    });
+
+    test('hostile relay memory is dropped and capped', () async {
+      final valid = <Object>[
+        for (var i = 0; i < 40; i++)
+          <String, Object>{
+            'addr': 'wss://relay$i.example/ws',
+            'edPubKey': List.filled(64, 'b').join(),
+            'lastOkMs': i,
+          },
+        'not-an-object',
+        <String, Object>{
+          'addr': 'ftp://nope/ws',
+          'edPubKey': '',
+          'lastOkMs': 1,
+        },
+        <String, Object>{
+          'addr': 'wss://shortkey.example/ws',
+          'edPubKey': 'zz',
+          'lastOkMs': 1,
+        },
+        <String, Object>{
+          'addr': 'wss://unpinned.example/ws',
+          'edPubKey': '',
+          'lastOkMs': 1,
+        },
+      ];
+      await settings.set('soty.relayMode', 'manual');
+      await settings.set('soty.relay.used', jsonEncode(valid));
+
+      var dials = 0;
+      final transport = await makeTransport(
+        webSocketConnector: (url, interval) async {
+          dials++;
+          throw const WebSocketException('refused');
+        },
+      );
+      expect(
+        transport.usedHosts.length,
+        lessThanOrEqualTo(maxRememberedRelays),
+      );
+      expect(
+        transport.usedHosts.map((h) => h.addr),
+        isNot(contains('ftp://nope/ws')),
+      );
+      expect(
+        transport.usedHosts.map((h) => h.addr),
+        isNot(contains('wss://unpinned.example/ws')),
+      );
+      expect(transport.hosts.length, lessThanOrEqualTo(maxHosts));
+      // Freshest records win: the oldest ones are trimmed, not the newest.
+      final kept = transport.usedHosts.map((h) => h.addr).toSet();
+      expect(kept.every((addr) => addr.contains('relay')), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(dials, greaterThanOrEqualTo(1));
     });
 
     test('relay mode is read from persisted settings on start', () async {

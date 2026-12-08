@@ -318,8 +318,9 @@ const Map<String, String> _ar = {
   'Relay failover': 'تبديل المرحلات',
   'Only configured relays': 'المرحلات المكوّنة فقط',
   'Automatic fallback': 'تبديل تلقائي',
-  'Never use relays learned from trackers.':
-      'لا تستخدم أبدًا مرحلات تُتعلم من المتعقبات.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'تبقى المرحّلات التي استخدمتها سابقًا متاحة، وتُهمَل '
+      'المرحّلات الجديدة القادمة من المتعقّبات.',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'استخدم مرحلات تُتعلم من المضيفين عندما تكون المرحلات '

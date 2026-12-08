@@ -322,8 +322,9 @@ const Map<String, String> _vi = {
   'Relay failover': 'Chuyển đổi máy chủ relay',
   'Only configured relays': 'Chỉ máy chủ relay đã cấu hình',
   'Automatic fallback': 'Tự động dự phòng',
-  'Never use relays learned from trackers.':
-      'Không dùng máy chủ relay học được từ trình theo dõi.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'Các relay bạn đã dùng trước đây vẫn khả dụng; relay mới từ '
+      'trình theo dõi sẽ bị bỏ qua.',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Dùng máy chủ relay học được từ máy chủ khác khi máy chủ đã cấu hình '
       'không truy cập được.',

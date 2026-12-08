@@ -323,8 +323,9 @@ const Map<String, String> _hi = {
   'Relay failover': 'रिले फेलओवर',
   'Only configured relays': 'केवल कॉन्फ़िगर किए रिले',
   'Automatic fallback': 'स्वचालित रिज़र्व',
-  'Never use relays learned from trackers.':
-      'ट्रैकर से सीखे रिले कभी उपयोग न करें।',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'आपके द्वारा पहले उपयोग किए गए रिले उपलब्ध रहते हैं; ट्रैकर '
+      'से मिले नए रिले नहीं जोड़े जाते।',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'कॉन्फ़िगर किए रिले उपलब्ध न होने पर होस्ट से सीखे रिले उपयोग करें।',

@@ -111,8 +111,9 @@ const int biometricResumeLockGraceMs = 2000;
 /// Maximum number of relay hosts a client subscribes to at once.
 const int maxHosts = 8;
 
-/// How many removed or declined relay addresses a device remembers, so the
-/// local lists cannot grow without bound under hostile deep links.
+/// How many removed, declined or previously used relay addresses a device
+/// remembers, so the local lists cannot grow without bound under hostile
+/// deep links or a hostile tracker.
 const int maxRememberedRelays = 32;
 
 /// Cap on subscription keys per host connection (a client subscribes with

@@ -20,6 +20,14 @@ const Duration _ackTimeout = Duration(seconds: 5);
 const Duration _reconnectBase = Duration(seconds: 2);
 const Duration _reconnectMax = Duration(seconds: 60);
 
+/// A remembered relay's timestamp is refreshed at most this often, so a relay
+/// that reconnects in a loop cannot rewrite the settings on every handshake.
+const Duration _usedRefresh = Duration(hours: 1);
+
+/// Upper bound on entries read from the persisted used list, so a malformed
+/// or hostile value cannot allocate an unbounded array before it is capped.
+const int _maxUsedScan = 512;
+
 /// Protocol-level WebSocket ping interval. Keeps NAT/midbox sockets from going
 /// idle-stale and turns silent relay drop into an exception the reconnect
 /// backoff can act on within one interval.
@@ -33,6 +41,12 @@ const String removedHostsKey = 'soty.relay.removed';
 
 /// Relay invitations the user declined (a deep link or a LAN suggestion).
 const String declinedHostsKey = 'soty.relay.declined';
+
+/// Relays that completed a verified handshake and a subscription. Kept
+/// separately from configured and tracker-learned addresses so a blocked
+/// primary relay never leaves the device without an address it has already
+/// used successfully.
+const String usedHostsKey = 'soty.relay.used';
 
 /// Settings key holding the relay failover mode.
 const String relayModeSettingsKey = 'soty.relayMode';
@@ -113,6 +127,14 @@ class HostTransport implements Transport {
   /// endpoint is kept so the relay manager can reconnect with its pinned key.
   final Map<String, HostEndpoint> _removed = <String, HostEndpoint>{};
   final Map<String, HostEndpoint> _declined = <String, HostEndpoint>{};
+
+  /// Relays this device has actually worked with, keyed by address, with the
+  /// moment of the last verified session. Unlike [_learnedAddrs] they stay
+  /// dialable in [RelayMode.manual], which is what keeps other relays in
+  /// reach when the configured primary is blocked.
+  final Map<String, HostEndpoint> _used = <String, HostEndpoint>{};
+  final Map<String, int> _usedAt = <String, int>{};
+  final Map<String, int> _usedPersistedAt = <String, int>{};
   final SendLedger _ledger = SendLedger();
   /// Tracker peers already imported, so the import counter counts each device
   /// once. Addresses are re-imported on every peer list: a peer that had only
@@ -226,15 +248,18 @@ class HostTransport implements Transport {
   List<HostEndpoint> get declinedHosts =>
       List.unmodifiable(_declined.values.toList(growable: false));
 
-  /// Hosts shown in settings: in [RelayMode.manual] learned hosts stay
-  /// remembered but never dialed, so only configured relays are visible.
+  /// Relays that have already carried a verified session. Unlike configured
+  /// relays they may still be marked as tracker-learned, but they stay
+  /// dialable in [RelayMode.manual] as a fallback.
+  List<HostEndpoint> get usedHosts =>
+      List.unmodifiable(_used.values.toList(growable: false));
+
+  /// Hosts shown in settings: in [RelayMode.manual] a relay is visible only
+  /// when it was configured or has already carried a session. Addresses a
+  /// tracker merely advertised stay remembered but are never dialled.
   List<HostEndpoint> get visibleHosts {
     return _hosts.values
-        .where(
-          (h) =>
-              _relayMode == RelayMode.auto ||
-              !_learnedAddrs.contains(h.addr),
-        )
+        .where(_isRelayActive)
         .toList(growable: false);
   }
 
@@ -245,9 +270,10 @@ class HostTransport implements Transport {
       orElse: () => RelayMode.manual,
     );
     final raw = await settings.get(_settingsKey);
-    if (raw == null || raw.isEmpty) return;
-    for (final endpoint in HostLink.decodeStoredList(raw)) {
-      _hosts.putIfAbsent(endpoint.addr, () => endpoint);
+    if (raw != null && raw.isNotEmpty) {
+      for (final endpoint in HostLink.decodeStoredList(raw)) {
+        _hosts.putIfAbsent(endpoint.addr, () => endpoint);
+      }
     }
     final learnedRaw = await settings.get(_learnedKey);
     if (learnedRaw != null && learnedRaw.isNotEmpty) {
@@ -267,6 +293,31 @@ class HostTransport implements Transport {
       for (final endpoint in HostLink.decodeStoredList(declinedRaw)) {
         _declined.putIfAbsent(endpoint.addr, () => endpoint);
       }
+    }
+    final usedRaw = await settings.get(usedHostsKey);
+    if (usedRaw != null && usedRaw.isNotEmpty) {
+      var dropped = false;
+      final decoded = _decodeUsed(usedRaw)
+        ..sort((a, b) => b.lastOkMs.compareTo(a.lastOkMs));
+      for (final entry in decoded.take(maxRememberedRelays)) {
+        final endpoint = entry.endpoint;
+        // Only pinned relays are ever remembered; a record without a key can
+        // only come from an older build or a hand-edited database.
+        if ((endpoint.edPubKey?.isNotEmpty ?? false) == false) {
+          dropped = true;
+          continue;
+        }
+        if (_removed.containsKey(endpoint.addr) ||
+            _declined.containsKey(endpoint.addr)) {
+          dropped = true;
+          continue;
+        }
+        _used[endpoint.addr] = endpoint;
+        _usedAt[endpoint.addr] = entry.lastOkMs;
+        _usedPersistedAt[endpoint.addr] = entry.lastOkMs;
+        _hosts.putIfAbsent(endpoint.addr, () => endpoint);
+      }
+      if (dropped) await _persistUsed();
     }
   }
 
@@ -303,11 +354,115 @@ class HostTransport implements Transport {
     return decoded.whereType<String>().toList(growable: false);
   }
 
+  Future<void> _persistUsed() async {
+    await settings.set(
+      usedHostsKey,
+      jsonEncode([
+        for (final endpoint in _used.values)
+          <String, dynamic>{
+            ...endpoint.toJson(),
+            'lastOkMs': _usedAt[endpoint.addr] ?? 0,
+          },
+      ]),
+    );
+  }
+
+  static List<_UsedRelay> _decodeUsed(String raw) {
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return const <_UsedRelay>[];
+    }
+    if (decoded is! List) return const <_UsedRelay>[];
+    final out = <_UsedRelay>[];
+    var scanned = 0;
+    for (final item in decoded) {
+      if (++scanned > _maxUsedScan) break;
+      if (item is! Map) continue;
+      try {
+        final endpoint =
+            HostEndpoint.fromJson(item.cast<String, dynamic>());
+        final at = item['lastOkMs'];
+        out.add(
+          _UsedRelay(
+            endpoint: endpoint,
+            lastOkMs: at is int ? at : 0,
+          ),
+        );
+      } on FormatException {
+        continue;
+      } on TypeError {
+        continue;
+      }
+    }
+    return out;
+  }
+
   Future<void> _persist() async {
     final payload = jsonEncode(
       _hosts.values.map((h) => h.toJson()).toList(growable: false),
     );
     await settings.set(_settingsKey, payload);
+  }
+
+  /// A relay that completed a verified handshake and a subscription has
+  /// earned a place in the pool: it is remembered as used and, unlike an
+  /// address a tracker merely advertised, stays dialable in
+  /// [RelayMode.manual]. That is what keeps other relays reachable after the
+  /// configured primary is blocked.
+  ///
+  /// Only a pinned endpoint whose WELCOME carried a valid proof is recorded,
+  /// so a tracker cannot plant an unauthenticated address that survives
+  /// restarts. The `learned` marker is kept: the relay manager still shows
+  /// where the address came from, and [RelayMode.manual] keeps dialling it
+  /// only because it has already carried traffic.
+  Future<void> _rememberUsed(_HostConnection conn) async {
+    final endpoint = conn.endpoint;
+    final addr = endpoint.addr;
+    if (conn.closing ||
+        _removed.containsKey(addr) ||
+        _declined.containsKey(addr)) {
+      return;
+    }
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final persisted = _usedPersistedAt[addr];
+    final isNew = !_used.containsKey(addr);
+    final stale = persisted == null ||
+        now - persisted >= _usedRefresh.inMilliseconds;
+    _used[addr] = endpoint;
+    _usedAt[addr] = now;
+    final evicted = _evictOldestUsed();
+    if (!isNew && !stale && !evicted) return;
+    try {
+      await _persistUsed();
+      _usedPersistedAt[addr] = now;
+    } catch (error) {
+      debugPrint('[host] could not persist used relays: $error');
+    }
+  }
+
+  /// Keeps the remembered list bounded, dropping the least recently used
+  /// address. Returns whether anything was removed.
+  bool _evictOldestUsed() {
+    var removed = false;
+    while (_used.length > maxRememberedRelays) {
+      String? oldest;
+      var oldestAt = 1 << 62;
+      for (final addr in _used.keys) {
+        final at = _usedAt[addr] ?? 0;
+        if (at <= oldestAt) {
+          oldest = addr;
+          oldestAt = at;
+        }
+      }
+      if (oldest == null) break;
+      _used.remove(oldest);
+      _usedAt.remove(oldest);
+      _usedPersistedAt.remove(oldest);
+      removed = true;
+    }
+    return removed;
   }
 
   @override
@@ -328,9 +483,12 @@ class HostTransport implements Transport {
     // list, so a relay that moved would otherwise never be added. Retired
     // addresses are dropped in the same pass.
     var changed = false;
+    var usedChanged = false;
     for (final addr in retiredHosts) {
       if (_hosts.remove(addr) != null) changed = true;
       if (_learnedAddrs.remove(addr)) changed = true;
+      if (_used.remove(addr) != null) usedChanged = true;
+      if (_usedAt.remove(addr) != null) usedChanged = true;
     }
     final seed = bootstrapHost;
     if (seed != null &&
@@ -343,14 +501,82 @@ class HostTransport implements Transport {
       await _persist();
       await _persistLearned();
     }
-    if (_hosts.length > maxHosts) {
-      final excess = _hosts.length - maxHosts;
-      for (final addr in _hosts.keys.take(excess).toList(growable: false)) {
-        _hosts.remove(addr);
-      }
-      await _persist();
-    }
+    if (usedChanged) await _persistUsed();
+    await _trimPool();
+    final manual = _relayMode == RelayMode.manual;
+    final hasConfigured =
+        _hosts.keys.any((addr) => !_learnedAddrs.contains(addr));
     for (final endpoint in _hosts.values) {
+      // In manual mode a remembered tracker relay is a fallback: it is
+      // dialled when the configured relays fail, not alongside them.
+      final fallbackOnly = manual &&
+          hasConfigured &&
+          _used.containsKey(endpoint.addr) &&
+          _learnedAddrs.contains(endpoint.addr);
+      if (fallbackOnly) continue;
+      unawaited(_ensureConnected(endpoint));
+    }
+  }
+
+  /// Caps the pool at [maxHosts]. Tracker addresses that never carried
+  /// traffic go first, then the oldest remembered relays, then relays the
+  /// user configured. Remembered addresses dropped here are forgotten too, so
+  /// a trimmed address is not resurrected on the next start.
+  Future<void> _trimPool() async {
+    if (_hosts.length <= maxHosts) return;
+    final learnedOnly = _hosts.keys
+        .where(
+          (addr) =>
+              _learnedAddrs.contains(addr) && !_used.containsKey(addr),
+        )
+        .toList(growable: false);
+    final usedFirst = _hosts.keys
+        .where((addr) => _used.containsKey(addr))
+        .toList(growable: false)
+      ..sort(
+        (a, b) => (_usedAt[a] ?? 0).compareTo(_usedAt[b] ?? 0),
+      );
+    final configured = _hosts.keys
+        .where(
+          (addr) =>
+              !_learnedAddrs.contains(addr) && !_used.containsKey(addr),
+        )
+        .toList(growable: false);
+    var excess = _hosts.length - maxHosts;
+    var usedChanged = false;
+    for (final addr in [...learnedOnly, ...usedFirst, ...configured]) {
+      if (excess <= 0) break;
+      if (_hosts.remove(addr) == null) continue;
+      if (_used.remove(addr) != null) {
+        _usedAt.remove(addr);
+        _usedPersistedAt.remove(addr);
+        usedChanged = true;
+      }
+      excess--;
+    }
+    await _persist();
+    if (usedChanged) await _persistUsed();
+  }
+
+  /// Whether at least one relay the user configured is connected. Tracker
+  /// addresses are not counted: in manual mode they are only a fallback.
+  bool _hasConnectedConfigured() {
+    for (final endpoint in _hosts.values) {
+      if (_learnedAddrs.contains(endpoint.addr)) continue;
+      if (_conns[endpoint.addr]?.connected ?? false) return true;
+    }
+    return false;
+  }
+
+  /// Dials remembered relays when no configured relay is connected. A
+  /// connection that already exists (including one waiting out its backoff)
+  /// is left alone, so repeated failures cannot hammer it.
+  Future<void> _dialFallbacks() async {
+    if (_stopping || _relayMode != RelayMode.manual) return;
+    if (_hasConnectedConfigured()) return;
+    for (final endpoint in _hosts.values) {
+      if (!_used.containsKey(endpoint.addr)) continue;
+      if (_conns.containsKey(endpoint.addr)) continue;
       unawaited(_ensureConnected(endpoint));
     }
   }
@@ -359,7 +585,17 @@ class HostTransport implements Transport {
   /// connects. Returns `false` when the endpoint is malformed or the host
   /// count ceiling is already reached. An explicit add always clears the
   /// removed/declined marks: the user's latest choice wins.
-  Future<bool> addHost(HostEndpoint endpoint) async {
+  Future<bool> addHost(
+    HostEndpoint endpoint, {
+    bool userInitiated = true,
+  }) async {
+    // An explicit connect is a user decision: a relay that a tracker only
+    // advertised stops being "learned" and is dialled even in manual mode,
+    // including when a previous pool trim dropped it from `_hosts`. A relay
+    // the tracker itself is adding keeps the mark.
+    if (userInitiated && _learnedAddrs.remove(endpoint.addr)) {
+      await _persistLearned();
+    }
     if (_hosts.containsKey(endpoint.addr)) {
       await _clearRemembered(endpoint.addr);
       unawaited(_ensureConnected(endpoint));
@@ -409,8 +645,12 @@ class HostTransport implements Transport {
       _removed.putIfAbsent(addr, () => existing ?? HostEndpoint(addr: addr));
     }
     final hadLearned = _learnedAddrs.remove(addr);
+    final hadUsed = _used.remove(addr) != null;
+    final hadUsedAt = _usedAt.remove(addr) != null;
+    _usedPersistedAt.remove(addr);
     if (existed) await _persist();
     if (hadLearned) await _persistLearned();
+    if (hadUsed || hadUsedAt) await _persistUsed();
     if (remember) await _persistRemembered(removedHostsKey, _removed);
     if (!existed) return;
     final conn = _conns.remove(addr);
@@ -434,7 +674,11 @@ class HostTransport implements Transport {
     if (_relayMode == mode) return;
     _relayMode = mode;
     if (mode == RelayMode.manual) {
+      final keepFallback = !_hasConnectedConfigured();
       for (final addr in _learnedAddrs.toList(growable: false)) {
+        // A remembered relay stays connected only when no configured relay
+        // is up: it is the emergency path, not a second permanent socket.
+        if (_used.containsKey(addr) && keepFallback) continue;
         final conn = _conns.remove(addr);
         if (conn == null) continue;
         conn.closing = true;
@@ -447,6 +691,7 @@ class HostTransport implements Transport {
           if (!pending.isCompleted) pending.complete(false);
         }
       }
+      if (keepFallback) unawaited(_dialFallbacks());
       return;
     }
     for (final endpoint in _hosts.values) {
@@ -508,7 +753,10 @@ class HostTransport implements Transport {
     final candidates = _conns.values
         .where((c) => c.connected)
         .toList(growable: false);
-    if (candidates.isEmpty) return null;
+    if (candidates.isEmpty) {
+      unawaited(_dialFallbacks());
+      return null;
+    }
     // Publish to every connected relay at once: waiting for a dead host's ack
     // before trying the healthy one is exactly the 30-second stall we had.
     final answers = await Future.wait(
@@ -555,6 +803,7 @@ class HostTransport implements Transport {
 
   bool _isRelayActive(HostEndpoint endpoint) {
     if (_relayMode == RelayMode.auto) return true;
+    if (_used.containsKey(endpoint.addr)) return true;
     return !_learnedAddrs.contains(endpoint.addr);
   }
 
@@ -649,8 +898,12 @@ class HostTransport implements Transport {
   /// otherwise manually added hosts keep retrying.
   void _noteFailure(_HostConnection conn) {
     conn.failures++;
+    if (!_learnedAddrs.contains(conn.endpoint.addr)) {
+      unawaited(_dialFallbacks());
+    }
     if (conn.failures < maxHostFailures) return;
     if (!_learnedAddrs.contains(conn.endpoint.addr)) return;
+    if (_used.containsKey(conn.endpoint.addr)) return;
     debugPrint('[host] evict unresponsive learned host ${conn.endpoint.addr}');
     unawaited(removeHost(conn.endpoint.addr, remember: false));
   }
@@ -862,7 +1115,7 @@ class HostTransport implements Transport {
         debugPrint('[host] refused unsafe learned endpoint: ${endpoint.addr}');
         continue;
       }
-      final ok = await addHost(endpoint);
+      final ok = await addHost(endpoint, userInitiated: false);
       if (!ok) continue;
       _learnedAddrs.add(endpoint.addr);
       await _persistLearned();
@@ -931,6 +1184,10 @@ class HostTransport implements Transport {
     );
     conn.connected = true;
     conn.failures = 0;
+    if (conn.pinnedOk == true &&
+        (conn.endpoint.edPubKey?.isNotEmpty ?? false)) {
+      unawaited(_rememberUsed(conn));
+    }
     _maybeRequestDiscovery(conn, ws);
   }
 
@@ -940,6 +1197,13 @@ class HostTransport implements Transport {
       await ws.close();
     }
   }
+}
+
+class _UsedRelay {
+  final HostEndpoint endpoint;
+  final int lastOkMs;
+
+  const _UsedRelay({required this.endpoint, required this.lastOkMs});
 }
 
 class _HostConnection {

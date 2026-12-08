@@ -319,8 +319,9 @@ const Map<String, String> _tr = {
   'Relay failover': 'Relay yedeklemesi',
   'Only configured relays': 'Yalnızca tanımlı relay sunucuları',
   'Automatic fallback': 'Otomatik yedek',
-  'Never use relays learned from trackers.':
-      'İzleyicilerden öğrenilen relay sunucularını kullanma.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'Daha önce kullandığınız aktarıcılar kullanılabilir kalır; '
+      'izleyicilerden gelen yeni aktarıcılar yok sayılır.',
   'Use relays learned from hosts when the configured ones are unreachable.':
       'Tanımlı sunuculara ulaşılamadığında sunuculardan öğrenilen relay '
       'sunucularını kullan.',

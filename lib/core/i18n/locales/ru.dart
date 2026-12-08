@@ -362,8 +362,9 @@ const Map<String, String> _ru = {
   'Relay failover': 'Переключение ретрансляторов',
   'Only configured relays': 'Только прописанные ретрансляторы',
   'Automatic fallback': 'Автоматическая замена',
-  'Never use relays learned from trackers.':
-      'Не использовать релеи, узнанные из трекеров.',
+  'Relays you used before stay available; new tracker relays are ignored.':
+      'Релеи, с которыми вы уже работали, остаются доступными; '
+      'новые релеи от трекеров не добавляются.',
   'Use relays learned from hosts when the configured ones '
       'are unreachable.':
       'Использовать релеи с хостов, если прописанные недоступны.',
