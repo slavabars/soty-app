@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:usb_serial/usb_serial.dart' as usb;
 
 import 'core/background/background_service.dart';
 import 'core/backup/backup_crypto.dart';
@@ -25,6 +26,8 @@ import 'core/invite_link.dart';
 import 'core/net/lan_addrs.dart';
 import 'core/net/lan_relay_discovery.dart';
 import 'core/net/lan_relay_watcher.dart';
+import 'core/net/lora_discovery.dart';
+import 'core/net/lora_watcher.dart';
 import 'core/net/optional_bind.dart';
 import 'core/notifications/chat_notifications.dart';
 import 'core/notifications/local_notifications.dart';
@@ -43,8 +46,8 @@ import 'core/storage/settings_dao.dart';
 import 'core/sync/envelope_processor.dart';
 import 'core/transport/host/default_relay.dart';
 import 'core/transport/host/host_transport.dart';
+import 'core/transport/lora/lora_link_config.dart';
 import 'core/transport/lora/lora_transport.dart';
-import 'core/transport/lora/meshtastic_discovery.dart';
 import 'core/transport/lora/meshtastic_tcp_link.dart';
 import 'core/transport/lora/serial_link.dart';
 import 'core/transport/mesh/mesh_transport.dart';
@@ -64,6 +67,7 @@ import 'features/messenger/messenger_controller.dart';
 import 'features/settings/app_lock_controller.dart';
 import 'features/settings/biometric_auth.dart';
 import 'features/settings/lock_screen.dart';
+import 'features/settings/lora_suggestion_dialog.dart';
 import 'features/settings/settings_screen.dart';
 import 'models/message_payload.dart';
 import 'models/peer.dart';
@@ -186,9 +190,14 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   Timer? _presenceTimer;
   bool _foreground = true;
   LanRelayWatcher? _lanWatcher;
+  LoraWatcher? _loraWatcher;
+  LoraDiscovery? _loraDiscovery;
+  StreamSubscription<usb.UsbEvent>? _usbSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   HostTransport? _hostTransport;
   LoraTransport? _loraTransport;
+  DateTime? _lastLoraScan;
+  bool _loraDialogOpen = false;
   final LanAddrs _lanAddrs = LanAddrs();
 
   @override
@@ -204,6 +213,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     _pruneTimer?.cancel();
     _lanRefreshTimer?.cancel();
     _presenceTimer?.cancel();
+    unawaited(_usbSub?.cancel());
     _update?.dispose();
     unawaited(_chatNotifications?.stop());
     final messenger = _messenger;
@@ -253,6 +263,9 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       unawaited(_refreshLanAddrs());
       // A new Wi-Fi network is the moment to look for a relay on it, once.
       unawaited(_checkLanRelays());
+      // And to notice a LoRa node that appeared while the app was away. The
+      // cooldown keeps resume from turning into polling.
+      unawaited(_checkLora(usb: true, force: true, throttle: true));
       // And refresh who is actually online now, instead of waiting for the
       // next message to reveal it.
       final p2p = _p2pTransport;
@@ -417,26 +430,10 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     return mergeAdvertisedAddrs(_lanAddrs.current, fromDefine);
   }
 
-  /// Finds a Meshtastic node over mDNS when the user enabled the radio but
-  /// has not entered an address yet. Best-effort: a failure leaves the card at
-  /// "not connected" and the user can type the host.
-  Future<void> _discoverLoraIfNeeded() async {
-    if (_loraUsb || _loraHostDefine.isNotEmpty) return;
-    if (!_prefs.loraEnabled || _prefs.loraHost.isNotEmpty) return;
-    try {
-      final endpoints = await MeshtasticDiscovery().discover();
-      if (endpoints.isEmpty) return;
-      await _prefs.setLoraHost(endpoints.first.authority);
-      debugPrint('Soty LoRa discovered: ${endpoints.first.authority}');
-    } catch (e) {
-      debugPrint('Soty LoRa discovery failed: $e');
-    }
-  }
-
   /// Builds the optional LoRa modem transport from `SOTY_LORA_HOST` (a
-  /// development override) or the persisted settings. An empty endpoint keeps
-  /// radio off; the mode is applied even when the switch is off so a later
-  /// toggle starts with the right behaviour.
+  /// development override), `SOTY_LORA_USB`, or the persisted channel. An
+  /// empty channel keeps radio off; the mode is applied even when the switch
+  /// is off so a later toggle starts with the right behaviour.
   LoraTransport? _createLoraTransport() {
     if (_loraUsb) {
       return LoraTransport(
@@ -448,21 +445,31 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         mode: _prefs.loraMode,
       );
     }
-    final override = _loraHostDefine.trim();
-    final raw = override.isNotEmpty ? override : _prefs.loraHost.trim();
-    if (raw.isEmpty) return null;
-    final parts = raw.split(':');
-    final host = parts.first.trim();
-    if (host.isEmpty) return null;
-    final parsedPort = parts.length > 1 ? int.tryParse(parts[1]) : null;
-    if (parts.length > 1 &&
-        (parsedPort == null || parsedPort <= 0 || parsedPort > 65535)) {
-      return null;
+    final define = _loraHostDefine.trim();
+    if (define.isNotEmpty) {
+      final channel = WifiLoraLink.tryParse(define);
+      if (channel == null) return null;
+      return LoraTransport(
+        link: MeshtasticTcpLink(host: channel.host, port: channel.port),
+        mode: _prefs.loraMode,
+      );
     }
-    return LoraTransport(
-      link: MeshtasticTcpLink(host: host, port: parsedPort ?? 4403),
-      mode: _prefs.loraMode,
-    );
+    final channel = _prefs.loraLink;
+    if (channel == null) return null;
+    switch (channel) {
+      case WifiLoraLink(:final host, :final port):
+        return LoraTransport(
+          link: MeshtasticTcpLink(host: host, port: port),
+          mode: _prefs.loraMode,
+        );
+      case UsbLoraLink():
+        // The tty path changes across replugs; the serial link rescans by VID,
+        // so a saved USB channel connects to whichever Heltec is attached.
+        return LoraTransport(
+          link: MeshtasticSerialLink(),
+          mode: _prefs.loraMode,
+        );
+    }
   }
 
   /// Rebuilds the LoRa transport after a settings change. Returns the new
@@ -482,7 +489,6 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       await old.dispose();
       _transports.remove(old);
     }
-    await _discoverLoraIfNeeded();
     final next = _createLoraTransport();
     _loraTransport = next;
     if (next == null) return null;
@@ -651,7 +657,6 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       _settingsDao = settingsDao;
       _prefs.attach(settingsDao);
       await _prefs.load();
-      await _discoverLoraIfNeeded();
 
       final maxActiveRaw = await settingsDao.get('soty.maxActivePeers');
       final maxActivePeers =
@@ -730,8 +735,19 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         onFound: (found) => _suggestLanRelays(host, found),
       );
       unawaited(_startLanWatcher());
+      _startLoraWatcher();
       final lora = _createLoraTransport();
       if (lora != null) _loraTransport = lora;
+      if (_prefs.loraEnabled && _prefs.loraLink == null) {
+        // First start after the user enabled the radio without a channel:
+        // look once, after the first frame, so the dialog has a context.
+        unawaited(
+          Future<void>.delayed(
+            const Duration(seconds: 2),
+            () => _checkLora(usb: true, force: true),
+          ),
+        );
+      }
       final onlyLora = _loraOnly && lora != null;
 
       if (!onlyLora) {
@@ -1368,6 +1384,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
           if (results.contains(ConnectivityResult.wifi) ||
               results.contains(ConnectivityResult.ethernet)) {
             unawaited(_checkLanRelays());
+            unawaited(_checkLora());
           }
         },
         onError: (Object error) =>
@@ -1387,6 +1404,91 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     // scan, and no scan without a network keeps the battery untouched.
     if (network == null) return;
     await watcher.check(networkKey: network);
+  }
+
+  /// Wires LoRa discovery next to the relay watcher: the same connectivity
+  /// events, the same "one scan per network" rule. USB attach events are
+  /// Android-only; on desktop the port list is scanned on demand.
+  void _startLoraWatcher() {
+    final discovery = _loraDiscovery ??= LoraDiscovery();
+    _loraWatcher ??= LoraWatcher(
+      enabled: () => _prefs.loraEnabled,
+      current: () => _prefs.loraLink,
+      ready: () => _loraTransport?.link.isReady == true,
+      discover: ({bool usb = false}) =>
+          discovery.discover(wifi: true, usb: usb),
+      declined: (key) => _prefs.loraDeclined.contains(key),
+      onFound: _suggestLora,
+    );
+    if (Platform.isAndroid) {
+      try {
+        _usbSub ??= usb.UsbSerial.usbEventStream?.listen(
+          (event) {
+            if (event.event != usb.UsbEvent.ACTION_USB_ATTACHED) return;
+            _lastLoraScan = null;
+            unawaited(_checkLora(usb: true, force: true));
+          },
+          onError: (Object error) =>
+              debugPrint('Soty USB events failed: $error'),
+        );
+      } catch (error) {
+        debugPrint('Soty USB events unavailable: $error');
+      }
+    }
+  }
+
+  /// Runs one LoRa discovery pass when the radio is on and no development
+  /// override owns the channel. [throttle] is used on resume so a phone that
+  /// wakes often cannot turn discovery into polling.
+  Future<void> _checkLora({
+    bool usb = false,
+    bool force = false,
+    bool throttle = false,
+  }) async {
+    if (!_prefs.loraEnabled || _loraUsb || _loraHostDefine.isNotEmpty) return;
+    final watcher = _loraWatcher;
+    if (watcher == null) return;
+    if (throttle) {
+      final last = _lastLoraScan;
+      if (last != null &&
+          DateTime.now().difference(last) < loraDiscoveryCooldown) {
+        return;
+      }
+    }
+    _lastLoraScan = DateTime.now();
+    final network = await _lanNetworkKey() ?? 'lan';
+    await watcher.check(networkKey: network, usb: usb, force: force);
+  }
+
+  /// Offers the verified LoRa channels. "Connect" saves the chosen channel and
+  /// restarts the transport; "Not now" remembers every shown channel so the
+  /// same nodes are not suggested again until the user edits the channel.
+  Future<void> _suggestLora(List<LoraCandidate> found) async {
+    if (_loraDialogOpen || !mounted) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    _loraDialogOpen = true;
+    try {
+      final chosen = await showLoraSuggestionDialog(
+        context,
+        candidates: found,
+        current: _prefs.loraLink,
+      );
+      if (!mounted) return;
+      if (chosen != null) {
+        debugPrint(
+          'Soty LoRa channel selected: ${chosen.kindKey} ${chosen.describe}',
+        );
+        await _prefs.setLoraLink(chosen);
+        await _applyLoraSettings();
+      } else {
+        for (final candidate in found) {
+          await _prefs.declineLoraLink(candidate.key);
+        }
+      }
+    } finally {
+      _loraDialogOpen = false;
+    }
   }
 
   /// A stable key for "the network we are on": the sorted non-loopback IPv4
@@ -1602,7 +1704,17 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
               p2pTransport: _p2pTransport,
               meshTransport: _meshTransport,
               loraTransport: _loraTransport,
+              loraTransportOf: () => _loraTransport,
               onLoraSettingsChanged: _applyLoraSettings,
+              onLoraActivated: () async {
+                _lastLoraScan = null;
+                await _checkLora(usb: true, force: true);
+              },
+              onFindLora: () async {
+                _lastLoraScan = null;
+                _loraWatcher?.resetNetwork();
+                await _checkLora(usb: true, force: true);
+              },
               notifications: _notificationService,
               prefs: _prefs,
               onIdentityRestored: _restartAfterRestore,

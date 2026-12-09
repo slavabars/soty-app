@@ -4,10 +4,15 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 
 import '../security_limits.dart'
-    show maxEmojiRecents, retentionOptionsDays, retentionSettingsKey;
+    show
+        maxDeclinedLoraLinks,
+        maxEmojiRecents,
+        retentionOptionsDays,
+        retentionSettingsKey;
 import '../storage/settings_dao.dart';
 import '../transport/host/host_transport.dart'
     show RelayMode, relayModeSettingsKey;
+import '../transport/lora/lora_link_config.dart';
 import '../transport/lora/lora_transport.dart' show LoraMode;
 import 'soty_l10n.dart';
 
@@ -31,6 +36,8 @@ class AppPrefs extends ChangeNotifier {
   static const String loraEnabledKey = 'soty.lora.enabled';
   static const String loraModeKey = 'soty.lora.mode';
   static const String loraHostKey = 'soty.lora.host';
+  static const String loraLinkKey = 'soty.lora.link';
+  static const String loraDeclinedKey = 'soty.lora.declined';
 
   final List<Locale> Function() _systemLocales;
   SettingsDao? _settings;
@@ -46,6 +53,8 @@ class AppPrefs extends ChangeNotifier {
   bool _loraEnabled = false;
   LoraMode _loraMode = LoraMode.fallback;
   String _loraHost = '';
+  LoraLinkConfig? _loraLink;
+  List<String> _loraDeclined = const [];
   List<String> _emojiRecents = const [];
 
   Locale get locale => _locale;
@@ -90,6 +99,18 @@ class AppPrefs extends ChangeNotifier {
   /// `host:port` of the Meshtastic node or the USB gateway. Empty means no
   /// device is configured.
   String get loraHost => _loraHost;
+
+  /// The selected channel (Wi-Fi, USB, BLE later). Falls back to the legacy
+  /// `host:port` setting so an upgraded install keeps its radio.
+  LoraLinkConfig? get loraLink {
+    final saved = _loraLink;
+    if (saved != null) return saved;
+    return WifiLoraLink.tryParse(_loraHost);
+  }
+
+  /// Channels the user declined in the discovery dialog. Bounded; cleared by
+  /// editing the channel by hand.
+  List<String> get loraDeclined => List.unmodifiable(_loraDeclined);
 
   /// Binds the persistence backend once the database is open.
   void attach(SettingsDao settings) => _settings = settings;
@@ -140,6 +161,8 @@ class AppPrefs extends ChangeNotifier {
       orElse: () => LoraMode.fallback,
     );
     _loraHost = (await settings.get(loraHostKey) ?? '').trim();
+    _loraLink = LoraLinkConfig.decode(await settings.get(loraLinkKey));
+    _loraDeclined = _parseLinkKeys(await settings.get(loraDeclinedKey));
     _emojiRecents = _parseRecents(await settings.get(emojiRecentsKey));
     notifyListeners();
   }
@@ -156,6 +179,29 @@ class AppPrefs extends ChangeNotifier {
   /// Decodes a stored recents list, tolerating anything hostile or corrupt:
   /// non-JSON, a non-list, non-string members and oversized lists all reduce
   /// to a clean, bounded list of strings.
+  /// Decodes a stored declined-channel list with the same hostile-input rules
+  /// as the emoji recents: non-JSON, non-list, non-string and oversized values
+  /// collapse to a clean bounded list.
+  static List<String> _parseLinkKeys(String? raw) {
+    if (raw == null || raw.isEmpty || raw.length > 4096) return const [];
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return const [];
+    }
+    if (decoded is! List) return const [];
+    final out = <String>[];
+    for (final item in decoded) {
+      if (item is! String) continue;
+      final clean = item.trim();
+      if (clean.isEmpty || clean.length > 512) continue;
+      if (!out.contains(clean)) out.add(clean);
+      if (out.length >= maxDeclinedLoraLinks) break;
+    }
+    return out;
+  }
+
   static List<String> _parseRecents(String? raw) {
     if (raw == null) return const [];
     final Object? decoded;
@@ -243,8 +289,50 @@ class AppPrefs extends ChangeNotifier {
 
   Future<void> setLoraHost(String host) async {
     _loraHost = host.trim();
+    // A manual edit is a deliberate channel choice: drop any discovered USB
+    // channel and the "not now" marks so the user can pick the address again.
+    _loraLink = null;
+    _loraDeclined = const [];
     notifyListeners();
     await _settings?.set(loraHostKey, _loraHost);
+    await _settings?.set(loraLinkKey, '');
+    await _settings?.set(loraDeclinedKey, '[]');
+  }
+
+  /// Stores a channel picked in the discovery dialog. A Wi-Fi channel keeps
+  /// the `host:port` setting in sync so the editor shows the same address;
+  /// a USB channel clears it.
+  Future<void> setLoraLink(LoraLinkConfig? link) async {
+    _loraLink = link;
+    if (link is WifiLoraLink) {
+      _loraHost = link.describe;
+    } else if (link != null) {
+      _loraHost = '';
+    }
+    notifyListeners();
+    await _settings?.set(loraLinkKey, link?.encode() ?? '');
+    await _settings?.set(loraHostKey, _loraHost);
+  }
+
+  /// Remembers a declined channel, bounded so a hostile responder cannot grow
+  /// the list. Returns whether it was added.
+  Future<bool> declineLoraLink(String key) async {
+    final clean = key.trim();
+    if (clean.isEmpty || clean.length > 512) return false;
+    if (_loraDeclined.contains(clean)) return false;
+    if (_loraDeclined.length >= maxDeclinedLoraLinks) {
+      _loraDeclined = _loraDeclined.sublist(1);
+    }
+    _loraDeclined = [..._loraDeclined, clean];
+    notifyListeners();
+    await _settings?.set(loraDeclinedKey, jsonEncode(_loraDeclined));
+    return true;
+  }
+
+  Future<void> clearLoraDeclined() async {
+    _loraDeclined = const [];
+    notifyListeners();
+    await _settings?.set(loraDeclinedKey, '[]');
   }
 
   /// Records [emoji] as the most recently used one: it moves to the front,

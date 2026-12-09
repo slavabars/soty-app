@@ -33,6 +33,8 @@ const Set<String> _dynamicKeySources = {
   'settings_screen.dart:confirmLabel',
   'settings_screen.dart:_themeName(option)',
   'settings_screen.dart:key',
+  'settings_screen.dart:link.kindKey',
+  'lora_suggestion_dialog.dart:widget.candidates[index].kindKey',
   'update_banner.dart:controller.failureKey ?? \'Download failed\'',
   'update_banner.dart:controller.readyToInstall ? \'Install\' : \'Download\'',
   'main.dart:message',

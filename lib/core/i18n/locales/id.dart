@@ -1,6 +1,9 @@
 part of '../soty_l10n.dart';
 
 const Map<String, String> _id = {
+  'Radio found on your network': 'Radio ditemukan di jaringan Anda',
+  'Current channel': 'Saluran saat ini',
+  'Find radio': 'Cari radio',
   'File': 'Berkas',
   'Attach': 'Lampirkan',
   'Take photo': 'Ambil foto',

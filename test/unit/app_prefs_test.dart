@@ -6,6 +6,7 @@ import 'package:dtm_app/core/storage/database.dart';
 import 'package:dtm_app/core/storage/settings_dao.dart';
 import 'package:dtm_app/core/transport/host/host_transport.dart'
     show RelayMode, relayModeSettingsKey;
+import 'package:dtm_app/core/transport/lora/lora_link_config.dart';
 import 'package:dtm_app/core/transport/lora/lora_transport.dart'
     show LoraMode;
 import 'package:flutter/material.dart';
@@ -129,6 +130,56 @@ void main() {
       expect(restored.loraEnabled, isTrue);
       expect(restored.loraMode, LoraMode.always);
       expect(restored.loraHost, '192.168.1.100:4403');
+    });
+
+    test('a channel, declines and manual edits are persisted', () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final dao = SettingsDao(db);
+      final prefs = AppPrefs()..attach(dao);
+
+      final usb = UsbLoraLink.tryCreate(
+        vendorId: 0x303A,
+        productId: 0x1001,
+        portName: '/dev/ttyACM0',
+      )!;
+      await prefs.setLoraLink(usb);
+      expect(prefs.loraHost, isEmpty);
+      final restored = AppPrefs()..attach(SettingsDao(db));
+      await restored.load();
+      expect(restored.loraLink, isA<UsbLoraLink>());
+
+      final wifi = WifiLoraLink.tryCreate(host: '192.168.1.1', port: 4403)!;
+      await restored.setLoraLink(wifi);
+      expect(restored.loraHost, '192.168.1.1:4403');
+
+      expect(await restored.declineLoraLink('wifi:192.168.1.9:4403'), isTrue);
+      expect(
+        await restored.declineLoraLink('wifi:192.168.1.9:4403'),
+        isFalse,
+        reason: 'the same key is remembered once',
+      );
+      final again = AppPrefs()..attach(SettingsDao(db));
+      await again.load();
+      expect(again.loraDeclined, ['wifi:192.168.1.9:4403']);
+
+      await again.setLoraHost('10.0.0.2:4403');
+      expect(again.loraLink, isA<WifiLoraLink>());
+      expect(again.loraDeclined, isEmpty);
+      expect(await dao.get(AppPrefs.loraLinkKey), '');
+    });
+
+    test('hostile declined-channel JSON is reduced to a clean list', () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final dao = SettingsDao(db);
+      await dao.set(
+        AppPrefs.loraDeclinedKey,
+        '["ok:1", 7, "", "${'x' * 600}", "ok:1", "ok:2"]',
+      );
+      final prefs = AppPrefs()..attach(SettingsDao(db));
+      await prefs.load();
+      expect(prefs.loraDeclined, ['ok:1', 'ok:2']);
     });
 
     test('load ignores unknown stored values', () async {

@@ -101,9 +101,15 @@ class MeshtasticTcpLink implements LoraLink {
 
     socket.setOption(SocketOption.tcpNoDelay, true);
     _socket = socket;
+    // The sink's `done` future also completes with the socket error; without
+    // a listener an unhandled SocketException escapes to the zone.
+    unawaited(socket.done.catchError((Object _) {}));
     _configId = _nextPacketId();
     final ready = Completer<void>();
     _configCompleter = ready;
+    // stop() and a probe timeout may fail this completer after _connect has
+    // returned; a listener keeps that from becoming an unhandled error.
+    unawaited(ready.future.then<void>((_) {}, onError: (Object _) {}));
     _frameDecoder.reset();
     _setState(LoraLinkState.configuring);
     _subscription = socket.listen(

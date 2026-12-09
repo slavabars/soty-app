@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// German translations.
 const Map<String, String> _de = {
+  'Radio found on your network': 'Funkgerät im Netzwerk gefunden',
+  'Current channel': 'Aktueller Kanal',
+  'Find radio': 'Funkgerät suchen',
   'File': 'Datei',
   'Attach': 'Anhängen',
   'Take photo': 'Foto aufnehmen',

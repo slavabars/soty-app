@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Korean translations.
 const Map<String, String> _ko = {
+  'Radio found on your network': '네트워크에서 무전기를 찾았습니다',
+  'Current channel': '현재 채널',
+  'Find radio': '무전기 찾기',
   'File': '파일',
   'Attach': '첨부',
   'Take photo': '사진 촬영',

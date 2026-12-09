@@ -1,6 +1,9 @@
 part of '../soty_l10n.dart';
 
 const Map<String, String> _bn = {
+  'Radio found on your network': 'আপনার নেটওয়ার্কে রেডিও পাওয়া গেছে',
+  'Current channel': 'বর্তমান চ্যানেল',
+  'Find radio': 'রেডিও খুঁজুন',
   'File': 'ফাইল',
   'Attach': 'সংযুক্ত করুন',
   'Take photo': 'ছবি তুলুন',

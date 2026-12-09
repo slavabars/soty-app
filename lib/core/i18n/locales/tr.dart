@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Turkish translations.
 const Map<String, String> _tr = {
+  'Radio found on your network': 'Ağınızda radyo bulundu',
+  'Current channel': 'Geçerli kanal',
+  'Find radio': 'Radyo ara',
   'File': 'Dosya',
   'Attach': 'Ekle',
   'Take photo': 'Fotoğraf çek',

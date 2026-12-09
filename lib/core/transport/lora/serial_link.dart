@@ -385,6 +385,9 @@ class MeshtasticSerialLink implements LoraLink {
     _configId = _nextPacketId();
     final ready = Completer<void>();
     _configCompleter = ready;
+    // A probe timeout calls stop(), which fails this completer after _connect
+    // has returned; keep the error from escaping as unhandled.
+    unawaited(ready.future.then<void>((_) {}, onError: (Object _) {}));
     _frameDecoder.reset();
     _setState(LoraLinkState.configuring);
     _subscription = connection.input.listen(

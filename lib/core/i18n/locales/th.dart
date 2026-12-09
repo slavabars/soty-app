@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Thai translations.
 const Map<String, String> _th = {
+  'Radio found on your network': 'พบวิทยุในเครือข่ายของคุณ',
+  'Current channel': 'ช่องสัญญาณปัจจุบัน',
+  'Find radio': 'ค้นหาวิทยุ',
   'File': 'ไฟล์',
   'Attach': 'แนบ',
   'Take photo': 'ถ่ายรูป',

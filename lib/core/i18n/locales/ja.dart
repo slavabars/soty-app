@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Japanese translations.
 const Map<String, String> _ja = {
+  'Radio found on your network': 'ネットワーク上に無線機が見つかりました',
+  'Current channel': '現在のチャンネル',
+  'Find radio': '無線機を探す',
   'File': 'ファイル',
   'Attach': '添付',
   'Take photo': '写真を撮る',

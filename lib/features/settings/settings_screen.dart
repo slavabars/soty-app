@@ -62,9 +62,21 @@ class SettingsScreen extends StatefulWidget {
   /// The live LoRa modem, when an endpoint was configured at startup.
   final LoraTransport? loraTransport;
 
+  /// Reads the transport that main() currently owns. Discovery can replace the
+  /// channel while this screen is open, so the card follows the new instance
+  /// instead of showing the one captured when the route was pushed.
+  final LoraTransport? Function()? loraTransportOf;
+
   /// Rebuilds and restarts the LoRa transport after a settings change.
   /// Returns the new instance (or null when no endpoint is configured).
   final Future<LoraTransport?> Function()? onLoraSettingsChanged;
+
+  /// Called right after the radio switch is turned on, so discovery can look
+  /// for a node once without waiting for a Wi-Fi event.
+  final Future<void> Function()? onLoraActivated;
+
+  /// Manual "Find radio"; runs the same discovery pass the switch triggers.
+  final Future<void> Function()? onFindLora;
   final AppPrefs prefs;
 
   /// Live notifier, so a user whose banners never appear can see whether the
@@ -102,7 +114,10 @@ class SettingsScreen extends StatefulWidget {
     this.p2pTransport,
     this.meshTransport,
     this.loraTransport,
+    this.loraTransportOf,
     this.onLoraSettingsChanged,
+    this.onLoraActivated,
+    this.onFindLora,
     this.notifications,
     this.update,
     this.releaseNotes,
@@ -162,6 +177,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _pollConnections() {
     if (!mounted) return;
     _liveConnections.value = widget.p2pTransport?.activeConnections ?? 0;
+    final live = widget.loraTransportOf?.call() ?? _loraTransport;
+    if (!identical(live, _loraTransport)) {
+      _loraTransport = live;
+      _loraState = live?.link.state;
+      setState(() {});
+      return;
+    }
     final linkState = _loraTransport?.link.state;
     if (linkState != _loraState) {
       _loraState = linkState;
@@ -626,6 +648,7 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     if (!mounted) return;
     setState(() => _loraEnabled = value);
     await _reloadLora();
+    if (value) await widget.onLoraActivated?.call();
   }
 
   Future<void> _setLoraMode(LoraMode? mode) async {
@@ -670,6 +693,14 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     if (!mounted) return;
     setState(() {});
     await _reloadLora();
+  }
+
+  /// Prefix for the Radio card: `Wi-Fi · `, `USB · ` or empty when the
+  /// saved channel is the legacy host string.
+  String _loraKindLabel() {
+    final link = widget.prefs.loraLink;
+    if (link == null) return '';
+    return '${SotyL10n.tr(context, link.kindKey)} · ';
   }
 
   String _loraModeLabel(BuildContext context, LoraMode mode) {
@@ -1172,11 +1203,12 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   subtitle: Text(
                     _loraTransport == null
                         ? tr('Not connected')
-                        : '${tr('Host')}: ${_loraTransport!.link.describe} · '
-                            '${_loraStatusText(
-                              context,
-                              _loraTransport!.link.state,
-                            )}',
+                        : '${_loraKindLabel()}'
+                              '${_loraTransport!.link.describe} · '
+                              '${_loraStatusText(
+                                context,
+                                _loraTransport!.link.state,
+                              )}',
                   ),
                   trailing: Text(
                     _loraTransport == null
@@ -1222,6 +1254,18 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   trailing: const Icon(Icons.edit_outlined),
                   onTap: () => unawaited(_editLoraHost()),
                 ),
+                if (widget.onFindLora != null) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.wifi_find),
+                    title: Text(tr('Find radio')),
+                    trailing: const Icon(Icons.chevron_right),
+                    enabled: _loraEnabled,
+                    onTap: _loraEnabled
+                        ? () => unawaited(widget.onFindLora!())
+                        : null,
+                  ),
+                ],
               ],
             ),
           ),

@@ -1,6 +1,9 @@
 part of '../soty_l10n.dart';
 
 const Map<String, String> _zh = {
+  'Radio found on your network': '在您的网络中发现电台',
+  'Current channel': '当前通道',
+  'Find radio': '查找电台',
   'File': '文件',
   'Attach': '附件',
   'Take photo': '拍照',

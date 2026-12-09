@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Vietnamese translations.
 const Map<String, String> _vi = {
+  'Radio found on your network': 'Đã tìm thấy radio trong mạng của bạn',
+  'Current channel': 'Kênh hiện tại',
+  'Find radio': 'Tìm radio',
   'File': 'Tệp',
   'Attach': 'Đính kèm',
   'Take photo': 'Chụp ảnh',

@@ -98,6 +98,8 @@ const Map<String, String> _unchangedKeys = {
   'Host': 'Host',
   'Version': 'Version',
   'Photo': 'Photo',
+  'Wi-Fi': 'Wi-Fi',
+  'USB': 'USB',
   'online': 'online',
   'offline': 'offline',
 };

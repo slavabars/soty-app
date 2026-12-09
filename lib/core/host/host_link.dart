@@ -45,7 +45,7 @@ class HostEndpoint {
     // A public `ws://` relay is rejected even in the permissive build.
     final ip = InternetAddress.tryParse(uri.host);
     if (ip == null) return false;
-    return _isPrivateAddress(ip);
+    return isPrivateAddress(ip);
   }
 
   /// Whether [raw] is a relay address that may be shared with other people:
@@ -56,11 +56,14 @@ class HostEndpoint {
     final uri = Uri.tryParse(raw);
     if (uri == null || uri.scheme != 'wss') return false;
     final ip = InternetAddress.tryParse(uri.host);
-    if (ip != null && _isPrivateAddress(ip)) return false;
+    if (ip != null && isPrivateAddress(ip)) return false;
     return true;
   }
 
-  static bool _isPrivateAddress(InternetAddress address) {
+  /// Whether [address] is a literal private/loopback/LAN address. Used by
+  /// relay validation and by LoRa discovery, which must never offer a node on
+  /// a public address.
+  static bool isPrivateAddress(InternetAddress address) {
     final raw = address.rawAddress;
     if (raw.length == 4) {
       final a = raw[0];

@@ -536,4 +536,19 @@ const Duration loraConfigTimeout = Duration(seconds: 10);
 
 /// How often expired partial LoRa assemblies are swept.
 const Duration loraAssemblySweep = Duration(seconds: 15);
+/// How long one discovered LoRa channel (mDNS/USB) may take to prove it is a
+/// Meshtastic node before the suggestion is dropped.
+const Duration loraProbeTimeout = Duration(seconds: 2);
+
+/// Discovery runs at most once per network and per activation; a forced scan
+/// on resume is throttled by this interval so it cannot become polling.
+const Duration loraDiscoveryCooldown = Duration(minutes: 10);
+
+/// Channels offered in one discovery dialog. The LAN may hold several nodes;
+/// the list is bounded so a hostile responder cannot flood the UI.
+const int maxLoraSuggestionCandidates = 4;
+
+/// Declined LoRa channels remembered so "Not now" is not asked again. The
+/// list is bounded and cleared by manual channel edits.
+const int maxDeclinedLoraLinks = 32;
 
