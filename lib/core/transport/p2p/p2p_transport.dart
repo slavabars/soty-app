@@ -572,6 +572,8 @@ class P2PTransport implements Transport, PeerImportable {
         .toList(growable: false);
     _presence.retain(known.map((p) => p.pubKey));
     final due = _presence.due(known.map((p) => p.pubKey));
+    var ok = 0;
+    var failed = 0;
     await Future.wait(
       due.map((key) async {
         final peer = _peersByPubKey[key];
@@ -583,6 +585,7 @@ class P2PTransport implements Transport, PeerImportable {
           final targets = dialTargets(peer.addrs, _selfAddrs().toSet());
           if (targets.isEmpty) {
             _presence.markFailure(key);
+            failed++;
             return;
           }
           await host.connect(
@@ -599,12 +602,22 @@ class P2PTransport implements Transport, PeerImportable {
           _indexPeer(updated);
           _peers.add(updated);
           _presence.markSuccess(key);
+          ok++;
         } catch (_) {
           _presence.markFailure(key);
           _markOffline(peer.pubKey);
+          failed++;
         }
       }),
     );
+    // One line per non-empty cycle: the budget is only observable on a device
+    // if the batch is printed. Counts only, no addresses or keys.
+    if (due.isNotEmpty) {
+      debugPrint(
+        '[p2p] presence probes=${due.length} ok=$ok failed=$failed '
+        'known=${known.length}',
+      );
+    }
   }
 
   Future<void> _maybeShareRelays(PeerId remote, String xPubKey) async {
