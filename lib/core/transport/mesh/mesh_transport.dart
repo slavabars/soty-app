@@ -12,6 +12,9 @@ import '../../util/capped_set.dart';
 import '../transport.dart';
 import 'mesh_permissions.dart';
 
+/// Short prefix of a public key for a log line; never a secret.
+String _keyTag(String id) => id.length > 8 ? id.substring(0, 8) : id;
+
 /// Backend of [MeshTransport] — the real plugin or a test fake. Keeping this
 /// behind an interface makes every mesh rule (dedup, hop ladder, size caps)
 /// unit-testable without Bluetooth hardware.
@@ -87,6 +90,7 @@ class MeshTransport implements Transport {
   bool Function()? relayShareEnabled;
   void Function(String senderId, List<SharedRelay> relays)? onRelayList;
   final Map<String, DateTime> _relaySentTo = {};
+  String? _myXPubKey;
 
   /// Transport addresses seen on the mesh, newest last. Bounded: a hostile or
   /// busy environment must not grow this without limit.
@@ -155,8 +159,10 @@ class MeshTransport implements Transport {
       _permissionStatus = null;
       debugPrint('Soty mesh permissions unavailable: $e');
     }
+    _myXPubKey = myXPubKey;
     try {
       await _session.start(userId: myXPubKey, userName: displayName);
+      debugPrint('[mesh] started user=${_keyTag(myXPubKey)}');
       _running = true;
       _lastError = null;
       debugPrint('Soty mesh ready: nodes=${_nodeIds.length}');
@@ -247,6 +253,12 @@ class MeshTransport implements Transport {
 
   void _onNodeChanged(MeshNode node) {
     _nodeIds.add(node.id);
+    debugPrint('[mesh] node seen nodes=${_nodeIds.length}');
+    // Cooldown timestamps are per transport address; a hostile or busy radio
+    // can invent new ids forever, so drop entries the node book no longer has.
+    if (_relaySentTo.length > limits.maxSeenIds) {
+      _relaySentTo.removeWhere((id, _) => !_nodeIds.contains(id));
+    }
     unawaited(_publishNode(node));
     unawaited(_maybeShareRelays(node.id));
   }
@@ -255,6 +267,9 @@ class MeshTransport implements Transport {
   /// from a direct neighbour (the library may forward, so hops are checked).
   void _onRelayFrame(MeshMessage msg) {
     if (relayShareEnabled?.call() != true) return;
+    // The plugin reflects a broadcast back to its sender; our own list is not
+    // something to import as if it came from somebody else.
+    if (msg.senderId == _myXPubKey) return;
     final List<SharedRelay> relays;
     try {
       relays = decodeMeshRelayFrame(msg.payload, hops: msg.hopCount);
@@ -262,6 +277,11 @@ class MeshTransport implements Transport {
       return;
     }
     if (relays.isEmpty) return;
+    debugPrint(
+      '[mesh] relay frame n=${relays.length} hops=${msg.hopCount} '
+      'from=${_keyTag(msg.senderId)} '
+      '${relays.map((r) => r.addr).join(',')}',
+    );
     onRelayList?.call(msg.senderId, relays);
   }
 
@@ -281,8 +301,13 @@ class MeshTransport implements Transport {
     _relaySentTo[nodeId] = now;
     try {
       await _session.sendText(encodeMeshRelayFrame(relays));
-    } catch (_) {
+      debugPrint(
+        '[mesh] relay frame sent n=${relays.length} '
+        '${relays.map((r) => r.addr).join(',')}',
+      );
+    } catch (e) {
       // Best-effort, like every other mesh send.
+      debugPrint('[mesh] relay frame send failed: $e');
     }
   }
 

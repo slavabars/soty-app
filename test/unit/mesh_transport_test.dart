@@ -66,9 +66,13 @@ class RecordingSink implements EnvelopeSink {
   }
 }
 
-MeshMessage messageFor(String payload, {int hopCount = 0}) => MeshMessage(
+MeshMessage messageFor(
+  String payload, {
+  int hopCount = 0,
+  String senderId = 'sender',
+}) => MeshMessage(
   id: 'mesh-$payload',
-  senderId: 'sender',
+  senderId: senderId,
   senderName: 'Sender',
   type: MessageType.text,
   priority: MessagePriority.normal,
@@ -145,6 +149,19 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(session.sent, hasLength(1), reason: 'cooldown per neighbour');
+    });
+
+    test('our own echoed frame is ignored', () async {
+      await startSharing();
+      session.deliver(
+        messageFor(
+          encodeMeshRelayFrame(relays),
+          hopCount: 0,
+          senderId: 'x',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(received, isEmpty);
     });
 
     test('sharing off sends nothing', () async {

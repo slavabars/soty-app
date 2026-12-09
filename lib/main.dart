@@ -123,12 +123,16 @@ const bool _loraOnly = bool.fromEnvironment('SOTY_LORA_ONLY');
 const bool _loraUsb = bool.fromEnvironment('SOTY_LORA_USB');
 const String _loraUsbDevice = String.fromEnvironment('SOTY_LORA_USB_DEVICE');
 
+/// Keeps `debugPrint` alive in a release build. Only a hardware test build
+/// passes `--dart-define=SOTY_VERBOSE_LOG=true`; a shipped build never does.
+const bool _verboseLog = bool.fromEnvironment('SOTY_VERBOSE_LOG');
+
 void main() {
   // A release build must not write to stdout. During a chunked transfer the
   // transport logs several lines per slice; on desktop stdout is a socket
   // nobody drains, and a full buffer blocks the UI isolate. There is nothing
   // a release user can do with those lines anyway.
-  if (kReleaseMode) {
+  if (kReleaseMode && !_verboseLog) {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
   WidgetsFlutterBinding.ensureInitialized();
@@ -700,7 +704,16 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       }
 
       Future<void> importRelays(String from, List<SharedRelay> relays) async {
-        await _hostTransport?.importSharedRelays(from, relays);
+        final current = _hostTransport;
+        if (current == null) {
+          debugPrint('[relay-share] dropped: host transport not ready');
+          return;
+        }
+        final added = await current.importSharedRelays(from, relays);
+        debugPrint(
+          '[relay-share] imported=$added of ${relays.length} '
+          'from=${from.length} chars shared=${current.sharedHosts.length}',
+        );
       }
 
       p2p.relayShareEnabled = () => _prefs.relayShare;

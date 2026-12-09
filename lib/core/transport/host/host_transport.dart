@@ -321,6 +321,7 @@ class HostTransport implements Transport {
     for (final relay in relays.take(maxSharedRelays)) {
       if (!_validSharedAddr(relay.addr) ||
           !isHexOfLength(relay.edPubKey, 32)) {
+        debugPrint('[relay-share] skip ${relay.addr}: not shareable');
         continue;
       }
       final addr = relay.addr;
@@ -328,6 +329,7 @@ class HostTransport implements Transport {
           _declined.containsKey(addr) ||
           _hosts.containsKey(addr) ||
           _used.containsKey(addr)) {
+        debugPrint('[relay-share] skip $addr: already known');
         continue;
       }
       final existing = _shared[addr];
