@@ -15,6 +15,7 @@ void main() {
   late Set<String> declined;
   late int scans;
   late int lastUsbFlag;
+  late int lastBleFlag;
   late List<LoraCandidate> discovered;
   late List<List<LoraCandidate>> offered;
   late LoraWatcher watcher;
@@ -26,15 +27,17 @@ void main() {
     declined = <String>{};
     scans = 0;
     lastUsbFlag = 0;
+    lastBleFlag = 0;
     discovered = [wifi('192.168.1.1', nodeNum: 1)];
     offered = [];
     watcher = LoraWatcher(
       enabled: () => enabled,
       current: () => current,
       ready: () => ready,
-      discover: ({bool usb = false}) async {
+      discover: ({bool usb = false, bool ble = false}) async {
         scans++;
         if (usb) lastUsbFlag = 1;
+        if (ble) lastBleFlag = 1;
         return discovered;
       },
       declined: (key) => declined.contains(key),
@@ -118,9 +121,10 @@ void main() {
     expect(offered.last, isNotEmpty);
   });
 
-  test('the USB flag reaches the discovery pass', () async {
-    await watcher.check(networkKey: 'lan', usb: true);
+  test('the USB and BLE flags reach the discovery pass', () async {
+    await watcher.check(networkKey: 'lan', usb: true, ble: true);
     expect(lastUsbFlag, 1);
+    expect(lastBleFlag, 1);
   });
 
   test('resetNetwork scans the same network again', () async {

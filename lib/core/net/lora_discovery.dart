@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../host/host_link.dart';
+import '../transport/lora/ble_flutter_backend.dart';
 import '../transport/lora/lora_link_config.dart';
 import '../transport/lora/lora_probe.dart';
+import '../transport/lora/meshtastic_ble_link.dart';
 import '../transport/lora/meshtastic_discovery.dart';
 import '../transport/lora/serial_link.dart';
 
@@ -49,6 +51,8 @@ class LoraDiscovery {
     Future<List<SerialPortInfo>> Function()? usbScan,
     Future<LoraProbeResult?> Function(String host, int port)? wifiProbe,
     Future<LoraProbeResult?> Function(SerialPortInfo port)? usbProbe,
+    Future<List<BleDeviceInfo>> Function()? bleScan,
+    Future<LoraProbeResult?> Function(BleDeviceInfo device)? bleProbe,
   }) {
     final prober = probe ?? LoraProbe();
     final backend = serial ?? defaultSerialBackend();
@@ -56,6 +60,8 @@ class LoraDiscovery {
     _usbScan = usbScan ?? backend.listPorts;
     _wifiProbe = wifiProbe ?? prober.tcp;
     _usbProbe = usbProbe ?? prober.serial;
+    _bleScan = bleScan ?? (() => defaultBleBackend().scan());
+    _bleProbe = bleProbe ?? prober.ble;
   }
 
   late final Future<List<MeshtasticEndpoint>> Function() _wifiScan;
@@ -63,16 +69,20 @@ class LoraDiscovery {
   late final Future<LoraProbeResult?> Function(String host, int port)
   _wifiProbe;
   late final Future<LoraProbeResult?> Function(SerialPortInfo port) _usbProbe;
+  late final Future<List<BleDeviceInfo>> Function() _bleScan;
+  late final Future<LoraProbeResult?> Function(BleDeviceInfo device) _bleProbe;
 
   /// Runs one discovery pass. [usb] is off for plain Wi-Fi events so a denied
   /// Android permission prompt is not repeated on every network change.
   Future<List<LoraCandidate>> discover({
     bool wifi = true,
     bool usb = false,
+    bool ble = false,
   }) async {
     final found = <LoraCandidate>[];
     if (usb) found.addAll(await _discoverUsb());
     if (wifi) found.addAll(await _discoverWifi());
+    if (ble) found.addAll(await _discoverBle());
     found.sort((a, b) {
       final byPriority = a.priority.compareTo(b.priority);
       if (byPriority != 0) return byPriority;
@@ -146,6 +156,43 @@ class LoraDiscovery {
       );
       if (config == null) continue;
       out.add(LoraCandidate(config: config, nodeNum: result.nodeNum));
+    }
+    return out;
+  }
+
+  Future<List<LoraCandidate>> _discoverBle() async {
+    final List<BleDeviceInfo> devices;
+    try {
+      devices = await _bleScan();
+    } catch (error) {
+      debugPrint('[lora] ble scan failed: $error');
+      return const [];
+    }
+    debugPrint(
+      '[lora] ble devices=${devices.map((d) => d.label).join(',')}',
+    );
+    final out = <LoraCandidate>[];
+    for (final device in devices.take(8)) {
+      final result = await _bleProbe(device);
+      if (result == null) {
+        debugPrint('[lora] ble probe failed ${device.label}');
+        continue;
+      }
+      debugPrint(
+        '[lora] ble probe ok ${device.label} node=${result.nodeNum}',
+      );
+      final config = BleLoraLink.tryCreate(
+        deviceId: device.id,
+        name: device.name,
+      );
+      if (config == null) continue;
+      out.add(
+        LoraCandidate(
+          config: config,
+          nodeNum: result.nodeNum,
+          detail: device.name,
+        ),
+      );
     }
     return out;
   }

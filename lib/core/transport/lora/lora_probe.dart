@@ -1,7 +1,12 @@
 import 'dart:async';
 
-import '../../security_limits.dart' show loraProbeTimeout;
+import 'package:flutter/foundation.dart';
+
+import '../../security_limits.dart'
+    show loraBleProbeTimeout, loraProbeTimeout;
+import 'ble_flutter_backend.dart';
 import 'lora_link.dart';
+import 'meshtastic_ble_link.dart';
 import 'meshtastic_tcp_link.dart';
 import 'serial_link.dart';
 
@@ -18,9 +23,15 @@ class LoraProbeResult {
 /// the link again. A candidate that does not answer is never offered to the
 /// user.
 class LoraProbe {
-  LoraProbe({this.timeout = loraProbeTimeout});
+  LoraProbe({
+    this.timeout = loraProbeTimeout,
+    this.bleTimeout = loraBleProbeTimeout,
+    BleBackend? bleBackend,
+  }) : _bleBackend = bleBackend ?? defaultBleBackend();
 
   final Duration timeout;
+  final Duration bleTimeout;
+  final BleBackend _bleBackend;
 
   Future<LoraProbeResult?> tcp(String host, int port) {
     return _probe<MeshtasticTcpLink>(
@@ -32,6 +43,20 @@ class LoraProbe {
         reconnectMax: timeout,
       ),
       (link) => link.myNodeNum,
+    );
+  }
+
+  Future<LoraProbeResult?> ble(BleDeviceInfo device) {
+    return _probe<MeshtasticBleLink>(
+      MeshtasticBleLink(
+        device: device,
+        backend: _bleBackend,
+        configTimeout: bleTimeout,
+        reconnectBase: bleTimeout,
+        reconnectMax: bleTimeout,
+      ),
+      (link) => link.myNodeNum,
+      wait: bleTimeout + const Duration(seconds: 5),
     );
   }
 
@@ -49,8 +74,9 @@ class LoraProbe {
 
   Future<LoraProbeResult?> _probe<T extends LoraLink>(
     T link,
-    int? Function(T link) nodeNum,
-  ) async {
+    int? Function(T link) nodeNum, {
+    Duration? wait,
+  }) async {
     try {
       final ready = link.states
           .firstWhere((state) => state == LoraLinkState.ready)
@@ -60,14 +86,15 @@ class LoraProbe {
           .catchError((Object _) => false);
       await link.start();
       final connected = await ready.timeout(
-        timeout * 2,
+        wait ?? timeout * 2,
         onTimeout: () => false,
       );
       if (!connected) return null;
       return LoraProbeResult(nodeNum: nodeNum(link));
-    } catch (_) {
+    } catch (error) {
       // A refused socket, a busy node and a denied USB permission all mean
       // "not a usable channel right now"; the caller simply offers nothing.
+      debugPrint('[lora] probe error: $error');
       return null;
     } finally {
       await link.stop();

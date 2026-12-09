@@ -70,6 +70,31 @@ void main() {
     });
   });
 
+  group('BleLoraLink', () {
+    test('round-trips and keys by the platform device id', () {
+      final link = BleLoraLink.tryCreate(
+        deviceId: 'AA:BB:CC:DD:EE:FF',
+        name: 'Meshtastic_1234',
+      )!;
+      expect(link.key, 'ble:AA:BB:CC:DD:EE:FF');
+      expect(link.priority, 2);
+      expect(link.describe, 'Meshtastic_1234');
+      final decoded = LoraLinkConfig.decode(link.encode())!;
+      expect(decoded, isA<BleLoraLink>());
+      expect((decoded as BleLoraLink).deviceId, 'AA:BB:CC:DD:EE:FF');
+      expect(decoded.name, 'Meshtastic_1234');
+    });
+
+    test('refuses an empty or oversized id', () {
+      expect(BleLoraLink.tryCreate(deviceId: '  '), isNull);
+      expect(BleLoraLink.tryCreate(deviceId: 'a' * 200), isNull);
+      expect(
+        BleLoraLink.tryCreate(deviceId: 'id', name: 'n' * 200),
+        isNull,
+      );
+    });
+  });
+
   group('LoraLinkConfig.decode', () {
     test('hostile input collapses to null', () {
       for (final raw in [

@@ -1,6 +1,7 @@
 import 'package:dtm_app/core/net/lora_discovery.dart';
 import 'package:dtm_app/core/transport/lora/lora_link_config.dart';
 import 'package:dtm_app/core/transport/lora/lora_probe.dart';
+import 'package:dtm_app/core/transport/lora/meshtastic_ble_link.dart';
 import 'package:dtm_app/core/transport/lora/meshtastic_discovery.dart';
 import 'package:dtm_app/core/transport/lora/serial_link.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,66 @@ void main() {
       expect(found.single.config, isA<UsbLoraLink>());
       expect(found.single.detail, 'Heltec V4');
       expect(found.single.nodeNum, 9);
+    });
+
+    test('BLE candidates are verified and sorted after Wi-Fi', () async {
+      final discovery = LoraDiscovery(
+        wifiScan: () async => const [
+          MeshtasticEndpoint('192.168.1.100', 4403),
+        ],
+        usbScan: () async => const [],
+        wifiProbe: (_, _) async => const LoraProbeResult(nodeNum: 5),
+        usbProbe: (_) async => null,
+        bleScan: () async => const [
+          BleDeviceInfo(id: 'AA:BB', name: 'Meshtastic_1'),
+          BleDeviceInfo(id: 'CC:DD', name: 'Headphones'),
+        ],
+        bleProbe: (device) async => device.id == 'AA:BB'
+            ? const LoraProbeResult(nodeNum: 6)
+            : null,
+      );
+      final found = await discovery.discover(
+        wifi: true,
+        ble: true,
+      );
+      expect(found, hasLength(2));
+      expect(found.first.config, isA<WifiLoraLink>());
+      expect(found.last.config, isA<BleLoraLink>());
+    });
+
+    test('one radio over BLE and Wi-Fi keeps the better link', () async {
+      final discovery = LoraDiscovery(
+        wifiScan: () async => const [
+          MeshtasticEndpoint('192.168.1.100', 4403),
+        ],
+        usbScan: () async => const [],
+        wifiProbe: (_, _) async => const LoraProbeResult(nodeNum: 5),
+        usbProbe: (_) async => null,
+        bleScan: () async => const [BleDeviceInfo(id: 'AA:BB')],
+        bleProbe: (_) async => const LoraProbeResult(nodeNum: 5),
+      );
+      final found = await discovery.discover(wifi: true, ble: true);
+      expect(found, hasLength(2));
+      final merged = LoraDiscovery.mergeCandidates(found);
+      expect(merged, hasLength(1));
+      expect(merged.single.config, isA<WifiLoraLink>());
+    });
+
+    test('a plain Wi-Fi pass never scans BLE or USB', () async {
+      var bleScanned = false;
+      final discovery = LoraDiscovery(
+        wifiScan: () async => const [],
+        usbScan: () async => const [],
+        wifiProbe: (_, _) async => null,
+        usbProbe: (_) async => null,
+        bleScan: () async {
+          bleScanned = true;
+          return const [];
+        },
+        bleProbe: (_) async => null,
+      );
+      await discovery.discover();
+      expect(bleScanned, isFalse);
     });
 
     test('a plain Wi-Fi pass never touches the USB bus', () async {

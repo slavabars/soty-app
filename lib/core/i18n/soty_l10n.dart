@@ -100,6 +100,7 @@ const Map<String, String> _unchangedKeys = {
   'Photo': 'Photo',
   'Wi-Fi': 'Wi-Fi',
   'USB': 'USB',
+  'Bluetooth': 'Bluetooth',
   'online': 'online',
   'offline': 'offline',
 };

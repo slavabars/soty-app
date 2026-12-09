@@ -54,7 +54,7 @@ void main() {
   ) async {
     final result = await open(tester);
     expect(find.text('Radio found on your network'), findsOneWidget);
-    expect(find.text('USB · USB /dev/ttyACM0'), findsOneWidget);
+    expect(find.text('USB · /dev/ttyACM0'), findsOneWidget);
     expect(find.text('Wi-Fi · 192.168.1.1:4403'), findsOneWidget);
     expect(find.textContaining('Current channel'), findsNothing);
 

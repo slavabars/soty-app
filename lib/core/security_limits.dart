@@ -540,6 +540,10 @@ const Duration loraAssemblySweep = Duration(seconds: 15);
 /// Meshtastic node before the suggestion is dropped.
 const Duration loraProbeTimeout = Duration(seconds: 2);
 
+/// A BLE connect + service discovery + config handshake is slower than a TCP
+/// probe, especially on the first connection, so it gets its own budget.
+const Duration loraBleProbeTimeout = Duration(seconds: 10);
+
 /// Discovery runs at most once per network and per activation; a forced scan
 /// on resume is throttled by this interval so it cannot become polling.
 const Duration loraDiscoveryCooldown = Duration(minutes: 10);

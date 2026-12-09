@@ -48,6 +48,7 @@ import 'core/transport/host/default_relay.dart';
 import 'core/transport/host/host_transport.dart';
 import 'core/transport/lora/lora_link_config.dart';
 import 'core/transport/lora/lora_transport.dart';
+import 'core/transport/lora/meshtastic_ble_link.dart';
 import 'core/transport/lora/meshtastic_tcp_link.dart';
 import 'core/transport/lora/serial_link.dart';
 import 'core/transport/mesh/mesh_transport.dart';
@@ -197,7 +198,9 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   HostTransport? _hostTransport;
   LoraTransport? _loraTransport;
   DateTime? _lastLoraScan;
+  bool _loraInitialScanDone = false;
   bool _loraDialogOpen = false;
+  Future<void> _loraScanChain = Future<void>.value();
   final LanAddrs _lanAddrs = LanAddrs();
 
   @override
@@ -265,7 +268,9 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       unawaited(_checkLanRelays());
       // And to notice a LoRa node that appeared while the app was away. The
       // cooldown keeps resume from turning into polling.
-      unawaited(_checkLora(usb: true, force: true, throttle: true));
+      unawaited(
+        _checkLora(usb: true, ble: true, force: true, throttle: true),
+      );
       // And refresh who is actually online now, instead of waiting for the
       // next message to reveal it.
       final p2p = _p2pTransport;
@@ -467,6 +472,13 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         // so a saved USB channel connects to whichever Heltec is attached.
         return LoraTransport(
           link: MeshtasticSerialLink(),
+          mode: _prefs.loraMode,
+        );
+      case BleLoraLink(:final deviceId, :final name):
+        return LoraTransport(
+          link: MeshtasticBleLink(
+            device: BleDeviceInfo(id: deviceId, name: name),
+          ),
           mode: _prefs.loraMode,
         );
     }
@@ -740,11 +752,16 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       if (lora != null) _loraTransport = lora;
       if (_prefs.loraEnabled && _prefs.loraLink == null) {
         // First start after the user enabled the radio without a channel:
-        // look once, after the first frame, so the dialog has a context.
+        // look once, after the first frame, so the dialog has a context. The
+        // connectivity stream usually fires first and does the same scan.
         unawaited(
           Future<void>.delayed(
             const Duration(seconds: 2),
-            () => _checkLora(usb: true, force: true),
+            () {
+              if (!_loraInitialScanDone) {
+                unawaited(_checkLora(usb: true, ble: true, force: true));
+              }
+            },
           ),
         );
       }
@@ -1415,8 +1432,8 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       enabled: () => _prefs.loraEnabled,
       current: () => _prefs.loraLink,
       ready: () => _loraTransport?.link.isReady == true,
-      discover: ({bool usb = false}) =>
-          discovery.discover(wifi: true, usb: usb),
+      discover: ({bool usb = false, bool ble = false}) =>
+          discovery.discover(wifi: true, usb: usb, ble: ble),
       declined: (key) => _prefs.loraDeclined.contains(key),
       onFound: _suggestLora,
     );
@@ -1426,7 +1443,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
           (event) {
             if (event.event != usb.UsbEvent.ACTION_USB_ATTACHED) return;
             _lastLoraScan = null;
-            unawaited(_checkLora(usb: true, force: true));
+            unawaited(_checkLora(usb: true, ble: true, force: true));
           },
           onError: (Object error) =>
               debugPrint('Soty USB events failed: $error'),
@@ -1442,12 +1459,21 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
   /// wakes often cannot turn discovery into polling.
   Future<void> _checkLora({
     bool usb = false,
+    bool ble = false,
     bool force = false,
     bool throttle = false,
   }) async {
     if (!_prefs.loraEnabled || _loraUsb || _loraHostDefine.isNotEmpty) return;
     final watcher = _loraWatcher;
     if (watcher == null) return;
+    if (!_loraInitialScanDone) {
+      // The first pass of a process must cover every link, even when the
+      // trigger was a plain Wi-Fi event.
+      _loraInitialScanDone = true;
+      usb = true;
+      ble = true;
+      force = true;
+    }
     if (throttle) {
       final last = _lastLoraScan;
       if (last != null &&
@@ -1457,7 +1483,17 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
     }
     _lastLoraScan = DateTime.now();
     final network = await _lanNetworkKey() ?? 'lan';
-    await watcher.check(networkKey: network, usb: usb, force: force);
+    // Scans are serialized: a forced full pass must not be dropped just
+    // because a Wi-Fi-only pass is still running.
+    _loraScanChain = _loraScanChain.then(
+      (_) => watcher.check(
+        networkKey: network,
+        usb: usb,
+        ble: ble,
+        force: force,
+      ),
+    );
+    await _loraScanChain;
   }
 
   /// Offers the verified LoRa channels. "Connect" saves the chosen channel and
@@ -1708,12 +1744,12 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
               onLoraSettingsChanged: _applyLoraSettings,
               onLoraActivated: () async {
                 _lastLoraScan = null;
-                await _checkLora(usb: true, force: true);
+                await _checkLora(usb: true, ble: true, force: true);
               },
               onFindLora: () async {
                 _lastLoraScan = null;
                 _loraWatcher?.resetNetwork();
-                await _checkLora(usb: true, force: true);
+                await _checkLora(usb: true, ble: true, force: true);
               },
               notifications: _notificationService,
               prefs: _prefs,

@@ -16,7 +16,8 @@ class LoraWatcher {
     required bool Function() enabled,
     required LoraLinkConfig? Function() current,
     required bool Function() ready,
-    required Future<List<LoraCandidate>> Function({bool usb}) discover,
+    required Future<List<LoraCandidate>> Function({bool usb, bool ble})
+    discover,
     required bool Function(String key) declined,
     this.onFound,
   }) : _enabled = enabled,
@@ -28,7 +29,7 @@ class LoraWatcher {
   final bool Function() _enabled;
   final LoraLinkConfig? Function() _current;
   final bool Function() _ready;
-  final Future<List<LoraCandidate>> Function({bool usb}) _discover;
+  final Future<List<LoraCandidate>> Function({bool usb, bool ble}) _discover;
   final bool Function(String key) _declined;
   final Future<void> Function(List<LoraCandidate> found)? onFound;
 
@@ -41,6 +42,7 @@ class LoraWatcher {
   Future<void> check({
     String? networkKey,
     bool usb = false,
+    bool ble = false,
     bool force = false,
   }) async {
     if (_busy || !_enabled()) return;
@@ -51,7 +53,7 @@ class LoraWatcher {
     try {
       if (networkKey != null) _lastNetworkKey = networkKey;
       if (_ready() && _current() != null) return;
-      final found = await _discover(usb: usb);
+      final found = await _discover(usb: usb, ble: ble);
       final currentKey = _current()?.key;
       final fresh = found
           .where(

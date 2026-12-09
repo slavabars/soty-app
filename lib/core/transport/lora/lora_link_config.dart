@@ -48,6 +48,12 @@ sealed class LoraLinkConfig {
         final port = raw['port'];
         if (host is! String || port is! int) return null;
         return WifiLoraLink.tryCreate(host: host, port: port);
+      case BleLoraLink.kind:
+        final id = raw['id'];
+        final name = raw['name'];
+        if (id is! String) return null;
+        if (name != null && name is! String) return null;
+        return BleLoraLink.tryCreate(deviceId: id, name: name as String?);
       case UsbLoraLink.kind:
         final vendorId = raw['vid'];
         final productId = raw['pid'];
@@ -176,11 +182,11 @@ class UsbLoraLink extends LoraLinkConfig {
     final name = portName;
     final label = description;
     if (name != null && label != null && label.isNotEmpty) {
-      return 'USB $name ($label)';
+      return '$name ($label)';
     }
-    if (name != null) return 'USB $name';
-    if (label != null && label.isNotEmpty) return 'USB $label';
-    return 'USB Meshtastic';
+    if (name != null) return name;
+    if (label != null && label.isNotEmpty) return label;
+    return 'Meshtastic';
   }
 
   @override
@@ -200,6 +206,53 @@ class UsbLoraLink extends LoraLinkConfig {
 
   @override
   bool operator ==(Object other) => other is UsbLoraLink && other.key == key;
+
+  @override
+  int get hashCode => key.hashCode;
+}
+
+/// A Meshtastic node reached over BLE GATT. The platform id is the identity;
+/// names are only for the dialog.
+class BleLoraLink extends LoraLinkConfig {
+  const BleLoraLink({required this.deviceId, this.name});
+
+  static const String kind = 'ble';
+
+  final String deviceId;
+  final String? name;
+
+  static BleLoraLink? tryCreate({required String deviceId, String? name}) {
+    final clean = deviceId.trim();
+    if (clean.isEmpty || clean.length > 128) return null;
+    final label = name?.trim();
+    if (label != null && label.length > 128) return null;
+    return BleLoraLink(
+      deviceId: clean,
+      name: label == null || label.isEmpty ? null : label,
+    );
+  }
+
+  @override
+  String get key => 'ble:$deviceId';
+
+  @override
+  String get describe => name ?? deviceId;
+
+  @override
+  String get kindKey => 'Bluetooth';
+
+  @override
+  int get priority => 2;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'id': deviceId,
+    'name': name,
+  };
+
+  @override
+  bool operator ==(Object other) => other is BleLoraLink && other.key == key;
 
   @override
   int get hashCode => key.hashCode;
