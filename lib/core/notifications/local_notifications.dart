@@ -107,6 +107,7 @@ class LocalNotificationService implements NotificationService {
 
   String _lastError = '';
   bool _initialized = false;
+  bool _launchHandled = false;
 
   @override
   Stream<String> get onNotificationTap => _taps.stream;
@@ -115,7 +116,10 @@ class LocalNotificationService implements NotificationService {
   String get lastError => _lastError;
 
   @override
-  Future<void> initialize({String? actionLabel}) async {
+  Future<void> initialize({
+    String? actionLabel,
+    bool requestPermission = true,
+  }) async {
     try {
       await _plugin.initialize(
         settings: initializationSettings(
@@ -129,17 +133,14 @@ class LocalNotificationService implements NotificationService {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       if (android != null) {
-        await android.requestNotificationsPermission();
-        await android.createNotificationChannel(channel);
-        // Cold start from a notification tap: surface the payload once. The
-        // freedesktop build has no such notion, and asking the platform
-        // anyway throws UnimplementedError there, which would leave the whole
-        // notifier looking broken.
-        final launched = await android.getNotificationAppLaunchDetails();
-        if (launched?.didNotificationLaunchApp ?? false) {
-          final payload = launched?.notificationResponse?.payload;
-          if (payload != null && payload.isNotEmpty) _taps.add(payload);
+        // The permission prompt dereferences the current Activity: a
+        // headless engine (foreground service) must not ask, or the plugin
+        // throws on the platform thread.
+        if (requestPermission) {
+          await android.requestNotificationsPermission();
+          await _readLaunchDetails(android);
         }
+        await android.createNotificationChannel(channel);
       }
       _initialized = true;
       _lastError = '';
@@ -270,6 +271,37 @@ class LocalNotificationService implements NotificationService {
     }
   }
 
+  /// Called once the first view attaches, for a notifier that started in a
+  /// headless engine: asks for POST_NOTIFICATIONS and surfaces a cold-start
+  /// tap. Both need an Activity, so they cannot run during `initialize`.
+  Future<void> handleUiAttached() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    try {
+      await android.requestNotificationsPermission();
+      await _readLaunchDetails(android);
+    } catch (error) {
+      _record(error);
+    }
+  }
+
+  /// Cold start from a notification tap: surface the payload once. The
+  /// freedesktop build has no such notion, and asking the platform anyway
+  /// throws UnimplementedError there, which would leave the whole notifier
+  /// looking broken.
+  Future<void> _readLaunchDetails(
+    AndroidFlutterLocalNotificationsPlugin android,
+  ) async {
+    if (_launchHandled) return;
+    _launchHandled = true;
+    final launched = await android.getNotificationAppLaunchDetails();
+    if (launched?.didNotificationLaunchApp ?? false) {
+      final payload = launched?.notificationResponse?.payload;
+      if (payload != null && payload.isNotEmpty) _taps.add(payload);
+    }
+  }
+
   /// Keeps the reason on screen instead of only in a log that release builds
   /// do not print: a notification that silently never appears otherwise looks
   /// exactly like a working one.
@@ -293,7 +325,10 @@ class NoopNotificationService implements NotificationService {
   String get lastError => '';
 
   @override
-  Future<void> initialize({String? actionLabel}) async {}
+  Future<void> initialize({
+    String? actionLabel,
+    bool requestPermission = true,
+  }) async {}
 
   @override
   Future<NotificationAvailability> availability() async =>

@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
@@ -31,7 +32,18 @@ class SotyBackgroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // START_NOT_STICKY when even the fallback type was refused: a sticky
         // restart would only loop through the same refusal.
-        return if (startAsForeground()) START_STICKY else START_NOT_STICKY
+        if (!startAsForeground()) return START_NOT_STICKY
+        // Promote first, then bring up the shared engine. A boot- or
+        // kill-restarted service has no Activity, so this is the only place
+        // the Dart delivery stack can start.
+        try {
+            SotyEngine.ensureStarted(this)
+        } catch (error: Exception) {
+            Log.e(TAG, "could not start the delivery engine", error)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return START_STICKY
     }
 
     /**
@@ -154,6 +166,7 @@ class SotyBackgroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "SotyBackgroundService"
         private const val channelId = "soty_bg"
         private const val notifId = 0x2a17
 

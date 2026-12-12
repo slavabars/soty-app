@@ -1,29 +1,24 @@
 package ru.dcns.soty
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
-import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugins.GeneratedPluginRegistrant
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 
 class MainActivity : FlutterFragmentActivity() {
     private var meshResult: MethodChannel.Result? = null
-    private var sotyEngine: FlutterEngine? = null
 
     // Backup export/restore uses the system document picker, so the file lives
     // wherever the user chose (Downloads, Drive, a USB stick) instead of app
@@ -127,22 +122,20 @@ class MainActivity : FlutterFragmentActivity() {
 
     // The engine outlives the activity: swiping the task away must not kill
     // the Dart isolate that owns the mesh radios and the relay connections,
-    // or the foreground service would keep an empty process alive.
-    override fun provideFlutterEngine(context: Context): FlutterEngine? {
-        var engine = sotyEngine
-        if (engine == null) {
-            engine = FlutterEngine(context).also {
-                it.dartExecutor.executeDartEntrypoint(
-                    DartExecutor.DartEntrypoint.createDefault(),
-                )
-                GeneratedPluginRegistrant.registerWith(it)
-            }
-            sotyEngine = engine
-        }
-        return engine
-    }
+    // or the foreground service would keep an empty process alive. The same
+    // engine is created by the service when no activity exists.
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        SotyEngine.ensureStarted(context)
 
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun onStart() {
+        super.onStart()
+        // The FlutterView exists by now; this is what lets a headless Dart
+        // entrypoint run `runApp`. Probing `attached` is authoritative if the
+        // push races with the Dart handler registration.
+        SotyEngine.notifyUiAttached()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -177,33 +170,13 @@ class MainActivity : FlutterFragmentActivity() {
             "ru.dcns.soty/mesh_permissions",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "status" -> result.success(meshStatus())
-                "request" -> requestMeshPermissions(result)
-                else -> result.notImplemented()
-            }
-        }
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "ru.dcns.soty/background_service",
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "start" -> {
-                    try {
-                        SotyBackgroundService.start(this)
-                        result.success(null)
-                    } catch (error: Exception) {
-                        result.error("unavailable", error.message, null)
-                    }
-                }
-                "stop" -> {
-                    SotyBackgroundService.stop(this)
-                    result.success(null)
-                }
-                "isIgnoringBatteryOptimizations" ->
-                    result.success(isIgnoringBatteryOptimizations())
-                "requestIgnoreBatteryOptimizations" -> {
-                    requestIgnoreBatteryOptimizations()
-                    result.success(null)
+                "status" -> result.success(SotyEngine.meshStatus(this))
+                "request" -> if (isFinishing || isDestroyed) {
+                    // A headless engine can outlive its activity; without a
+                    // window the prompt is impossible, so only report.
+                    result.success(SotyEngine.meshStatus(this))
+                } else {
+                    requestMeshPermissions(result)
                 }
                 else -> result.notImplemented()
             }
@@ -267,10 +240,6 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
-        // Identity seeds live in the Android Keystore, not in the SQLite file.
-        SecureIdentityChannel(this).register(
-            flutterEngine.dartExecutor.binaryMessenger,
-        )
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "ru.dcns.soty/share",
@@ -493,17 +462,17 @@ class MainActivity : FlutterFragmentActivity() {
         if (requestCode == meshRequestCode) {
             val result = meshResult
             meshResult = null
-            result?.success(meshStatus())
+            result?.success(SotyEngine.meshStatus(this))
         }
     }
 
     private fun requestMeshPermissions(result: MethodChannel.Result) {
-        val missing = meshPermissions().filter {
+        val missing = SotyEngine.meshPermissions().filter {
             ContextCompat.checkSelfPermission(this, it) !=
                 PackageManager.PERMISSION_GRANTED
         }
         if (missing.isEmpty() || meshResult != null) {
-            result.success(meshStatus())
+            result.success(SotyEngine.meshStatus(this))
             return
         }
         meshResult = result
@@ -512,64 +481,6 @@ class MainActivity : FlutterFragmentActivity() {
             missing.toTypedArray(),
             meshRequestCode,
         )
-    }
-
-    /** Granted and denied runtime permissions, so Dart can tell "denied" from
-     * "not applicable on this Android version". */
-    private fun meshStatus(): Map<String, Any> {
-        val required = meshPermissions()
-        val granted = mutableListOf<String>()
-        val denied = mutableListOf<String>()
-        for (permission in required) {
-            val state = ContextCompat.checkSelfPermission(this, permission)
-            if (state == PackageManager.PERMISSION_GRANTED) {
-                granted.add(permission)
-            } else {
-                denied.add(permission)
-            }
-        }
-        return mapOf(
-            "sdk" to Build.VERSION.SDK_INT,
-            "required" to required,
-            "granted" to granted,
-            "denied" to denied,
-        )
-    }
-
-    /** Only the permissions that are runtime permissions on this release.
-     * BLE came in at API 31, NEARBY_WIFI_DEVICES at API 33; below API 31 the
-     * legacy Bluetooth permissions are install-time grants but scanning still
-     * needs a runtime location grant, so that is the one to ask for there. */
-    private fun meshPermissions(): List<String> {
-        val permissions = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            permissions.add(Manifest.permission.BLUETOOTH_SCAN)
-            permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
-            permissions.add(Manifest.permission.BLUETOOTH_ADVERTISE)
-        } else {
-            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
-        }
-        return permissions
-    }
-
-    private fun isIgnoringBatteryOptimizations(): Boolean {
-        val power = getSystemService(PowerManager::class.java)
-        return power.isIgnoringBatteryOptimizations(packageName)
-    }
-
-    private fun requestIgnoreBatteryOptimizations() {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-            .setData(Uri.parse("package:$packageName"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(intent)
-        } catch (error: Exception) {
-            // Play-restricted on some builds; the Settings row falls back to a
-            // manual "No restrictions" how-to in the README.
-        }
     }
 
     private companion object {

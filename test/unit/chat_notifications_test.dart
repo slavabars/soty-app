@@ -19,7 +19,10 @@ class _FakeService implements NotificationService {
   Stream<String> get onNotificationTap => _taps.stream;
 
   @override
-  Future<void> initialize({String? actionLabel}) async {}
+  Future<void> initialize({
+    String? actionLabel,
+    bool requestPermission = true,
+  }) async {}
 
   @override
   Future<void> showChatMessage({

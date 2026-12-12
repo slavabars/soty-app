@@ -235,6 +235,31 @@ adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
 
 Тип выбирается на каждом `onStartCommand`: `connectedDevice`, если выдано хотя бы одно из `BLUETOOTH_ADVERTISE`/`CONNECT`/`SCAN`; иначе на API 34+ `remoteMessaging`; на более старых API и как последний резерв — `dataSync`. Смена разрешения без перезапуска приложения тип не меняет — это осознанно, чтобы не стартовать сервис, который пользователь выключил.
 
+### 4.0b Автозапуск после перезагрузки (T-164)
+
+После `adb reboot` сервис поднимает `BootReceiver` (`BOOT_COMPLETED`/`MY_PACKAGE_REPLACED`), а сервис сам создаёт общий `FlutterEngine` — Activity не открывается. `main()` сначала запускает доставку и вызывает `runApp` только после сигнала `MainActivity.onStart` о том, что view прикреплён; поэтому один и тот же изолят работает и без экрана, и с ним.
+
+```bash
+# A перезагружается; приложение не открываем.
+adb -s emulator-5554 reboot
+adb -s emulator-5554 wait-for-device
+adb -s emulator-5554 shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 3; done'
+adb -s emulator-5554 forward tcp:5012 tcp:4010
+adb -s emulator-5554 shell pidof ru.dcns.soty                     # процесс движка есть
+adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
+  | grep -E 'isForeground|types='                                 # FGS, types=0x...
+adb -s emulator-5554 logcat -b crash | grep -c 'FATAL EXCEPTION'  # 0
+adb -s emulator-5554 logcat -d -s flutter | grep 'Soty p2p ready' # доставка поднялась headless
+# Отправляем с B, затем проверяем баннер и сохранённый плейнтекст.
+adb -s emulator-5554 shell dumpsys notification --noredact | grep android.text
+adb -s emulator-5554 exec-out run-as ru.dcns.soty cat files/dtm.sqlite \
+  > /tmp/opencode/emu/a.sqlite
+dart run tool/identity_probe.dart /tmp/opencode/emu/a 14701
+dart run tool/decrypt_stored.dart /tmp/opencode/emu/a
+```
+
+`dumpsys activity services` должен показывать сервис, хотя `dumpsys window` всё ещё фокусирует launcher: это и есть доказательство, что Dart-стек работает без UI. Открытие приложения после этого прикрепляет тот же движок — `pidof` не меняется, а `Soty p2p ready` в логе остаётся один.
+
 ### 4.1 Media e2e (голосовые заметки + фото)
 
 У composer есть кнопка **mic** (удерживать для записи) и кнопка **photo**. Обе управляются обычными жестами `adb input`; баннер записи показывает оставшиеся секунды, например `content-desc="Recording… 24 s left"`.

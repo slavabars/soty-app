@@ -39,7 +39,7 @@ const Set<String> _dynamicKeySources = {
   'update_banner.dart:controller.readyToInstall ? \'Install\' : \'Download\'',
   'main.dart:message',
   'main.dart:appLockResetNotice',
-  'main.dart:kind == MediaKind.voice ? \'Voice message\' : '
+  'soty_core.dart:kind == MediaKind.voice ? \'Voice message\' : '
       'kind == MediaKind.video ? \'Video\' : '
       'kind == MediaKind.file ? \'File\' : \'Photo\'',
   'relays_screen.dart:key',

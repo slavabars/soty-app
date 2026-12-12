@@ -27,7 +27,15 @@ abstract class NotificationService {
   /// [actionLabel] is the text a notification server shows for the action that
   /// opens the chat; it is localized by the caller because the notifier has
   /// no access to the app's locale.
-  Future<void> initialize({String? actionLabel});
+  ///
+  /// [requestPermission] is false when the caller is a headless engine: the
+  /// Android permission prompt needs an Activity, and asking without one
+  /// crashes the platform plugin. The permission is requested by the UI on its
+  /// first attach instead.
+  Future<void> initialize({
+    String? actionLabel,
+    bool requestPermission = true,
+  });
 
   /// Shows a notification for a new peer message. [peerPubKey] becomes the
   /// tap payload that opens the conversation.

@@ -29,6 +29,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- Restart message delivery after a reboot or an app update: without a
+         push channel this receiver is the only wake-up the relay can get. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- User-initiated battery-exemption dialog in Settings (opt-in only). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- In-app update: hand a downloaded APK to the package installer. The
@@ -88,6 +91,18 @@
             android:name=".SotyBackgroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|remoteMessaging|dataSync"/>
+        <!-- Boot and update wake-ups start the service, which starts the
+             shared Flutter engine with no Activity. Both actions are protected
+             system broadcasts, so an exported receiver cannot be spoofed. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <!-- Shrinker config for the release build: keeps the notification
              chime and icons that are referenced only from Dart code. -->
         <meta-data

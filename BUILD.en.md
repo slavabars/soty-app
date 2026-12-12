@@ -219,6 +219,31 @@ adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
 
 The type is chosen on every `onStartCommand`: `connectedDevice` when at least one of `BLUETOOTH_ADVERTISE`/`CONNECT`/`SCAN` is granted; otherwise `remoteMessaging` on API 34+; on older APIs and as the last resort `dataSync`. Changing a permission without restarting the app does not change the type — deliberate, so the app never starts a service the user stopped.
 
+### 4.0b Autostart after a reboot (T-164)
+
+After `adb reboot` the service is started by `BootReceiver` (`BOOT_COMPLETED`/`MY_PACKAGE_REPLACED`), and the service creates the shared `FlutterEngine` itself — no Activity is opened. `main()` starts delivery first and calls `runApp` only after `MainActivity.onStart` reports that a view is attached, so one isolate serves both the headless and the visible app.
+
+```bash
+# A is rebooted; do not launch the app.
+adb -s emulator-5554 reboot
+adb -s emulator-5554 wait-for-device
+adb -s emulator-5554 shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 3; done'
+adb -s emulator-5554 forward tcp:5012 tcp:4010
+adb -s emulator-5554 shell pidof ru.dcns.soty                     # engine process exists
+adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
+  | grep -E 'isForeground|types='                                 # FGS, types=0x...
+adb -s emulator-5554 logcat -b crash | grep -c 'FATAL EXCEPTION'  # 0
+adb -s emulator-5554 logcat -d -s flutter | grep 'Soty p2p ready' # delivery is up headless
+# Send from B, then confirm the banner and the stored plaintext.
+adb -s emulator-5554 shell dumpsys notification --noredact | grep android.text
+adb -s emulator-5554 exec-out run-as ru.dcns.soty cat files/dtm.sqlite \
+  > /tmp/opencode/emu/a.sqlite
+dart run tool/identity_probe.dart /tmp/opencode/emu/a 14701
+dart run tool/decrypt_stored.dart /tmp/opencode/emu/a
+```
+
+`dumpsys activity services` must show the service even though `dumpsys window` still focuses the launcher: that is the proof that the Dart stack runs without a UI. Opening the app afterwards attaches the same engine — `pidof` does not change and `Soty p2p ready` appears only once.
+
 
 
 The composer owns a **mic** button (hold to record) and a **photo** button. Both are driven with plain `adb input` gestures; the recording banner shows the remaining seconds, e.g. `content-desc="Recording… 24 s left"`.
