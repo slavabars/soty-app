@@ -383,9 +383,14 @@ const Map<String, String> _it = {
   'Permission required': 'Autorizzazione richiesta',
   'Unavailable': 'Non disponibile',
   'Background': 'In background',
-  'Work in background': 'Lavora in background',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'Mantieni la mesh e i relay attivi quando non sei nella chat',
+  'Background delivery': 'Consegna in background',
+  'On. Messages arrive while the phone is on.':
+      'Attiva. I messaggi arrivano finché il telefono è acceso.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android può ritardare i messaggi. Consenti a Soty di funzionare '
+      'senza limiti della batteria.',
+  'Allow': 'Consenti',
   'Battery optimization': 'Ottimizzazione batteria',
   'No restrictions': 'Nessuna restrizione',
   'Restricted by the system': 'Limitata dal sistema',

@@ -376,9 +376,14 @@ const Map<String, String> _tr = {
   'Permission required': 'İzin gerekli',
   'Unavailable': 'Kullanılamıyor',
   'Background': 'Arka plan',
-  'Work in background': 'Arka planda çalış',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'Uygulama sohbette değilken mesh ağını ve relay sunucularını açık tut',
+  'Background delivery': 'Arka plan teslimatı',
+  'On. Messages arrive while the phone is on.':
+      'Açık. Telefon açıkken mesajlar gelir.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android mesajları geciktirebilir. Soty’nin pil kısıtlaması olmadan '
+      'çalışmasına izin verin.',
+  'Allow': 'İzin ver',
   'Battery optimization': 'Pil optimizasyonu',
   'No restrictions': 'Kısıtlama yok',
   'Restricted by the system': 'Sistem tarafından kısıtlandı',

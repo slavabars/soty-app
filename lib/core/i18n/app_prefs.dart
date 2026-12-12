@@ -28,7 +28,7 @@ class AppPrefs extends ChangeNotifier {
   static const String localeKey = 'soty.locale';
   static const String themeKey = 'soty.theme';
   static const String storeOutgoingKey = 'soty.storeOutgoing';
-  static const String backgroundKey = 'soty.background';
+  static const String batteryPromptedKey = 'soty.batteryPrompted';
   static const String sendOnEnterKey = 'soty.sendOnEnter';
   static const String readReceiptsKey = 'soty.readReceipts';
   static const String emojiRecentsKey = 'soty.emojiRecents';
@@ -45,7 +45,7 @@ class AppPrefs extends ChangeNotifier {
   SotyTheme _theme = SotyTheme.system;
   int _retentionDays = 30;
   bool _storeOutgoing = false;
-  bool _background = true;
+  bool _batteryPrompted = false;
   bool _sendOnEnter = true;
   bool _readReceipts = true;
   RelayMode _relayMode = RelayMode.manual;
@@ -68,9 +68,9 @@ class AppPrefs extends ChangeNotifier {
   /// local database so they stay readable after a restart. Off by default.
   bool get storeOutgoing => _storeOutgoing;
 
-  /// Whether the foreground service keeps the mesh and relay connections
-  /// alive while the app is in the background. On by default.
-  bool get background => _background;
+  /// Whether the one-time battery-optimization hint was already shown. The
+  /// hint is informational: background delivery itself is always on.
+  bool get batteryPrompted => _batteryPrompted;
 
   /// Whether pressing Enter in the composer sends the message instead of
   /// inserting a new line. On by default.
@@ -142,8 +142,7 @@ class AppPrefs extends ChangeNotifier {
     }
     final storeOutgoingRaw = await settings.get(storeOutgoingKey);
     _storeOutgoing = storeOutgoingRaw == 'true';
-    final backgroundRaw = await settings.get(backgroundKey);
-    _background = backgroundRaw != 'false';
+    _batteryPrompted = await settings.get(batteryPromptedKey) == 'true';
     final sendOnEnterRaw = await settings.get(sendOnEnterKey);
     _sendOnEnter = sendOnEnterRaw != 'false';
     final readReceiptsRaw = await settings.get(readReceiptsKey);
@@ -245,10 +244,10 @@ class AppPrefs extends ChangeNotifier {
     await _settings?.set(storeOutgoingKey, '$value');
   }
 
-  Future<void> setBackground(bool value) async {
-    _background = value;
+  Future<void> setBatteryPrompted(bool value) async {
+    _batteryPrompted = value;
     notifyListeners();
-    await _settings?.set(backgroundKey, '$value');
+    await _settings?.set(batteryPromptedKey, '$value');
   }
 
   Future<void> setSendOnEnter(bool value) async {

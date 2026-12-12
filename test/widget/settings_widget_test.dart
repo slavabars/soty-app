@@ -1120,13 +1120,17 @@ void main() {
       expect(find.text('2 visible · 0 connected'), findsOneWidget);
     });
 
-    testWidgets('offers the background toggle and the battery row',
+    testWidgets('shows the background status and the battery row',
         (tester) async {
       await pumpSettings(tester);
-      await tester.scrollUntilVisible(find.text('Work in background'), 300);
+      await tester.scrollUntilVisible(find.text('Background delivery'), 300);
       await tester.pumpAndSettle();
 
-      expect(find.text('Work in background'), findsOneWidget);
+      expect(find.text('Background delivery'), findsOneWidget);
+      expect(
+        find.text('On. Messages arrive while the phone is on.'),
+        findsOneWidget,
+      );
       expect(find.text('Battery optimization'), findsOneWidget);
     });
 
@@ -1194,31 +1198,15 @@ void main() {
       expect(find.text('Could not check for updates'), findsOneWidget);
     });
 
-    testWidgets('toggling background off persists the choice', (tester) async {
-      final db = AppDatabase.inMemory();
-      addTearDown(db.close);
-      final dao = SettingsDao(db);
-      final prefs = AppPrefs()..attach(dao);
-      await prefs.load();
+    testWidgets('background delivery has no opt-out switch', (tester) async {
+      await pumpSettings(tester);
+      await tester.scrollUntilVisible(find.text('Background delivery'), 300);
+      await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: SettingsScreen(
-            identity: identity,
-            messenger: messenger,
-            appLock: lock,
-            prefs: prefs,
-          ),
-        ),
+      expect(
+        find.widgetWithText(SwitchListTile, 'Background delivery'),
+        findsNothing,
       );
-      await tester.pump();
-      await tester.scrollUntilVisible(find.text('Work in background'), 300);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Work in background'));
-      await tester.pumpAndSettle();
-
-      expect(prefs.background, isFalse);
-      expect(await dao.get(AppPrefs.backgroundKey), 'false');
     });
   });
   group('SettingsScreen notifications', () {

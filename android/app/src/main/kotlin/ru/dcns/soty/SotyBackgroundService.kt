@@ -47,10 +47,23 @@ class SotyBackgroundService : Service() {
         val preferred = preferredForegroundType()
         if (tryStartForeground(notification, preferred)) return true
         // The preferred type was refused (the permission was revoked between
-        // the check and the call). dataSync needs no runtime permission, so it
-        // keeps the notification and the process alive without crashing.
+        // the check and the call). remoteMessaging has no runtime permission
+        // and no time cap, so it keeps message delivery alive; dataSync needs
+        // nothing either and is the last resort.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            preferred != ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING &&
+            tryStartForeground(
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING,
+            )
+        ) {
+            return true
+        }
         if (preferred != ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC &&
-            tryStartForeground(notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            tryStartForeground(
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
         ) {
             return true
         }
@@ -63,6 +76,8 @@ class SotyBackgroundService : Service() {
             true
         } catch (_: SecurityException) {
             false
+        } catch (_: IllegalArgumentException) {
+            false
         }
 
     /**
@@ -71,16 +86,19 @@ class SotyBackgroundService : Service() {
      * while the user has denied nearby devices throws [SecurityException] and
      * takes the whole process down. The mesh is the always-on part and that
      * type has no time cap, so it stays the preferred one; without a
-     * permission, only [ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC] may be
-     * claimed (it is capped at six hours on Android 15+).
+     * permission, [ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING] keeps
+     * message delivery alive with no runtime permission and no time cap, while
+     * [ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC] would stop after six
+     * hours on Android 15+.
      */
     private fun preferredForegroundType(): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-            canUseConnectedDevice()
-        ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             return ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         }
-        return ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        if (canUseConnectedDevice()) {
+            return ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        }
+        return ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
     }
 
     /**

@@ -382,9 +382,13 @@ const Map<String, String> _ar = {
   'Permission required': 'الإذن مطلوب',
   'Unavailable': 'غير متاح',
   'Background': 'الخلفية',
-  'Work in background': 'العمل في الخلفية',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'إبقاء الشبكة والمرحّلات نشطة أثناء عدم وجودك في الدردشة',
+  'Background delivery': 'التسليم في الخلفية',
+  'On. Messages arrive while the phone is on.':
+      'مفعّل. تصل الرسائل ما دام الهاتف قيد التشغيل.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'قد يؤخر Android الرسائل. اسمح لـ Soty بالعمل دون قيود البطارية.',
+  'Allow': 'السماح',
   'Battery optimization': 'تحسين البطارية',
   'No restrictions': 'بدون قيود',
   'Restricted by the system': 'مقيّدة من النظام',

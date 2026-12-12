@@ -371,9 +371,13 @@ const Map<String, String> _ko = {
   'Permission required': '권한 필요',
   'Unavailable': '사용할 수 없음',
   'Background': '백그라운드',
-  'Work in background': '백그라운드에서 작동',
-  'Keep mesh and relays alive while the app is not in the chat':
-      '채팅 화면이 아닐 때도 메시와 릴레이를 유지해요',
+  'Background delivery': '백그라운드 전달',
+  'On. Messages arrive while the phone is on.':
+      '켜짐. 휴대폰이 켜져 있는 동안 메시지가 도착합니다.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android가 메시지를 지연시킬 수 있습니다. Soty가 배터리 제한 없이 실행되도록 허용하세요.',
+  'Allow': '허용',
   'Battery optimization': '배터리 최적화',
   'No restrictions': '제한 없음',
   'Restricted by the system': '시스템에서 제한됨',

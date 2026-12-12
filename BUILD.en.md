@@ -190,7 +190,36 @@ dart run tool/decrypt_stored.dart /tmp/opencode/emu/a    # verify + decrypt
 
 UI scripting gotchas: use `KEYCODE_TAB` to move between dialog fields (the IME shifts the dialog and breaks hard-coded taps), `%s` for spaces in `input text`, and re-dump `uiautomator` bounds after the keyboard opens.
 
-### 4.1 Media e2e (voice notes + photos)
+### 4.0a Background service and denied nearby-device permission
+
+Android 14+ checks the permission for each foreground service type. `SotyBackgroundService` must start without `connectedDevice` when the user denied the nearby-device permissions, otherwise the process crash-loops with `SecurityException: Starting FGS with type connectedDevice` (T-131). Background delivery does not switch off: without Bluetooth permissions the service starts as `remoteMessaging` (no runtime permission and no time cap), and `dataSync` (six hours on Android 15+) remains the last resort only.
+
+```bash
+# Denied: the service must start as remoteMessaging (types=0x200), no crash loop.
+for p in NEARBY_WIFI_DEVICES BLUETOOTH_SCAN BLUETOOTH_CONNECT BLUETOOTH_ADVERTISE; do
+  adb -s emulator-5554 shell pm revoke ru.dcns.soty android.permission.$p
+done
+adb -s emulator-5554 shell am force-stop ru.dcns.soty
+adb -s emulator-5554 shell am start -n ru.dcns.soty/.MainActivity
+sleep 8
+adb -s emulator-5554 logcat -d -b crash | grep -c 'FATAL EXCEPTION'   # 0
+adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
+  | grep -E 'isForeground|types='                                     # types=0x00000200
+
+# Granted again: the service returns to connectedDevice (types=0x10).
+for p in NEARBY_WIFI_DEVICES BLUETOOTH_SCAN BLUETOOTH_CONNECT BLUETOOTH_ADVERTISE; do
+  adb -s emulator-5554 shell pm grant ru.dcns.soty android.permission.$p
+done
+adb -s emulator-5554 shell am force-stop ru.dcns.soty
+adb -s emulator-5554 shell am start -n ru.dcns.soty/.MainActivity
+sleep 8
+adb -s emulator-5554 shell dumpsys activity services ru.dcns.soty \
+  | grep -E 'isForeground|types='                                     # types=0x00000010
+```
+
+The type is chosen on every `onStartCommand`: `connectedDevice` when at least one of `BLUETOOTH_ADVERTISE`/`CONNECT`/`SCAN` is granted; otherwise `remoteMessaging` on API 34+; on older APIs and as the last resort `dataSync`. Changing a permission without restarting the app does not change the type — deliberate, so the app never starts a service the user stopped.
+
+
 
 The composer owns a **mic** button (hold to record) and a **photo** button. Both are driven with plain `adb input` gestures; the recording banner shows the remaining seconds, e.g. `content-desc="Recording… 24 s left"`.
 

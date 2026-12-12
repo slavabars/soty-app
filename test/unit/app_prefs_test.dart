@@ -20,7 +20,7 @@ void main() {
       expect(prefs.theme, SotyTheme.system);
       expect(prefs.theme.toThemeMode(), ThemeMode.system);
       expect(prefs.storeOutgoing, isFalse);
-      expect(prefs.background, isTrue);
+      expect(prefs.batteryPrompted, isFalse);
       expect(prefs.sendOnEnter, isTrue);
       expect(prefs.relayMode, RelayMode.manual);
       expect(prefs.relayShare, isFalse);
@@ -197,7 +197,7 @@ void main() {
       expect(restored.relayMode, RelayMode.manual);
     });
 
-    test('setBackground notifies and persists', () async {
+    test('setBatteryPrompted notifies and persists', () async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);
       final dao = SettingsDao(db);
@@ -205,9 +205,9 @@ void main() {
       var notified = 0;
       prefs.addListener(() => notified++);
 
-      await prefs.setBackground(false);
-      expect(prefs.background, isFalse);
-      expect(await dao.get(AppPrefs.backgroundKey), 'false');
+      await prefs.setBatteryPrompted(true);
+      expect(prefs.batteryPrompted, isTrue);
+      expect(await dao.get(AppPrefs.batteryPromptedKey), 'true');
 
       expect(notified, 1);
     });
@@ -246,12 +246,12 @@ void main() {
       expect(restored.sendOnEnter, isTrue);
     });
 
-    test('load keeps background on when the key is absent', () async {
+    test('the battery hint starts unseen', () async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);
       final restored = AppPrefs()..attach(SettingsDao(db));
       await restored.load();
-      expect(restored.background, isTrue);
+      expect(restored.batteryPrompted, isFalse);
     });
 
     test('read receipts default on', () {
@@ -292,15 +292,15 @@ void main() {
       expect(restored.readReceipts, isTrue);
     });
 
-    test('load restores a disabled background toggle', () async {
+    test('load restores a battery hint already shown', () async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);
       final dao = SettingsDao(db);
-      await dao.set(AppPrefs.backgroundKey, 'false');
+      await dao.set(AppPrefs.batteryPromptedKey, 'true');
 
       final restored = AppPrefs()..attach(SettingsDao(db));
       await restored.load();
-      expect(restored.background, isFalse);
+      expect(restored.batteryPrompted, isTrue);
     });
 
     test('unattached prefs still notify but do not persist', () async {

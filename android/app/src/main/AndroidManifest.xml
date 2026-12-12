@@ -27,6 +27,7 @@
          (dataSync) connections alive while the app is not on screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <!-- User-initiated battery-exemption dialog in Settings (opt-in only). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
@@ -81,11 +82,12 @@
             android:value="2" />
         <!-- Keeps the process and its mesh/relay connections alive while the
              app is backgrounded. connectedDevice covers the BLE/Wi-Fi mesh
-             continuous work; dataSync covers relay sync bursts. -->
+             continuous work; remoteMessaging covers message delivery with no
+             six-hour cap; dataSync is the last-resort type. -->
         <service
             android:name=".SotyBackgroundService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|dataSync"/>
+            android:foregroundServiceType="connectedDevice|remoteMessaging|dataSync"/>
         <!-- Shrinker config for the release build: keeps the notification
              chime and icons that are referenced only from Dart code. -->
         <meta-data

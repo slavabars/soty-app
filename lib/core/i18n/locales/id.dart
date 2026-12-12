@@ -382,9 +382,14 @@ const Map<String, String> _id = {
   'Permission required': 'Izin diperlukan',
   'Unavailable': 'Tidak tersedia',
   'Background': 'Latar belakang',
-  'Work in background': 'Bekerja di latar belakang',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'Jaga mesh dan relay tetap aktif saat Anda tidak di chat',
+  'Background delivery': 'Pengiriman latar belakang',
+  'On. Messages arrive while the phone is on.':
+      'Aktif. Pesan masuk selama ponsel menyala.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android dapat menunda pesan. Izinkan Soty berjalan tanpa batasan '
+      'baterai.',
+  'Allow': 'Izinkan',
   'Battery optimization': 'Optimasi baterai',
   'No restrictions': 'Tanpa batasan',
   'Restricted by the system': 'Dibatasi sistem',

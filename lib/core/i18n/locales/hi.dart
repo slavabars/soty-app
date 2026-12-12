@@ -380,9 +380,14 @@ const Map<String, String> _hi = {
   'Permission required': 'अनुमति आवश्यक',
   'Unavailable': 'अनुपलब्ध',
   'Background': 'बैकग्राउंड',
-  'Work in background': 'बैकग्राउंड में काम करें',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'ऐप चैट में न रहने पर मेश और रिले सक्रिय रखें',
+  'Background delivery': 'बैकग्राउंड डिलीवरी',
+  'On. Messages arrive while the phone is on.':
+      'चालू। फ़ोन चालू रहने तक संदेश आते हैं।',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android संदेशों में देरी कर सकता है। Soty को बैटरी प्रतिबंधों के '
+      'बिना चलाने दें।',
+  'Allow': 'अनुमति दें',
   'Battery optimization': 'बैटरी ऑप्टिमाइज़ेशन',
   'No restrictions': 'कोई प्रतिबंध नहीं',
   'Restricted by the system': 'सिस्टम द्वारा प्रतिबंधित',

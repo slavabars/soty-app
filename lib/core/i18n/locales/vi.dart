@@ -375,9 +375,14 @@ const Map<String, String> _vi = {
   'Permission required': 'Cần quyền',
   'Unavailable': 'Không khả dụng',
   'Background': 'Chạy nền',
-  'Work in background': 'Chạy ở chế độ nền',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'Giữ mesh và relay hoạt động khi bạn không ở trong cuộc trò chuyện',
+  'Background delivery': 'Gửi nền',
+  'On. Messages arrive while the phone is on.':
+      'Bật. Tin nhắn đến khi điện thoại đang bật.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android có thể trì hoãn tin nhắn. Cho phép Soty chạy không giới hạn '
+      'pin.',
+  'Allow': 'Cho phép',
   'Battery optimization': 'Tối ưu pin',
   'No restrictions': 'Không hạn chế',
   'Restricted by the system': 'Bị hệ thống hạn chế',

@@ -328,17 +328,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _ignoringBatteryOptimizations = ignoring);
   }
 
-  /// Applies the user's choice to run (or not) in the background, restarting
-  /// the foreground service when it was off and is now toggled on.
-  Future<void> _setBackground(bool value) async {
-    await widget.prefs.setBackground(value);
-    if (value) {
-      await BackgroundService().start();
-    } else {
-      await BackgroundService().stop();
-    }
-  }
-
   /// The battery row opens the user-initiated "no restrictions" dialog, then
   /// re-reads the state so the subtitle reflects the outcome.
   Future<void> _openBatteryOptimization() async {
@@ -1463,17 +1452,12 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
           Card(
             child: Column(
               children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.swap_vertical_circle_outlined),
-                  title: Text(tr('Work in background')),
+                ListTile(
+                  leading: const Icon(Icons.swap_vertical_circle_outlined),
+                  title: Text(tr('Background delivery')),
                   subtitle: Text(
-                    tr(
-                      'Keep mesh and relays alive while the app is not in '
-                      'the chat',
-                    ),
+                    tr('On. Messages arrive while the phone is on.'),
                   ),
-                  value: prefs.background,
-                  onChanged: (value) => unawaited(_setBackground(value)),
                 ),
                 const Divider(height: 1),
                 ListTile(

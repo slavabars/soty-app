@@ -368,9 +368,13 @@ const Map<String, String> _th = {
   'Permission required': 'ต้องอนุญาตสิทธิ์',
   'Unavailable': 'ไม่พร้อมใช้งาน',
   'Background': 'การทำงานเบื้องหลัง',
-  'Work in background': 'ทำงานเบื้องหลัง',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'ให้เมชและรีเลย์ทำงานต่อไปเมื่อคุณไม่ได้อยู่ในแชท',
+  'Background delivery': 'การส่งในเบื้องหลัง',
+  'On. Messages arrive while the phone is on.':
+      'เปิดอยู่ ข้อความจะมาถึงขณะโทรศัพท์เปิดอยู่',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android อาจหน่วงข้อความ ให้ Soty ทำงานโดยไม่มีข้อจำกัดแบตเตอรี่',
+  'Allow': 'อนุญาต',
   'Battery optimization': 'การประหยัดแบตเตอรี่',
   'No restrictions': 'ไม่มีข้อจำกัด',
   'Restricted by the system': 'ถูกจำกัดโดยระบบ',

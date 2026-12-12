@@ -426,9 +426,14 @@ const Map<String, String> _ru = {
   'Permission required': 'Требуется разрешение',
   'Unavailable': 'Недоступно',
   'Background': 'Фоновая работа',
-  'Work in background': 'Работать в фоне',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'Держать меш и релеи активными, когда вы не в чате',
+  'Background delivery': 'Фоновая доставка',
+  'On. Messages arrive while the phone is on.':
+      'Включена. Сообщения приходят, пока телефон включён.',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android может задерживать сообщения. Разрешите Soty работать без '
+      'ограничений батареи.',
+  'Allow': 'Разрешить',
   'Battery optimization': 'Оптимизация батареи',
   'No restrictions': 'Без ограничений',
   'Restricted by the system': 'Ограничена системой',

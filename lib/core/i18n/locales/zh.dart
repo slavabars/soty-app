@@ -345,9 +345,13 @@ const Map<String, String> _zh = {
   'Permission required': '需要权限',
   'Unavailable': '不可用',
   'Background': '后台运行',
-  'Work in background': '后台工作',
-  'Keep mesh and relays alive while the app is not in the chat':
-      '在您不在聊天界面时保持网状网络和中继活跃',
+  'Background delivery': '后台送达',
+  'On. Messages arrive while the phone is on.':
+      '已开启。手机开机时消息会送达。',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android 可能会延迟消息。允许 Soty 不受电池限制运行。',
+  'Allow': '允许',
   'Battery optimization': '电池优化',
   'No restrictions': '无限制',
   'Restricted by the system': '受系统限制',

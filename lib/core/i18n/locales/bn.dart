@@ -377,9 +377,14 @@ const Map<String, String> _bn = {
   'Permission required': 'অনুমতি প্রয়োজন',
   'Unavailable': 'অনুপলব্ধ',
   'Background': 'ব্যাকগ্রাউন্ড',
-  'Work in background': 'ব্যাকগ্রাউন্ডে কাজ করুন',
-  'Keep mesh and relays alive while the app is not in the chat':
-      'চ্যাটে না থাকা অবস্থায় মেশ ও রিলে সক্রিয় রাখুন',
+  'Background delivery': 'ব্যাকগ্রাউন্ড ডেলিভারি',
+  'On. Messages arrive while the phone is on.':
+      'চালু। ফোন চালু থাকলে বার্তা আসে।',
+  'Android may delay messages. Allow Soty to run without battery '
+  'restrictions.':
+      'Android বার্তা বিলম্বিত করতে পারে। Soty-কে ব্যাটারি বিধিনিষেধ ছাড়া '
+      'চলতে দিন।',
+  'Allow': 'অনুমতি দিন',
   'Battery optimization': 'ব্যাটারি অপ্টিমাইজেশন',
   'No restrictions': 'কোনো বিধিনিষেধ নেই',
   'Restricted by the system': 'সিস্টেম দ্বারা সীমাবদ্ধ',

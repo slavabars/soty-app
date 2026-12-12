@@ -260,6 +260,12 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
       final transport = _p2pTransport;
       if (transport != null) _startPresenceRefresh(transport);
     }
+    if (state == AppLifecycleState.paused) {
+      // START_STICKY covers a kill, but a user or an OEM cleaner can stop the
+      // service outright; going to the background is the last moment the app
+      // is allowed to start it again.
+      if (_messenger != null) unawaited(BackgroundService().start());
+    }
     if (state == AppLifecycleState.resumed) {
       // The phone may have switched Wi-Fi while backgrounded: re-enumerate
       // the LAN addresses and push the new set to the relays.
@@ -852,12 +858,13 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
 
       _startNotifications(messenger, processor);
 
-      if (_prefs.background) {
-        try {
-          await BackgroundService().start();
-        } catch (e, stack) {
-          debugPrint('background service unavailable: $e\n$stack');
-        }
+      // Background delivery is not optional: Soty has no push channel, so the
+      // foreground service is the only way a message reaches the device while
+      // the app is not on screen.
+      try {
+        await BackgroundService().start();
+      } catch (e, stack) {
+        debugPrint('background service unavailable: $e\n$stack');
       }
 
       _startPruning(messenger);
@@ -910,6 +917,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
             ),
           );
         }
+        unawaited(_maybeOfferBatteryPermission());
         unawaited(_checkDeepLink());
       });
     } catch (e, stack) {
@@ -918,6 +926,40 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
         setState(() => _bootstrapError = e);
       }
     }
+  }
+
+  /// One short, dismissible hint, not a modal: Android can hold messages back
+  /// until Soty is exempt from battery optimization. Background delivery is on
+  /// regardless; the hint only offers the exemption, once per install.
+  Future<void> _maybeOfferBatteryPermission() async {
+    if (!mounted ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _prefs.batteryPrompted) {
+      return;
+    }
+    final background = BackgroundService();
+    final exempt = await background.isIgnoringBatteryOptimizations();
+    await _prefs.setBatteryPrompted(true);
+    if (exempt || !mounted) return;
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          SotyL10n.forLocale(
+            _prefs.locale,
+            'Android may delay messages. Allow Soty to run without battery '
+            'restrictions.',
+          ),
+        ),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: SotyL10n.forLocale(_prefs.locale, 'Allow'),
+          onPressed: () =>
+              unawaited(background.requestIgnoreBatteryOptimizations()),
+        ),
+      ),
+    );
   }
 
   void _registerDevExtensions(MessengerController messenger) {
