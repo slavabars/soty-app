@@ -53,16 +53,6 @@ import '../features/messenger/messenger_controller.dart';
 import '../models/message_payload.dart';
 import '../models/peer.dart';
 
-/// Relays that no longer exist. Existing installs keep their persisted host
-/// list, so the dead addresses are removed explicitly on the next start.
-/// `85.198.75.50` was decommissioned with its server (November 2026) and
-/// `77.246.145.113` moved behind TLS on `soty.su`; keep both here until every
-/// install from before 1.7.18 has upgraded, then drop the tombstone.
-const Set<String> _retiredRelayHosts = <String>{
-  'ws://85.198.75.50:3100/ws',
-  'ws://77.246.145.113:3100/ws',
-};
-
 const String _bootstrapHostDefine = String.fromEnvironment(
   'SOTY_BOOTSTRAP_HOST',
 );
@@ -382,7 +372,7 @@ class SotyCore extends ChangeNotifier {
       peerImport: p2p,
       peerCount: () => p2p.knownPeers.length,
       bootstrapHost: _bootstrapHost,
-      retiredHosts: _retiredRelayHosts,
+      retiredHosts: kRetiredRelayHosts,
     );
     this.host = host;
     List<SharedRelay> shareableRelays() {

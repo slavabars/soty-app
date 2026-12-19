@@ -11,4 +11,12 @@ void main() {
       'fad55cc762eda3f6cbc9c6522030ce8ec29e87143c9c78f452038d24143a4e82',
     );
   });
+
+  test('the retired second relay is never kept as the default', () {
+    expect(
+      kRetiredRelayHosts,
+      contains('wss://price.dcns.ru/soty-ws'),
+    );
+    expect(kRetiredRelayHosts, isNot(contains('wss://soty.su/soty-ws')));
+  });
 }

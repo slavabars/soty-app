@@ -101,7 +101,7 @@ void main() {
     });
 
     test('a soty host link is tappable', () {
-      const link = 'soty://host?addr=wss%3A%2F%2Fprice.dcns.ru%2Fsoty-ws';
+      const link = 'soty://host?addr=wss%3A%2F%2Frelay.example.com%2Fsoty-ws';
       final spans = linkify(link);
       expect(spans.single.isLink, isTrue);
       expect(spans.single.url, link);

@@ -1,5 +1,17 @@
 import '../../host/host_link.dart';
 
+/// Relays that no longer exist. Existing installs keep their persisted host
+/// list, so the dead addresses are removed explicitly on the next start.
+/// `85.198.75.50` was decommissioned with its server (November 2026),
+/// `77.246.145.113` moved behind TLS on `soty.su`, and `price.dcns.ru` was
+/// shut down with its hosting in December 2026. Keep them here until installs
+/// from before the corresponding release have upgraded.
+const Set<String> kRetiredRelayHosts = <String>{
+  'ws://85.198.75.50:3100/ws',
+  'ws://77.246.145.113:3100/ws',
+  'wss://price.dcns.ru/soty-ws',
+};
+
 /// Baked-in default relay: the operator-run host on `soty.su` with its pinned
 /// Ed25519 identity. Shared by the bootstrap seed in `main.dart` and the relay
 /// settings, so "restore default" can never drift from the build-time default.
