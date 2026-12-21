@@ -529,4 +529,8 @@ const Map<String, String> _hi = {
   'No radio found': 'कोई रेडियो नहीं मिला',
   'Enter a valid host:port': 'मान्य host:port दर्ज करें',
   'Disconnect': 'डिस्कनेक्ट करें',
+  'Pin': 'पिन करें',
+  'Unpin': 'अनपिन करें',
+  'Pinned messages': 'पिन किए गए संदेश',
+  'Pinned message': 'पिन किया गया संदेश',
 };

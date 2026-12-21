@@ -512,4 +512,8 @@ const Map<String, String> _ko = {
   'No radio found': '라디오를 찾지 못했습니다',
   'Enter a valid host:port': '올바른 host:port를 입력하세요',
   'Disconnect': '연결 해제',
+  'Pin': '고정',
+  'Unpin': '고정 해제',
+  'Pinned messages': '고정된 메시지',
+  'Pinned message': '고정된 메시지',
 };

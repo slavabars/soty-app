@@ -525,4 +525,8 @@ const Map<String, String> _tr = {
   'No radio found': 'Radyo bulunamadı',
   'Enter a valid host:port': 'Geçerli bir host:port gir',
   'Disconnect': 'Bağlantıyı kes',
+  'Pin': 'Sabitle',
+  'Unpin': 'Sabitlemeyi kaldır',
+  'Pinned messages': 'Sabitlenen mesajlar',
+  'Pinned message': 'Sabitlenen mesaj',
 };

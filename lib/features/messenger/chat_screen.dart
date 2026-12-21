@@ -163,6 +163,20 @@ class _ChatScreenState extends State<ChatScreen> {
   /// sent or the banner is dismissed.
   UiMessage? _replyingTo;
 
+  /// Active pinned message ids for this chat, newest message first, and the
+  /// cursor of the pin bar. Pins are loaded from the DAO and synchronized
+  /// through the controller.
+  List<String> _pinnedIds = const [];
+  int _pinIndex = 0;
+
+  /// Message briefly highlighted after a jump from the pin bar.
+  String? _highlightMessageId;
+  Timer? _highlightTimer;
+
+  /// Pending jump target when the pin bar locates an older message. Reuses
+  /// the unread-anchor seek with this message id as its row.
+  String? _jumpMessageId;
+
   /// Whether the emoji panel is open, and which of its tabs is selected
   /// (`0` = recents, then one per [emojiCategories] entry).
   bool _emojiOpen = false;
@@ -290,6 +304,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _draftTimer?.cancel();
     _pendingTimer?.cancel();
     _queueIconTimer?.cancel();
+    _highlightTimer?.cancel();
     // Best-effort: the screen may be torn down after its database is gone
     // (the app's shutdown path, and every widget test), and a lost draft must
     // not turn into an unhandled async error.
@@ -402,21 +417,31 @@ class _ChatScreenState extends State<ChatScreen> {
     // compare keeps the frame budget of an open chat flat while messages from
     // elsewhere arrive.
     final title = widget.messenger.chatTitle(_conversationId);
+    final pins = await widget.messenger.pinnedMessageIds(_conversationId);
+    final pinsChanged = !_samePins(_pinnedIds, pins);
     final unchanged =
         _sameMessages(_messages, messages) && _renderedTitle == title;
     // Read the resting position before the new list lands: whether to follow
     // depends on where the user was, not on where the new bottom is.
     final stick = follow || _isNearBottom;
     final anchor = _unreadAtEntry;
-    if (!unchanged) {
+    if (!unchanged || pinsChanged || _loading) {
       setState(() {
-        _messages = messages;
-        _renderedTitle = title;
+        if (!unchanged) {
+          _messages = messages;
+          _renderedTitle = title;
+        }
+        if (pinsChanged) {
+          _pinnedIds = pins;
+          if (_pinnedIds.isEmpty) {
+            _pinIndex = 0;
+          } else if (_pinIndex >= _pinnedIds.length) {
+            _pinIndex = _pinnedIds.length - 1;
+          }
+        }
         _loading = false;
       });
-      _syncQueueIconAnimation();
-    } else if (_loading) {
-      setState(() => _loading = false);
+      if (!unchanged) _syncQueueIconAnimation();
     }
     if (_anchorPending || (anchor > 0 && !_anchorSpent)) {
       // Opening a chat that was left with unread messages: rest there once, so
@@ -486,6 +511,15 @@ class _ChatScreenState extends State<ChatScreen> {
     } finally {
       _loadingOlder = false;
     }
+  }
+
+  static bool _samePins(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Whether two rendered lists would look identical: same messages, same
@@ -603,6 +637,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _finishAnchoring() {
     if (!_anchorPending) return;
     _anchorPending = false;
+    _jumpMessageId = null;
     final follow = _followPending;
     _followPending = false;
     setState(() {});
@@ -622,6 +657,137 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted || !_scroll.hasClients) return;
       _scroll.jumpTo(0);
     });
+  }
+
+  String _pinPreviewFor(String messageId) {
+    UiMessage? found;
+    for (final message in _messages) {
+      if (message.id == messageId) {
+        found = message;
+        break;
+      }
+    }
+    if (found == null) return SotyL10n.tr(context, 'Pinned message');
+    final media = found.media;
+    if (media != null) {
+      return switch (media.kind) {
+        MediaKind.voice => SotyL10n.tr(context, 'Voice message'),
+        MediaKind.video => SotyL10n.tr(context, 'Video'),
+        MediaKind.photo => SotyL10n.tr(context, 'Photo'),
+        MediaKind.file => SotyL10n.tr(context, 'File'),
+      };
+    }
+    return _previewOf(found.body);
+  }
+
+  Widget _pinnedBar() {
+    final theme = Theme.of(context);
+    final id = _pinnedIds[_pinIndex.clamp(0, _pinnedIds.length - 1)];
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: ListTile(
+        dense: true,
+        leading: Icon(Icons.push_pin, color: theme.colorScheme.primary),
+        title: Text(
+          _pinPreviewFor(id),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Text('${_pinIndex + 1}/${_pinnedIds.length}'),
+        onTap: () => unawaited(_jumpToPin()),
+        onLongPress: () => unawaited(_showPinnedList()),
+      ),
+    );
+  }
+
+  Future<void> _ensureMessageLoaded(String messageId) async {
+    var guard = 0;
+    while (mounted &&
+        !_messages.any((m) => m.id == messageId) &&
+        !_loading &&
+        guard < 100) {
+      final before = _messages.length;
+      await _loadOlder();
+      if (!mounted || _messages.length == before) break;
+      guard++;
+    }
+  }
+
+  Future<void> _jumpToPin() async {
+    if (_pinnedIds.isEmpty) return;
+    final id = _pinnedIds[_pinIndex.clamp(0, _pinnedIds.length - 1)];
+    await _ensureMessageLoaded(id);
+    if (!mounted) return;
+    final index = _messages.indexWhere((m) => m.id == id);
+    if (index < 0) return;
+    final render = _messages.length - 1 - index;
+    setState(() {
+      _jumpMessageId = id;
+      _anchorSpent = true;
+      _anchorPending = true;
+      _followPending = false;
+      _highlightMessageId = id;
+      if (_pinnedIds.length > 1) {
+        _pinIndex = (_pinIndex + 1) % _pinnedIds.length;
+      }
+    });
+    _highlightTimer?.cancel();
+    _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _highlightMessageId = null);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_seekAnchor(render / _messages.length, 0));
+      }
+    });
+  }
+
+  Future<void> _showPinnedList() async {
+    final snapshot = List<String>.of(_pinnedIds);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              title: Text(
+                SotyL10n.tr(context, 'Pinned messages'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            for (var i = 0; i < snapshot.length; i++)
+              ListTile(
+                leading: const Icon(Icons.push_pin),
+                title: Text(
+                  _pinPreviewFor(snapshot[i]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.push_pin_outlined),
+                  tooltip: SotyL10n.tr(context, 'Unpin'),
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await widget.messenger.pinMessage(
+                      conversationId: _conversationId,
+                      messageId: snapshot[i],
+                      pinned: false,
+                    );
+                    await _reload();
+                  },
+                ),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  setState(() => _pinIndex = i);
+                  unawaited(_jumpToPin());
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _send() async {
@@ -1315,6 +1481,15 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
         const PopupMenuDivider(),
         PopupMenuItem(
+          value: 'pin',
+          child: Text(
+            SotyL10n.tr(
+              context,
+              _pinnedIds.contains(message.id) ? 'Unpin' : 'Pin',
+            ),
+          ),
+        ),
+        PopupMenuItem(
           value: 'info',
           child: Text(SotyL10n.tr(context, 'Message info')),
         ),
@@ -1331,6 +1506,13 @@ class _ChatScreenState extends State<ChatScreen> {
         await Clipboard.setData(ClipboardData(text: message.body));
       case 'share':
         await _share(message.body);
+      case 'pin':
+        await widget.messenger.pinMessage(
+          conversationId: _conversationId,
+          messageId: message.id,
+          pinned: !_pinnedIds.contains(message.id),
+        );
+        await _reload();
       case 'info':
         await showMessageInfoSheet(
           context,
@@ -1956,9 +2138,14 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _anchorItem = _anchorPending
-        ? _renderAnchorIndex(_messages, _unreadAtEntry)
-        : null;
+    if (_anchorPending && _jumpMessageId != null) {
+      final index = _messages.indexWhere((m) => m.id == _jumpMessageId);
+      _anchorItem = index < 0 ? null : _messages.length - 1 - index;
+    } else {
+      _anchorItem = _anchorPending
+          ? _renderAnchorIndex(_messages, _unreadAtEntry)
+          : null;
+    }
     final unavailableText = _isGroup
         ? SotyL10n.tr(
             context,
@@ -2046,6 +2233,7 @@ class _ChatScreenState extends State<ChatScreen> {
       body: Column(
         children: [
           if (!_isGroup && (_peer?.keyChanged ?? false)) _securityBanner(),
+          if (_pinnedIds.isNotEmpty) _pinnedBar(),
           Expanded(
             child: Stack(
               fit: StackFit.expand,
@@ -2078,6 +2266,8 @@ class _ChatScreenState extends State<ChatScreen> {
                           }
                           final bubble = _MessageBubble(
                             message: message,
+                            pinned: _pinnedIds.contains(message.id),
+                            highlighted: _highlightMessageId == message.id,
                             senderLabel: _isGroup && !message.outgoing
                                 ? widget.messenger
                                     .senderNameFor(_authorKey(message))
@@ -2334,6 +2524,12 @@ class _SwipeReplyBubbleState extends State<_SwipeReplyBubble>
 class _MessageBubble extends StatelessWidget {
   final UiMessage message;
 
+  /// Whether this message is currently pinned in its conversation.
+  final bool pinned;
+
+  /// Brief highlight after the pin bar jumped to this message.
+  final bool highlighted;
+
   /// Name of the author shown above an inbound group message (`null` in a 1:1
   /// chat and for our own bubbles, where the alignment already says who wrote).
   final String? senderLabel;
@@ -2358,6 +2554,8 @@ class _MessageBubble extends StatelessWidget {
 
   const _MessageBubble({
     required this.message,
+    this.pinned = false,
+    this.highlighted = false,
     this.senderLabel,
     this.onSotyLink,
     this.onDownload,
@@ -2380,11 +2578,15 @@ class _MessageBubble extends StatelessWidget {
     return Align(
       alignment: alignment,
       child: Container(
+        key: highlighted ? ValueKey('highlight-${message.id}') : null,
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(12),
+          border: highlighted
+              ? Border.all(color: theme.colorScheme.primary, width: 2)
+              : null,
         ),
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.72,
@@ -2393,6 +2595,15 @@ class _MessageBubble extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            if (pinned)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Icon(
+                  Icons.push_pin,
+                  size: 13,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             if (label != null && label.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),

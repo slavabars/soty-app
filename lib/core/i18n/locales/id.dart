@@ -530,4 +530,8 @@ const Map<String, String> _id = {
   'No radio found': 'Radio tidak ditemukan',
   'Enter a valid host:port': 'Masukkan host:port yang valid',
   'Disconnect': 'Putuskan',
+  'Pin': 'Sematkan',
+  'Unpin': 'Lepas sematan',
+  'Pinned messages': 'Pesan disematkan',
+  'Pinned message': 'Pesan disematkan',
 };

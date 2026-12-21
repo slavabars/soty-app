@@ -527,4 +527,8 @@ const Map<String, String> _ar = {
   'No radio found': 'لم يتم العثور على راديو',
   'Enter a valid host:port': 'أدخل host:port صالحًا',
   'Disconnect': 'قطع الاتصال',
+  'Pin': 'تثبيت',
+  'Unpin': 'إلغاء التثبيت',
+  'Pinned messages': 'الرسائل المثبتة',
+  'Pinned message': 'رسالة مثبتة',
 };

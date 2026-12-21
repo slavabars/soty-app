@@ -513,4 +513,8 @@ const Map<String, String> _th = {
   'No radio found': 'ไม่พบวิทยุ',
   'Enter a valid host:port': 'กรอก host:port ที่ถูกต้อง',
   'Disconnect': 'ตัดการเชื่อมต่อ',
+  'Pin': 'ปักหมุด',
+  'Unpin': 'เลิกปักหมุด',
+  'Pinned messages': 'ข้อความที่ปักหมุด',
+  'Pinned message': 'ข้อความที่ปักหมุด',
 };

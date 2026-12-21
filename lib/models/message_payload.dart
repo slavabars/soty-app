@@ -102,6 +102,11 @@ sealed class MessagePayload {
     }
 
     if (header == 'd1' || header == 'r1') {
+      // Pin sync rides inside a delivered-receipt container so older clients
+      // treat it as an empty control frame (never as a raw text bubble).
+      if (header == 'd1' && body.startsWith('p1:')) {
+        return PinSyncPayload.tryParseBody(body) ?? const DroppedPayload();
+      }
       // A receipt is a control frame even when its id list is unusable: it must
       // never surface as a text bubble showing the raw `d1 …` protocol string.
       return ReceiptPayload(
@@ -315,6 +320,20 @@ sealed class MessagePayload {
           ids: valid.skip(start).take(maxReceiptIds).toList(growable: false),
         ),
     ];
+  }
+
+  /// Encodes one pin/unpin operation as a delivered-receipt control frame.
+  /// The body has no comma and starts with `p1:` so an old client's receipt
+  /// parser ignores it (empty ids) instead of rendering the raw line.
+  static String composePinSync({
+    required String conversationId,
+    required String messageId,
+    required String actorX,
+    required int eventTs,
+    required bool pinned,
+  }) {
+    final op = pinned ? 'pin' : 'unpin';
+    return 'd1\np1:$op:$conversationId:$messageId:$actorX:$eventTs';
   }
 
   /// A media container for a 1:1 chat (`m1`) or a group chat (`m2`), with an
@@ -877,6 +896,52 @@ class ReceiptPayload extends MessagePayload {
   final List<String> ids;
 
   const ReceiptPayload({required this.kind, required this.ids});
+}
+
+/// Synchronizes one pin/unpin action with the other participant of a chat.
+/// Encoded inside a `d1` control container (see
+/// [MessagePayload.composePinSync]) so older clients ignore it as an empty
+/// receipt.
+class PinSyncPayload extends MessagePayload {
+  final String conversationId;
+  final String messageId;
+  final String actorX;
+  final int eventTs;
+  final bool pinned;
+
+  const PinSyncPayload({
+    required this.conversationId,
+    required this.messageId,
+    required this.actorX,
+    required this.eventTs,
+    required this.pinned,
+  });
+
+  static PinSyncPayload? tryParseBody(String body) {
+    if (!body.startsWith('p1:')) return null;
+    final parts = body.split(':');
+    if (parts.length != 6) return null;
+    if (parts[0] != 'p1') return null;
+    final op = parts[1];
+    if (op != 'pin' && op != 'unpin') return null;
+    final conversationId = parts[2];
+    final messageId = parts[3];
+    final actorX = parts[4];
+    if (!isHexOfLength(conversationId, 32) ||
+        !isHexOfLength(messageId, 32) ||
+        !isHexOfLength(actorX, 32)) {
+      return null;
+    }
+    final eventTs = int.tryParse(parts[5]);
+    if (eventTs == null || eventTs <= 0) return null;
+    return PinSyncPayload(
+      conversationId: conversationId.toLowerCase(),
+      messageId: messageId.toLowerCase(),
+      actorX: actorX.toLowerCase(),
+      eventTs: eventTs,
+      pinned: op == 'pin',
+    );
+  }
 }
 
 /// One voice note or photo travelling in a single envelope.

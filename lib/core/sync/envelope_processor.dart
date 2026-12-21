@@ -5,7 +5,13 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../models/envelope.dart';
 import '../../models/message_payload.dart'
-    show FileChunkPayload, FileRequestPayload, MessagePayload, ReceiptPayload;
+    show
+        DroppedPayload,
+        FileChunkPayload,
+        FileRequestPayload,
+        MessagePayload,
+        PinSyncPayload,
+        ReceiptPayload;
 import '../../models/message_status.dart';
 import '../crypto/envelope_crypto.dart';
 import '../crypto/keypair.dart';
@@ -177,7 +183,9 @@ class EnvelopeProcessor implements EnvelopeSink {
           source: source,
         );
         final payload = MessagePayload.parse(plaintext);
-        control = payload is ReceiptPayload;
+        control = payload is ReceiptPayload ||
+            payload is PinSyncPayload ||
+            payload is DroppedPayload;
         if (control) {
           await dao.markControl(envelope.id);
         } else if (payload is FileChunkPayload ||

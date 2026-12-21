@@ -4,7 +4,8 @@ import 'package:drift/drift.dart';
 import '../../models/envelope.dart';
 import '../../models/message_status.dart';
 import '../crypto/keypair.dart';
-import '../security_limits.dart' show maxPendingOutbound;
+import '../security_limits.dart'
+    show maxPendingOutbound, maxPinnedPerConversation;
 import '../transport/transport.dart' show Channel;
 import 'database.dart';
 import 'merkle.dart';
@@ -453,6 +454,87 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
   /// Deletes stored rows for [ids]: the envelope, its outgoing body cache and
   /// its delivery status. Used by the queue "Cancel" action, which only offers
   /// envelopes no transport has accepted.
+  /// Applies one pin/unpin operation with last-writer-wins on (eventTs, actor).
+  /// Returns whether the stored state changed. Active pins per conversation
+  /// are capped by [maxPinnedPerConversation].
+  Future<bool> applyPinEvent({
+    required String conversationId,
+    required String messageId,
+    required String actor,
+    required int eventTs,
+    required bool pinned,
+  }) async {
+    return transaction(() async {
+      final existing =
+          await (select(db.messagePins)..where(
+                (p) =>
+                    p.conversationId.equals(conversationId) &
+                    p.messageId.equals(messageId),
+              ))
+              .getSingleOrNull();
+      if (existing != null) {
+        if (eventTs < existing.eventTs) return false;
+        if (eventTs == existing.eventTs &&
+            actor.compareTo(existing.pinnedBy) <= 0) {
+          return false;
+        }
+      }
+      if (pinned && (existing == null || !existing.active)) {
+        final countRow = await customSelect(
+          'SELECT COUNT(*) AS c FROM message_pins '
+          'WHERE conversation_id = ? AND active = 1',
+          variables: [Variable<String>(conversationId)],
+        ).getSingle();
+        final active = countRow.read<int>('c');
+        if (active >= maxPinnedPerConversation) return false;
+      }
+      await into(db.messagePins).insert(
+        MessagePinsCompanion.insert(
+          conversationId: conversationId,
+          messageId: messageId,
+          pinnedBy: Value(actor),
+          pinnedAt: Value(pinned ? eventTs : 0),
+          eventTs: Value(eventTs),
+          active: Value(pinned),
+        ),
+        onConflict: DoUpdate(
+          (_) => MessagePinsCompanion(
+            pinnedBy: Value(actor),
+            pinnedAt: Value(pinned ? eventTs : 0),
+            eventTs: Value(eventTs),
+            active: Value(pinned),
+          ),
+        ),
+      );
+      return true;
+    });
+  }
+
+  /// Active pinned message ids of [conversationId], newest message first.
+  /// Pins whose message vanished are omitted by the join.
+  Future<List<String>> activePinsFor(String conversationId) async {
+    final rows = await customSelect(
+      'SELECT p.message_id AS id FROM message_pins p '
+      'JOIN messages m ON m.id = p.message_id '
+      'WHERE p.conversation_id = ? AND p.active = 1 '
+      'ORDER BY m.timestamp DESC, p.message_id DESC',
+      variables: [Variable<String>(conversationId)],
+    ).get();
+    return [for (final row in rows) row.read<String>('id')];
+  }
+
+  /// Whether [messageId] is actively pinned in [conversationId].
+  Future<bool> isPinned(String conversationId, String messageId) async {
+    final row =
+        await (select(db.messagePins)..where(
+              (p) =>
+                  p.conversationId.equals(conversationId) &
+                  p.messageId.equals(messageId),
+            ))
+            .getSingleOrNull();
+    return row?.active ?? false;
+  }
+
   Future<void> deleteMessages(Iterable<String> ids) async {
     final list = ids.toList(growable: false);
     if (list.isEmpty) return;
@@ -460,6 +542,7 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
     await (delete(db.outgoingBodies)..where((b) => b.id.isIn(list))).go();
     await (delete(db.messageStatuses)..where((s) => s.id.isIn(list))).go();
     await (delete(db.messageStatusEvents)..where((e) => e.id.isIn(list))).go();
+    await (delete(db.messagePins)..where((p) => p.messageId.isIn(list))).go();
   }
 
   /// Flags a stored envelope as a group container and records the group it
@@ -721,6 +804,8 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
       await (delete(db.outgoingBodies)..where((b) => b.id.isIn(chunk))).go();
       await (delete(db.messageStatuses)..where((s) => s.id.isIn(chunk))).go();
       await (delete(db.messageStatusEvents)..where((e) => e.id.isIn(chunk)))
+          .go();
+      await (delete(db.messagePins)..where((p) => p.messageId.isIn(chunk)))
           .go();
     }
     return PrunedBatch(

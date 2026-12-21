@@ -129,6 +129,7 @@ class ChatNotifications {
         FileRequestPayload() => null,
         DroppedPayload() => null,
         ReceiptPayload() => null,
+        PinSyncPayload() => null,
       };
 
   /// The text a banner should carry, or `null` when the message deserves no

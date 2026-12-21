@@ -1304,7 +1304,11 @@ class MessengerController {
   Future<void> _noteInbound(Envelope envelope) async {
     final plaintext = await _decrypt(envelope);
     final payload = MessagePayload.parse(plaintext);
-    if (payload is ReceiptPayload || payload is DroppedPayload) return;
+    if (payload is ReceiptPayload ||
+        payload is PinSyncPayload ||
+        payload is DroppedPayload) {
+      return;
+    }
     if (payload is FileManifestPayload) {
       await _acceptFileManifest(envelope, payload);
       return;
@@ -1485,6 +1489,10 @@ class MessengerController {
   /// relay that merely saw a ciphertext can never forge "delivered"/"read".
   Future<void> _applyReceipt(DecryptedMessage message) async {
     final payload = MessagePayload.parse(message.plaintext);
+    if (payload is PinSyncPayload) {
+      await _applyPinSync(payload, message);
+      return;
+    }
     if (payload is! ReceiptPayload) return;
     final senderX = peerByEdPubKey(message.senderPubKey)?.pubKey;
     if (senderX == null) return;
@@ -1501,6 +1509,99 @@ class MessengerController {
       advanced = true;
     }
     if (advanced) _notifyChange();
+  }
+
+  /// Active pinned message ids of [conversationId], newest message first.
+  Future<List<String>> pinnedMessageIds(String conversationId) =>
+      dao.activePinsFor(canonicalConversationId(conversationId));
+
+  /// Pins or unpins [messageId] in [conversationId], persists the LWW event
+  /// locally and sends the matching control frame to the other participant(s).
+  /// In a group every member receives the sync. Returns whether the local
+  /// state changed.
+  Future<bool> pinMessage({
+    required String conversationId,
+    required String messageId,
+    required bool pinned,
+  }) async {
+    final conversation = canonicalConversationId(conversationId);
+    final meta = await dao.messageMeta(messageId);
+    if (meta == null || meta.control) return false;
+    final eventTs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final changed = await dao.applyPinEvent(
+      conversationId: conversation,
+      messageId: messageId,
+      actor: myXPubKey,
+      eventTs: eventTs,
+      pinned: pinned,
+    );
+    if (!changed) return false;
+    await _syncPin(
+      conversationId: conversation,
+      messageId: messageId,
+      pinned: pinned,
+      eventTs: eventTs,
+    );
+    _notifyChange();
+    return true;
+  }
+
+  Future<void> _syncPin({
+    required String conversationId,
+    required String messageId,
+    required bool pinned,
+    required int eventTs,
+  }) async {
+    final recipients = <String>[];
+    if (isGroup(conversationId)) {
+      for (final key in await conversationDao.memberKeys(conversationId)) {
+        if (key != myXPubKey) recipients.add(key);
+      }
+    } else if (isHexOfLength(conversationId, 32) &&
+        _peers.containsKey(conversationId)) {
+      recipients.add(conversationId);
+    }
+    final plaintext = MessagePayload.composePinSync(
+      conversationId: conversationId,
+      messageId: messageId,
+      actorX: myXPubKey,
+      eventTs: eventTs,
+      pinned: pinned,
+    );
+    for (final recipient in recipients) {
+      try {
+        await _sendPayload(recipient, plaintext, control: true);
+      } catch (_) {
+        // Pin sync is best-effort; the local pin is already persisted.
+      }
+    }
+  }
+
+  Future<void> _applyPinSync(
+    PinSyncPayload payload,
+    DecryptedMessage message,
+  ) async {
+    final actorPeer = peerByEdPubKey(message.senderPubKey);
+    if (actorPeer == null || actorPeer.pubKey != payload.actorX) return;
+    final conversationId = payload.conversationId;
+    if (conversationId != payload.actorX) {
+      // Only a member of a group may pin inside that group.
+      final role =
+          await conversationDao.roleOf(conversationId, payload.actorX);
+      if (role == null) return;
+    }
+    final meta = await dao.messageMeta(payload.messageId);
+    if (meta == null || meta.control) return;
+    final changed = await dao.applyPinEvent(
+      conversationId: conversationId,
+      messageId: payload.messageId,
+      actor: payload.actorX,
+      eventTs: payload.eventTs,
+      pinned: payload.pinned,
+    );
+    if (!changed) return;
+    await _refreshConversations();
+    _notifyChange();
   }
 
   /// Re-pushes every queued outgoing envelope whose status is still below

@@ -483,4 +483,8 @@ const Map<String, String> _zh = {
   'No radio found': '未找到无线电',
   'Enter a valid host:port': '请输入有效的主机:端口',
   'Disconnect': '断开连接',
+  'Pin': '置顶',
+  'Unpin': '取消置顶',
+  'Pinned messages': '已置顶消息',
+  'Pinned message': '已置顶消息',
 };

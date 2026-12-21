@@ -581,4 +581,8 @@ const Map<String, String> _ru = {
   'No radio found': 'Радио не найдено',
   'Enter a valid host:port': 'Введите корректный адрес host:port',
   'Disconnect': 'Отключить',
+  'Pin': 'Закрепить',
+  'Unpin': 'Открепить',
+  'Pinned messages': 'Закреплённые сообщения',
+  'Pinned message': 'Закреплённое сообщение',
 };

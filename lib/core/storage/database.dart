@@ -300,6 +300,21 @@ class MessageStatusEvents extends Table {
   Set<Column> get primaryKey => {id, status};
 }
 
+/// Synchronized pins of a conversation. One row per (conversation, message),
+/// with an LWW timestamp/actor and a tombstone (`active == false`) so an old
+/// pin operation replayed later cannot resurrect an unpinned message.
+class MessagePins extends Table {
+  TextColumn get conversationId => text()();
+  TextColumn get messageId => text()();
+  TextColumn get pinnedBy => text().withDefault(const Constant(''))();
+  IntColumn get pinnedAt => integer().withDefault(const Constant(0))();
+  IntColumn get eventTs => integer().withDefault(const Constant(0))();
+  BoolColumn get active => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {conversationId, messageId};
+}
+
 @DriftDatabase(tables: [
   Messages,
   PrunedRoots,
@@ -312,6 +327,7 @@ class MessageStatusEvents extends Table {
   OutgoingBodies,
   MessageStatuses,
   MessageStatusEvents,
+  MessagePins,
   MediaBlobs,
   Transfers,
   TransferParts,
@@ -320,7 +336,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -410,6 +426,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 24 && from >= 23) {
         await m.addColumn(messageStatusEvents, messageStatusEvents.channel);
+      }
+      if (from < 25) {
+        await m.createTable(messagePins);
       }
       if (from < 19 && from >= 12) {
         await m.addColumn(mediaBlobs, mediaBlobs.path);

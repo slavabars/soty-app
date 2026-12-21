@@ -524,4 +524,8 @@ const Map<String, String> _bn = {
   'No radio found': 'কোনো রেডিও পাওয়া যায়নি',
   'Enter a valid host:port': 'বৈধ host:port লিখুন',
   'Disconnect': 'সংযোগ বিচ্ছিন্ন করুন',
+  'Pin': 'পিন করুন',
+  'Unpin': 'আনপিন করুন',
+  'Pinned messages': 'পিন করা বার্তা',
+  'Pinned message': 'পিন করা বার্তা',
 };

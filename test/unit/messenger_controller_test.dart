@@ -631,6 +631,56 @@ void main() {
       expect(controller.conversationList.single.title, 'Crew');
     });
 
+    test('pinning a group message fans out pin sync to every member',
+        () async {
+      processor.registerTransport(transport);
+      await transport.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Self',
+      );
+      final a = await importRemote('A');
+      final b = await importRemote('B');
+      final aX = await a.x25519PublicKeyHex;
+      final bX = await b.x25519PublicKeyHex;
+      final id = await controller.createGroup(
+        title: 'Crew',
+        memberPeerKeys: [aX, bX],
+        ts: 1,
+      );
+      await controller.sendGroupText(conversationId: id, text: 'pin this');
+      final messageId = (await controller.messagesFor(id)).single.id;
+      transport.sent.clear();
+
+      expect(
+        await controller.pinMessage(
+          conversationId: id,
+          messageId: messageId,
+          pinned: true,
+        ),
+        isTrue,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      expect(transport.sent, hasLength(2));
+      final recipients = <String>{};
+      for (final e in transport.sent) {
+        recipients.add(e.recipientPubKey);
+        final raw = await decryptFor(
+          e,
+          recipientX25519KeyPair: (e.recipientPubKey == aX ? a : b).xKeyPair,
+        );
+        final payload = MessagePayload.parse(raw);
+        expect(payload, isA<PinSyncPayload>());
+        final pin = payload as PinSyncPayload;
+        expect(pin.conversationId, id);
+        expect(pin.messageId, messageId);
+        expect(pin.actorX, myXPubKey);
+        expect(pin.pinned, isTrue);
+      }
+      expect(recipients, {aX, bX});
+    });
+
     test('createGroup rejects an oversized roster', () async {
       final keys = [
         for (var i = 0; i < 600; i++) i.toString().padLeft(64, '0'),
@@ -2925,4 +2975,117 @@ void main() {
       expect(await controller.messagesFor(remoteX), isEmpty);
     });
   });
+
+  group('pinned messages sync', () {
+    test('pinning stores locally and sends an encrypted control frame',
+        () async {
+      controller.startListening();
+      processor.registerTransport(transport);
+      await transport.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Self',
+      );
+      final remote = await importRemote('Peer');
+      final remoteX = await remote.x25519PublicKeyHex;
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composeDirect(
+            senderX: remoteX,
+            text: 'pin me',
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final messageId = (await controller.messagesFor(remoteX)).single.id;
+
+      expect(
+        await controller.pinMessage(
+          conversationId: remoteX,
+          messageId: messageId,
+          pinned: true,
+        ),
+        isTrue,
+      );
+      expect(await controller.pinnedMessageIds(remoteX), [messageId]);
+
+      final control = transport.sent.last;
+      expect(control.recipientPubKey, remoteX);
+      final plaintext = await decryptPayload(
+        envelope: control,
+        recipientX25519KeyPair: remote.xKeyPair,
+        senderEd25519PubKeyHex: myEdPubKey,
+      );
+      final payload = MessagePayload.parse(plaintext!) as PinSyncPayload;
+      expect(payload.conversationId, remoteX);
+      expect(payload.messageId, messageId);
+      expect(payload.actorX, myXPubKey);
+      expect(payload.pinned, isTrue);
+    });
+
+    test('an inbound pin sync from the peer updates the chat pins', () async {
+      controller.startListening();
+      final remote = await importRemote('Peer');
+      final remoteX = await remote.x25519PublicKeyHex;
+      final remoteEd = await remote.ed25519PublicKeyHex;
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composeDirect(
+            senderX: remoteX,
+            text: 'remote pin',
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final messageId = (await controller.messagesFor(remoteX)).single.id;
+
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composePinSync(
+            conversationId: remoteX,
+            messageId: messageId,
+            actorX: remoteX,
+            eventTs: DateTime.now().toUtc().millisecondsSinceEpoch,
+            pinned: true,
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await controller.pinnedMessageIds(remoteX), [messageId]);
+      expect(remoteEd, isNotEmpty);
+
+      // A forged actor key from the same peer is ignored.
+      final otherX = '9' * 64;
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composePinSync(
+            conversationId: remoteX,
+            messageId: messageId,
+            actorX: otherX,
+            eventTs: DateTime.now().toUtc().millisecondsSinceEpoch + 10,
+            pinned: false,
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await controller.pinnedMessageIds(remoteX), [messageId]);
+    });
+  });
+
 }

@@ -541,4 +541,8 @@ const Map<String, String> _pt = {
   'No radio found': 'Nenhum rádio encontrado',
   'Enter a valid host:port': 'Digite um host:porta válido',
   'Disconnect': 'Desconectar',
+  'Pin': 'Fixar',
+  'Unpin': 'Desafixar',
+  'Pinned messages': 'Mensagens fixadas',
+  'Pinned message': 'Mensagem fixada',
 };

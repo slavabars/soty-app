@@ -507,4 +507,8 @@ const Map<String, String> _ja = {
   'No radio found': '無線機が見つかりません',
   'Enter a valid host:port': '有効な host:port を入力してください',
   'Disconnect': '切断',
+  'Pin': 'ピン留め',
+  'Unpin': 'ピン留めを解除',
+  'Pinned messages': 'ピン留めされたメッセージ',
+  'Pinned message': 'ピン留めされたメッセージ',
 };

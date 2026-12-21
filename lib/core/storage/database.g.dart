@@ -4381,6 +4381,425 @@ class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
   }
 }
 
+class $MessagePinsTable extends MessagePins
+    with TableInfo<$MessagePinsTable, MessagePin> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MessagePinsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _messageIdMeta = const VerificationMeta(
+    'messageId',
+  );
+  @override
+  late final GeneratedColumn<String> messageId = GeneratedColumn<String>(
+    'message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pinnedByMeta = const VerificationMeta(
+    'pinnedBy',
+  );
+  @override
+  late final GeneratedColumn<String> pinnedBy = GeneratedColumn<String>(
+    'pinned_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _pinnedAtMeta = const VerificationMeta(
+    'pinnedAt',
+  );
+  @override
+  late final GeneratedColumn<int> pinnedAt = GeneratedColumn<int>(
+    'pinned_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _eventTsMeta = const VerificationMeta(
+    'eventTs',
+  );
+  @override
+  late final GeneratedColumn<int> eventTs = GeneratedColumn<int>(
+    'event_ts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    conversationId,
+    messageId,
+    pinnedBy,
+    pinnedAt,
+    eventTs,
+    active,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'message_pins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MessagePin> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversationIdMeta);
+    }
+    if (data.containsKey('message_id')) {
+      context.handle(
+        _messageIdMeta,
+        messageId.isAcceptableOrUnknown(data['message_id']!, _messageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageIdMeta);
+    }
+    if (data.containsKey('pinned_by')) {
+      context.handle(
+        _pinnedByMeta,
+        pinnedBy.isAcceptableOrUnknown(data['pinned_by']!, _pinnedByMeta),
+      );
+    }
+    if (data.containsKey('pinned_at')) {
+      context.handle(
+        _pinnedAtMeta,
+        pinnedAt.isAcceptableOrUnknown(data['pinned_at']!, _pinnedAtMeta),
+      );
+    }
+    if (data.containsKey('event_ts')) {
+      context.handle(
+        _eventTsMeta,
+        eventTs.isAcceptableOrUnknown(data['event_ts']!, _eventTsMeta),
+      );
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {conversationId, messageId};
+  @override
+  MessagePin map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MessagePin(
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      )!,
+      messageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message_id'],
+      )!,
+      pinnedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pinned_by'],
+      )!,
+      pinnedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pinned_at'],
+      )!,
+      eventTs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}event_ts'],
+      )!,
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+    );
+  }
+
+  @override
+  $MessagePinsTable createAlias(String alias) {
+    return $MessagePinsTable(attachedDatabase, alias);
+  }
+}
+
+class MessagePin extends DataClass implements Insertable<MessagePin> {
+  final String conversationId;
+  final String messageId;
+  final String pinnedBy;
+  final int pinnedAt;
+  final int eventTs;
+  final bool active;
+  const MessagePin({
+    required this.conversationId,
+    required this.messageId,
+    required this.pinnedBy,
+    required this.pinnedAt,
+    required this.eventTs,
+    required this.active,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['conversation_id'] = Variable<String>(conversationId);
+    map['message_id'] = Variable<String>(messageId);
+    map['pinned_by'] = Variable<String>(pinnedBy);
+    map['pinned_at'] = Variable<int>(pinnedAt);
+    map['event_ts'] = Variable<int>(eventTs);
+    map['active'] = Variable<bool>(active);
+    return map;
+  }
+
+  MessagePinsCompanion toCompanion(bool nullToAbsent) {
+    return MessagePinsCompanion(
+      conversationId: Value(conversationId),
+      messageId: Value(messageId),
+      pinnedBy: Value(pinnedBy),
+      pinnedAt: Value(pinnedAt),
+      eventTs: Value(eventTs),
+      active: Value(active),
+    );
+  }
+
+  factory MessagePin.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MessagePin(
+      conversationId: serializer.fromJson<String>(json['conversationId']),
+      messageId: serializer.fromJson<String>(json['messageId']),
+      pinnedBy: serializer.fromJson<String>(json['pinnedBy']),
+      pinnedAt: serializer.fromJson<int>(json['pinnedAt']),
+      eventTs: serializer.fromJson<int>(json['eventTs']),
+      active: serializer.fromJson<bool>(json['active']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'conversationId': serializer.toJson<String>(conversationId),
+      'messageId': serializer.toJson<String>(messageId),
+      'pinnedBy': serializer.toJson<String>(pinnedBy),
+      'pinnedAt': serializer.toJson<int>(pinnedAt),
+      'eventTs': serializer.toJson<int>(eventTs),
+      'active': serializer.toJson<bool>(active),
+    };
+  }
+
+  MessagePin copyWith({
+    String? conversationId,
+    String? messageId,
+    String? pinnedBy,
+    int? pinnedAt,
+    int? eventTs,
+    bool? active,
+  }) => MessagePin(
+    conversationId: conversationId ?? this.conversationId,
+    messageId: messageId ?? this.messageId,
+    pinnedBy: pinnedBy ?? this.pinnedBy,
+    pinnedAt: pinnedAt ?? this.pinnedAt,
+    eventTs: eventTs ?? this.eventTs,
+    active: active ?? this.active,
+  );
+  MessagePin copyWithCompanion(MessagePinsCompanion data) {
+    return MessagePin(
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      messageId: data.messageId.present ? data.messageId.value : this.messageId,
+      pinnedBy: data.pinnedBy.present ? data.pinnedBy.value : this.pinnedBy,
+      pinnedAt: data.pinnedAt.present ? data.pinnedAt.value : this.pinnedAt,
+      eventTs: data.eventTs.present ? data.eventTs.value : this.eventTs,
+      active: data.active.present ? data.active.value : this.active,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessagePin(')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('pinnedBy: $pinnedBy, ')
+          ..write('pinnedAt: $pinnedAt, ')
+          ..write('eventTs: $eventTs, ')
+          ..write('active: $active')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    conversationId,
+    messageId,
+    pinnedBy,
+    pinnedAt,
+    eventTs,
+    active,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MessagePin &&
+          other.conversationId == this.conversationId &&
+          other.messageId == this.messageId &&
+          other.pinnedBy == this.pinnedBy &&
+          other.pinnedAt == this.pinnedAt &&
+          other.eventTs == this.eventTs &&
+          other.active == this.active);
+}
+
+class MessagePinsCompanion extends UpdateCompanion<MessagePin> {
+  final Value<String> conversationId;
+  final Value<String> messageId;
+  final Value<String> pinnedBy;
+  final Value<int> pinnedAt;
+  final Value<int> eventTs;
+  final Value<bool> active;
+  final Value<int> rowid;
+  const MessagePinsCompanion({
+    this.conversationId = const Value.absent(),
+    this.messageId = const Value.absent(),
+    this.pinnedBy = const Value.absent(),
+    this.pinnedAt = const Value.absent(),
+    this.eventTs = const Value.absent(),
+    this.active = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MessagePinsCompanion.insert({
+    required String conversationId,
+    required String messageId,
+    this.pinnedBy = const Value.absent(),
+    this.pinnedAt = const Value.absent(),
+    this.eventTs = const Value.absent(),
+    this.active = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : conversationId = Value(conversationId),
+       messageId = Value(messageId);
+  static Insertable<MessagePin> custom({
+    Expression<String>? conversationId,
+    Expression<String>? messageId,
+    Expression<String>? pinnedBy,
+    Expression<int>? pinnedAt,
+    Expression<int>? eventTs,
+    Expression<bool>? active,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (messageId != null) 'message_id': messageId,
+      if (pinnedBy != null) 'pinned_by': pinnedBy,
+      if (pinnedAt != null) 'pinned_at': pinnedAt,
+      if (eventTs != null) 'event_ts': eventTs,
+      if (active != null) 'active': active,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MessagePinsCompanion copyWith({
+    Value<String>? conversationId,
+    Value<String>? messageId,
+    Value<String>? pinnedBy,
+    Value<int>? pinnedAt,
+    Value<int>? eventTs,
+    Value<bool>? active,
+    Value<int>? rowid,
+  }) {
+    return MessagePinsCompanion(
+      conversationId: conversationId ?? this.conversationId,
+      messageId: messageId ?? this.messageId,
+      pinnedBy: pinnedBy ?? this.pinnedBy,
+      pinnedAt: pinnedAt ?? this.pinnedAt,
+      eventTs: eventTs ?? this.eventTs,
+      active: active ?? this.active,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (messageId.present) {
+      map['message_id'] = Variable<String>(messageId.value);
+    }
+    if (pinnedBy.present) {
+      map['pinned_by'] = Variable<String>(pinnedBy.value);
+    }
+    if (pinnedAt.present) {
+      map['pinned_at'] = Variable<int>(pinnedAt.value);
+    }
+    if (eventTs.present) {
+      map['event_ts'] = Variable<int>(eventTs.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessagePinsCompanion(')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('pinnedBy: $pinnedBy, ')
+          ..write('pinnedAt: $pinnedAt, ')
+          ..write('eventTs: $eventTs, ')
+          ..write('active: $active, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MediaBlobsTable extends MediaBlobs
     with TableInfo<$MediaBlobsTable, MediaBlob> {
   @override
@@ -6083,6 +6502,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $MessageStatusEventsTable messageStatusEvents =
       $MessageStatusEventsTable(this);
+  late final $MessagePinsTable messagePins = $MessagePinsTable(this);
   late final $MediaBlobsTable mediaBlobs = $MediaBlobsTable(this);
   late final $TransfersTable transfers = $TransfersTable(this);
   late final $TransferPartsTable transferParts = $TransferPartsTable(this);
@@ -6114,6 +6534,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     outgoingBodies,
     messageStatuses,
     messageStatusEvents,
+    messagePins,
     mediaBlobs,
     transfers,
     transferParts,
@@ -8535,6 +8956,227 @@ typedef $$MessageStatusEventsTableProcessedTableManager =
       MessageStatusEvent,
       PrefetchHooks Function()
     >;
+typedef $$MessagePinsTableCreateCompanionBuilder =
+    MessagePinsCompanion Function({
+      required String conversationId,
+      required String messageId,
+      Value<String> pinnedBy,
+      Value<int> pinnedAt,
+      Value<int> eventTs,
+      Value<bool> active,
+      Value<int> rowid,
+    });
+typedef $$MessagePinsTableUpdateCompanionBuilder =
+    MessagePinsCompanion Function({
+      Value<String> conversationId,
+      Value<String> messageId,
+      Value<String> pinnedBy,
+      Value<int> pinnedAt,
+      Value<int> eventTs,
+      Value<bool> active,
+      Value<int> rowid,
+    });
+
+class $$MessagePinsTableFilterComposer
+    extends Composer<_$AppDatabase, $MessagePinsTable> {
+  $$MessagePinsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pinnedBy => $composableBuilder(
+    column: $table.pinnedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pinnedAt => $composableBuilder(
+    column: $table.pinnedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get eventTs => $composableBuilder(
+    column: $table.eventTs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MessagePinsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MessagePinsTable> {
+  $$MessagePinsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pinnedBy => $composableBuilder(
+    column: $table.pinnedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pinnedAt => $composableBuilder(
+    column: $table.pinnedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get eventTs => $composableBuilder(
+    column: $table.eventTs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MessagePinsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MessagePinsTable> {
+  $$MessagePinsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get messageId =>
+      $composableBuilder(column: $table.messageId, builder: (column) => column);
+
+  GeneratedColumn<String> get pinnedBy =>
+      $composableBuilder(column: $table.pinnedBy, builder: (column) => column);
+
+  GeneratedColumn<int> get pinnedAt =>
+      $composableBuilder(column: $table.pinnedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get eventTs =>
+      $composableBuilder(column: $table.eventTs, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+}
+
+class $$MessagePinsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MessagePinsTable,
+          MessagePin,
+          $$MessagePinsTableFilterComposer,
+          $$MessagePinsTableOrderingComposer,
+          $$MessagePinsTableAnnotationComposer,
+          $$MessagePinsTableCreateCompanionBuilder,
+          $$MessagePinsTableUpdateCompanionBuilder,
+          (
+            MessagePin,
+            BaseReferences<_$AppDatabase, $MessagePinsTable, MessagePin>,
+          ),
+          MessagePin,
+          PrefetchHooks Function()
+        > {
+  $$MessagePinsTableTableManager(_$AppDatabase db, $MessagePinsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MessagePinsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MessagePinsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MessagePinsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> conversationId = const Value.absent(),
+                Value<String> messageId = const Value.absent(),
+                Value<String> pinnedBy = const Value.absent(),
+                Value<int> pinnedAt = const Value.absent(),
+                Value<int> eventTs = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MessagePinsCompanion(
+                conversationId: conversationId,
+                messageId: messageId,
+                pinnedBy: pinnedBy,
+                pinnedAt: pinnedAt,
+                eventTs: eventTs,
+                active: active,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String conversationId,
+                required String messageId,
+                Value<String> pinnedBy = const Value.absent(),
+                Value<int> pinnedAt = const Value.absent(),
+                Value<int> eventTs = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MessagePinsCompanion.insert(
+                conversationId: conversationId,
+                messageId: messageId,
+                pinnedBy: pinnedBy,
+                pinnedAt: pinnedAt,
+                eventTs: eventTs,
+                active: active,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MessagePinsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MessagePinsTable,
+      MessagePin,
+      $$MessagePinsTableFilterComposer,
+      $$MessagePinsTableOrderingComposer,
+      $$MessagePinsTableAnnotationComposer,
+      $$MessagePinsTableCreateCompanionBuilder,
+      $$MessagePinsTableUpdateCompanionBuilder,
+      (
+        MessagePin,
+        BaseReferences<_$AppDatabase, $MessagePinsTable, MessagePin>,
+      ),
+      MessagePin,
+      PrefetchHooks Function()
+    >;
 typedef $$MediaBlobsTableCreateCompanionBuilder =
     MediaBlobsCompanion Function({
       required String blobId,
@@ -9392,6 +10034,8 @@ class $AppDatabaseManager {
       $$MessageStatusesTableTableManager(_db, _db.messageStatuses);
   $$MessageStatusEventsTableTableManager get messageStatusEvents =>
       $$MessageStatusEventsTableTableManager(_db, _db.messageStatusEvents);
+  $$MessagePinsTableTableManager get messagePins =>
+      $$MessagePinsTableTableManager(_db, _db.messagePins);
   $$MediaBlobsTableTableManager get mediaBlobs =>
       $$MediaBlobsTableTableManager(_db, _db.mediaBlobs);
   $$TransfersTableTableManager get transfers =>

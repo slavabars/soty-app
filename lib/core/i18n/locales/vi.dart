@@ -522,4 +522,8 @@ const Map<String, String> _vi = {
   'No radio found': 'Không tìm thấy radio',
   'Enter a valid host:port': 'Nhập host:port hợp lệ',
   'Disconnect': 'Ngắt kết nối',
+  'Pin': 'Ghim',
+  'Unpin': 'Bỏ ghim',
+  'Pinned messages': 'Tin nhắn đã ghim',
+  'Pinned message': 'Tin nhắn đã ghim',
 };

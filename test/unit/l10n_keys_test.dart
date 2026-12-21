@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 const Set<String> _dynamicKeySources = {
   'identity_screen.dart:imported ? \'Peer imported\' : \'Invite rejected\'',
   'chat_screen.dart:i == 0 ? \'Recent\' : emojiCategories[i - 1].label',
+  'chat_screen.dart:_pinnedIds.contains(message.id) ? '
+      '\'Unpin\' : \'Pin\'',
   'chat_screen.dart:message',
   'chat_screen.dart:label',
   'chat_screen.dart:_label(status)',

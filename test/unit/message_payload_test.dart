@@ -326,4 +326,60 @@ void main() {
       expect(parsed.quote!.preview.runes.length, 160);
     });
   });
+
+  group('pin sync payload', () {
+    test('round-trips pin and unpin operations', () {
+      final raw = MessagePayload.composePinSync(
+        conversationId: conv,
+        messageId: key2,
+        actorX: key,
+        eventTs: 123456789,
+        pinned: true,
+      );
+      final parsed = MessagePayload.parse(raw);
+      expect(parsed, isA<PinSyncPayload>());
+      final pin = parsed as PinSyncPayload;
+      expect(pin.conversationId, conv);
+      expect(pin.messageId, key2);
+      expect(pin.actorX, key);
+      expect(pin.eventTs, 123456789);
+      expect(pin.pinned, isTrue);
+
+      final unpin = MessagePayload.parse(
+        MessagePayload.composePinSync(
+          conversationId: conv,
+          messageId: key2,
+          actorX: key,
+          eventTs: 123456790,
+          pinned: false,
+        ),
+      ) as PinSyncPayload;
+      expect(unpin.pinned, isFalse);
+    });
+
+    test('malformed pin sync is dropped, never rendered as text', () {
+      expect(
+        MessagePayload.parse('d1\np1:pin:bad:$key2:$key:1'),
+        isA<DroppedPayload>(),
+      );
+      expect(
+        MessagePayload.parse('d1\np1:pin:$conv:$key2:$key:not-a-time'),
+        isA<DroppedPayload>(),
+      );
+      expect(
+        MessagePayload.parse('d1\np1:nope:$conv:$key2:$key:1'),
+        isA<DroppedPayload>(),
+      );
+    });
+
+    test('ordinary delivered and read receipts still parse', () {
+      final delivered = MessagePayload.parse('d1\n$key,$key2');
+      expect(delivered, isA<ReceiptPayload>());
+      expect((delivered as ReceiptPayload).kind, ReceiptKind.delivered);
+      expect(delivered.ids, [key, key2]);
+      final read = MessagePayload.parse('r1\n$key');
+      expect((read as ReceiptPayload).kind, ReceiptKind.read);
+    });
+  });
+
 }

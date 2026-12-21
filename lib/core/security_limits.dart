@@ -475,6 +475,10 @@ const int maxUnsolicitedConversations = 50;
 /// copy outside this cache.
 const int maxMediaCacheBytes = 4 * 1024 * 1024 * 1024;
 
+/// Active pins allowed in one conversation. Bounds both local pinning and the
+/// synchronized pin state a peer can grow.
+const int maxPinnedPerConversation = 100;
+
 /// Meshtastic Stream API payload ceiling (`DATA_PAYLOAD_LEN` in firmware
 /// 2.7.x). One PRIVATE_APP frame carries at most this many bytes.
 const int loraMeshtasticMaxPayload = 233;
