@@ -298,15 +298,22 @@ class AppPrefs extends ChangeNotifier {
     await _settings?.set(loraDeclinedKey, '[]');
   }
 
-  /// Stores a channel picked in the discovery dialog. A Wi-Fi channel keeps
-  /// the `host:port` setting in sync so the editor shows the same address;
-  /// a USB channel clears it.
+  /// Stores a channel picked in Settings or the discovery dialog. A Wi-Fi
+  /// channel keeps the `host:port` setting in sync so the editor shows the
+  /// same address; clearing or picking USB/BLE clears it.
   Future<void> setLoraLink(LoraLinkConfig? link) async {
     _loraLink = link;
     if (link is WifiLoraLink) {
       _loraHost = link.describe;
-    } else if (link != null) {
+    } else {
       _loraHost = '';
+    }
+    final key = link?.key;
+    if (key != null && _loraDeclined.contains(key)) {
+      _loraDeclined = _loraDeclined
+          .where((declined) => declined != key)
+          .toList(growable: false);
+      await _settings?.set(loraDeclinedKey, jsonEncode(_loraDeclined));
     }
     notifyListeners();
     await _settings?.set(loraLinkKey, link?.encode() ?? '');

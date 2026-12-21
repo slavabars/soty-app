@@ -169,6 +169,36 @@ void main() {
       expect(await dao.get(AppPrefs.loraLinkKey), '');
     });
 
+    test('clearing a channel removes both link and legacy host', () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final dao = SettingsDao(db);
+      final prefs = AppPrefs()..attach(dao);
+      final wifi = WifiLoraLink.tryCreate(host: '192.168.1.1', port: 4403)!;
+      await prefs.setLoraLink(wifi);
+      expect(prefs.loraHost, '192.168.1.1:4403');
+
+      await prefs.setLoraLink(null);
+      expect(prefs.loraLink, isNull);
+      expect(prefs.loraHost, isEmpty);
+      final restored = AppPrefs()..attach(SettingsDao(db));
+      await restored.load();
+      expect(restored.loraLink, isNull);
+      expect(restored.loraHost, isEmpty);
+    });
+
+    test('picking a channel drops its old decline mark', () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final prefs = AppPrefs()..attach(SettingsDao(db));
+      final ble = BleLoraLink.tryCreate(deviceId: 'AA:BB')!;
+      await prefs.declineLoraLink(ble.key);
+      await prefs.declineLoraLink('wifi:192.168.1.9:4403');
+      await prefs.setLoraLink(ble);
+      expect(prefs.loraDeclined, isNot(contains(ble.key)));
+      expect(prefs.loraDeclined, contains('wifi:192.168.1.9:4403'));
+    });
+
     test('hostile declined-channel JSON is reduced to a clean list', () async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);

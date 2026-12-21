@@ -658,6 +658,7 @@ class _DtmAppState extends State<DtmApp> with WidgetsBindingObserver {
                 _core.resetLoraScan();
                 await _core.checkLora(usb: true, ble: true, force: true);
               },
+              discoverLora: _core.discoverLora,
               notifications: _core.notificationService,
               prefs: prefs,
               onIdentityRestored: _core.restart,

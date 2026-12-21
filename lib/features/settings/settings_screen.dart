@@ -42,6 +42,7 @@ import '../update/release_notes_view.dart';
 import '../update/update_banner.dart';
 import 'app_lock_controller.dart';
 import 'backup_dialogs.dart';
+import 'lora_link_picker_dialog.dart';
 import 'my_qr_screen.dart';
 import 'relays_screen.dart';
 import 'scan_qr_screen.dart';
@@ -77,6 +78,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// Manual "Find radio"; runs the same discovery pass the switch triggers.
   final Future<void> Function()? onFindLora;
+
+  /// One-shot discovery used by the connection picker for the chosen link.
+  final LoraDiscover? discoverLora;
   final AppPrefs prefs;
 
   /// Live notifier, so a user whose banners never appear can see whether the
@@ -118,6 +122,7 @@ class SettingsScreen extends StatefulWidget {
     this.onLoraSettingsChanged,
     this.onLoraActivated,
     this.onFindLora,
+    this.discoverLora,
     this.notifications,
     this.update,
     this.releaseNotes,
@@ -648,39 +653,28 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     await _reloadLora();
   }
 
-  Future<void> _editLoraHost() async {
-    var value = widget.prefs.loraHost;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(SotyL10n.tr(ctx, 'Host')),
-        content: TextFormField(
-          initialValue: widget.prefs.loraHost,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: '192.168.1.100:4403',
-          ),
-          onChanged: (text) => value = text,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(SotyL10n.tr(ctx, 'Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(value),
-            child: Text(SotyL10n.tr(ctx, 'Save')),
-          ),
-        ],
-      ),
+  Future<void> _pickLoraLink() async {
+    final result = await showLoraLinkPickerDialog(
+      context,
+      current: widget.prefs.loraLink,
+      discover: widget.discoverLora,
     );
-    if (result != null) await _saveLoraHost(result);
-  }
-
-  Future<void> _saveLoraHost(String value) async {
-    await widget.prefs.setLoraHost(value);
+    if (result == null || !mounted) return;
+    if (result.disconnect) {
+      await widget.prefs.setLoraLink(null);
+      if (!mounted) return;
+      setState(() {});
+      await _reloadLora();
+      return;
+    }
+    await widget.prefs.setLoraLink(result.link);
     if (!mounted) return;
     setState(() {});
+    if (!_loraEnabled) {
+      await widget.prefs.setLoraEnabled(true);
+      if (!mounted) return;
+      setState(() => _loraEnabled = true);
+    }
     await _reloadLora();
   }
 
@@ -690,6 +684,12 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     final link = widget.prefs.loraLink;
     if (link == null) return '';
     return '${SotyL10n.tr(context, link.kindKey)} · ';
+  }
+
+  String _loraConnectionLabel() {
+    final link = widget.prefs.loraLink;
+    if (link == null) return SotyL10n.tr(context, 'Not connected');
+    return '${_loraKindLabel()}${link.describe}';
   }
 
   String _loraModeLabel(BuildContext context, LoraMode mode) {
@@ -1234,14 +1234,10 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.dns_outlined),
-                  title: Text(tr('Host')),
-                  subtitle: Text(
-                    widget.prefs.loraHost.isEmpty
-                        ? tr('Not connected')
-                        : widget.prefs.loraHost,
-                  ),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () => unawaited(_editLoraHost()),
+                  title: Text(tr('Connection')),
+                  subtitle: Text(_loraConnectionLabel()),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(_pickLoraLink()),
                 ),
                 if (widget.onFindLora != null) ...[
                   const Divider(height: 1),

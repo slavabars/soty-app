@@ -523,4 +523,10 @@ const Map<String, String> _hi = {
   'Search in local network': 'स्थानीय नेटवर्क में खोजें',
   'Found on your network': 'आपके नेटवर्क में मिला',
   'No relays found': 'कोई रिले नहीं मिला',
+  'Connection': 'कनेक्शन',
+  'Scan': 'स्कैन करें',
+  'Scanning…': 'स्कैन हो रहा है…',
+  'No radio found': 'कोई रेडियो नहीं मिला',
+  'Enter a valid host:port': 'मान्य host:port दर्ज करें',
+  'Disconnect': 'डिस्कनेक्ट करें',
 };

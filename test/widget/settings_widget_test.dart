@@ -8,6 +8,7 @@ import 'package:dtm_app/core/crypto/keypair.dart';
 import 'package:dtm_app/core/host/host_link.dart';
 import 'package:dtm_app/core/i18n/app_prefs.dart';
 import 'package:dtm_app/core/i18n/soty_l10n.dart';
+import 'package:dtm_app/core/net/lora_discovery.dart';
 import 'package:dtm_app/core/notifications/notification_service.dart';
 import 'package:dtm_app/core/security_limits.dart';
 import 'package:dtm_app/core/storage/conversation_dao.dart';
@@ -20,6 +21,7 @@ import 'package:dtm_app/core/storage/settings_dao.dart';
 import 'package:dtm_app/core/sync/envelope_processor.dart';
 import 'package:dtm_app/core/transport/host/host_transport.dart'
     show HostTransport, RelayMode;
+import 'package:dtm_app/core/transport/lora/lora_link_config.dart';
 import 'package:dtm_app/core/transport/lora/lora_transport.dart'
     show LoraMode, LoraTransport;
 import 'package:dtm_app/core/transport/mesh/mesh_transport.dart';
@@ -32,6 +34,7 @@ import 'package:dtm_app/features/identity/identity_controller.dart';
 import 'package:dtm_app/features/messenger/messenger_controller.dart';
 import 'package:dtm_app/features/settings/app_lock_controller.dart';
 import 'package:dtm_app/features/settings/lock_screen.dart';
+import 'package:dtm_app/features/settings/lora_link_picker_dialog.dart';
 import 'package:dtm_app/features/settings/settings_screen.dart';
 import 'package:dtm_app/models/envelope.dart';
 import 'package:dtm_app/models/peer.dart';
@@ -660,6 +663,7 @@ void main() {
       WidgetTester tester, {
       MeshTransport? meshTransport,
       Future<LoraTransport?> Function()? onLora,
+      LoraDiscover? discoverLora,
     }) async {
       final keyPair = await DtmKeyPair.generate();
       final identity = IdentityController(IdentityDao(db));
@@ -693,6 +697,7 @@ void main() {
               prefs: prefs,
               meshTransport: meshTransport,
               onLoraSettingsChanged: onLora,
+              discoverLora: discoverLora,
             ),
           ),
         ),
@@ -703,6 +708,7 @@ void main() {
       WidgetTester tester, {
       MeshTransport? meshTransport,
       Future<LoraTransport?> Function()? onLora,
+      LoraDiscover? discoverLora,
     }) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -714,6 +720,7 @@ void main() {
         tester,
         meshTransport: meshTransport,
         onLora: onLora,
+        discoverLora: discoverLora,
       );
     }
 
@@ -751,7 +758,7 @@ void main() {
       expect(prefs.loraEnabled, isTrue);
     });
 
-    testWidgets('the radio card persists the switch, mode and host',
+    testWidgets('the radio card persists the switch, mode and Wi-Fi channel',
         (tester) async {
       await pumpTallSettings(tester);
       await tester.scrollUntilVisible(find.text('Use radio (LoRa)'), 300);
@@ -768,16 +775,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(prefs.loraMode, LoraMode.always);
 
-      await tester.scrollUntilVisible(find.text('Host'), 300);
-      await tester.tap(find.text('Host'));
+      await tester.scrollUntilVisible(find.text('Connection'), 300);
+      await tester.tap(find.text('Connection'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).last,
         '192.168.1.100:4403',
       );
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
       await tester.pumpAndSettle();
+      expect(prefs.loraLink, isA<WifiLoraLink>());
       expect(prefs.loraHost, '192.168.1.100:4403');
+      expect(find.textContaining('Wi-Fi · 192.168.1.100:4403'), findsOneWidget);
+    });
+
+    testWidgets('a saved USB channel is shown and can be disconnected',
+        (tester) async {
+      final usb = UsbLoraLink.tryCreate(
+        vendorId: 0x303A,
+        productId: 0x1001,
+        portName: '/dev/ttyACM0',
+      )!;
+      await prefs.setLoraLink(usb);
+      var reloads = 0;
+      await pumpTallSettings(
+        tester,
+        onLora: () async {
+          reloads++;
+          return null;
+        },
+      );
+      await tester.scrollUntilVisible(find.text('Connection'), 300);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('USB · /dev/ttyACM0'), findsOneWidget);
+
+      await tester.tap(find.text('Connection'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Disconnect'));
+      await tester.pumpAndSettle();
+      expect(prefs.loraLink, isNull);
+      expect(prefs.loraHost, isEmpty);
+      expect(reloads, 1);
+    });
+
+    testWidgets('BLE scan in the picker connects the selected radio',
+        (tester) async {
+      final bleLink = BleLoraLink.tryCreate(
+        deviceId: 'AA:BB:CC:DD:EE:FF',
+        name: 'MSH_Bars-V4',
+      )!;
+      var scans = 0;
+      var reloads = 0;
+      await pumpTallSettings(
+        tester,
+        onLora: () async {
+          reloads++;
+          return null;
+        },
+        discoverLora: ({
+          required bool wifi,
+          required bool usb,
+          required bool ble,
+        }) async {
+          scans++;
+          expect(wifi, isFalse);
+          expect(usb, isFalse);
+          expect(ble, isTrue);
+          return [
+            LoraCandidate(
+              config: bleLink,
+              nodeNum: 7,
+              detail: bleLink.name,
+            ),
+          ];
+        },
+      );
+      await tester.scrollUntilVisible(find.text('Connection'), 300);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Connection'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bluetooth'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan'));
+      await tester.pumpAndSettle();
+      expect(scans, 1);
+      await tester.tap(find.textContaining('MSH_Bars-V4').first);
+      await tester.pumpAndSettle();
+      expect(prefs.loraLink, bleLink);
+      expect(prefs.loraEnabled, isTrue);
+      expect(reloads, 1);
     });
 
     testWidgets('the mesh tile reports no transport at all', (tester) async {

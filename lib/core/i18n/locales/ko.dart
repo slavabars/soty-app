@@ -506,4 +506,10 @@ const Map<String, String> _ko = {
   'Search in local network': '로컬 네트워크에서 검색',
   'Found on your network': '네트워크에서 찾음',
   'No relays found': '릴레이를 찾지 못했습니다',
+  'Connection': '연결',
+  'Scan': '스캔',
+  'Scanning…': '스캔 중…',
+  'No radio found': '라디오를 찾지 못했습니다',
+  'Enter a valid host:port': '올바른 host:port를 입력하세요',
+  'Disconnect': '연결 해제',
 };

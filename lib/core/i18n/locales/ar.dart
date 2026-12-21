@@ -521,4 +521,10 @@ const Map<String, String> _ar = {
   'Search in local network': 'البحث في الشبكة المحلية',
   'Found on your network': 'تم العثور عليها في شبكتك',
   'No relays found': 'لم يتم العثور على مرحّلات',
+  'Connection': 'الاتصال',
+  'Scan': 'فحص',
+  'Scanning…': 'جارٍ الفحص…',
+  'No radio found': 'لم يتم العثور على راديو',
+  'Enter a valid host:port': 'أدخل host:port صالحًا',
+  'Disconnect': 'قطع الاتصال',
 };

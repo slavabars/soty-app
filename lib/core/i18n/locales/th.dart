@@ -507,4 +507,10 @@ const Map<String, String> _th = {
   'Search in local network': 'ค้นหาในเครือข่ายท้องถิ่น',
   'Found on your network': 'พบในเครือข่ายของคุณ',
   'No relays found': 'ไม่พบรีเลย์',
+  'Connection': 'การเชื่อมต่อ',
+  'Scan': 'สแกน',
+  'Scanning…': 'กำลังสแกน…',
+  'No radio found': 'ไม่พบวิทยุ',
+  'Enter a valid host:port': 'กรอก host:port ที่ถูกต้อง',
+  'Disconnect': 'ตัดการเชื่อมต่อ',
 };

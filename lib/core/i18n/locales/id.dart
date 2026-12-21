@@ -524,4 +524,10 @@ const Map<String, String> _id = {
   'Search in local network': 'Cari di jaringan lokal',
   'Found on your network': 'Ditemukan di jaringan Anda',
   'No relays found': 'Tidak ada relai ditemukan',
+  'Connection': 'Koneksi',
+  'Scan': 'Pindai',
+  'Scanning…': 'Memindai…',
+  'No radio found': 'Radio tidak ditemukan',
+  'Enter a valid host:port': 'Masukkan host:port yang valid',
+  'Disconnect': 'Putuskan',
 };

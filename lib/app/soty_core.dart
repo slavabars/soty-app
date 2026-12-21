@@ -693,6 +693,21 @@ class SotyCore extends ChangeNotifier {
     _loraWatcher?.resetNetwork();
   }
 
+  /// One-shot discovery for the Settings connection picker. Serialized with
+  /// the watcher so two radio scans cannot run at the same time.
+  Future<List<LoraCandidate>> discoverLora({
+    required bool wifi,
+    required bool usb,
+    required bool ble,
+  }) {
+    final discovery = _loraDiscovery ??= LoraDiscovery();
+    final scan = _loraScanChain.then(
+      (_) => discovery.discover(wifi: wifi, usb: usb, ble: ble),
+    );
+    _loraScanChain = scan.then<void>((_) {}, onError: (Object _) {});
+    return scan;
+  }
+
   /// Runs one LoRa discovery pass when the radio is on and no development
   /// override owns the channel. [throttle] is used on resume so a phone that
   /// wakes often cannot turn discovery into polling.

@@ -519,4 +519,10 @@ const Map<String, String> _tr = {
   'Search in local network': 'Yerel ağda ara',
   'Found on your network': 'Ağınızda bulundu',
   'No relays found': 'Aktarıcı bulunamadı',
+  'Connection': 'Bağlantı',
+  'Scan': 'Tara',
+  'Scanning…': 'Taranıyor…',
+  'No radio found': 'Radyo bulunamadı',
+  'Enter a valid host:port': 'Geçerli bir host:port gir',
+  'Disconnect': 'Bağlantıyı kes',
 };

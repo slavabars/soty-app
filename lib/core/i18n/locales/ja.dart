@@ -501,4 +501,10 @@ const Map<String, String> _ja = {
   'Search in local network': 'ローカルネットワークを検索',
   'Found on your network': 'ネットワーク上で見つかりました',
   'No relays found': 'リレーが見つかりません',
+  'Connection': '接続',
+  'Scan': 'スキャン',
+  'Scanning…': 'スキャン中…',
+  'No radio found': '無線機が見つかりません',
+  'Enter a valid host:port': '有効な host:port を入力してください',
+  'Disconnect': '切断',
 };

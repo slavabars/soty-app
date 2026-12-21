@@ -550,4 +550,10 @@ const Map<String, String> _de = {
   'Search in local network': 'Im lokalen Netzwerk suchen',
   'Found on your network': 'In Ihrem Netzwerk gefunden',
   'No relays found': 'Keine Relais gefunden',
+  'Connection': 'Verbindung',
+  'Scan': 'Scannen',
+  'Scanning…': 'Scannen…',
+  'No radio found': 'Kein Radio gefunden',
+  'Enter a valid host:port': 'Gib einen gültigen host:port ein',
+  'Disconnect': 'Trennen',
 };

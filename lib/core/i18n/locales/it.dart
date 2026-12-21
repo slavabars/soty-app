@@ -529,4 +529,10 @@ const Map<String, String> _it = {
   'Search in local network': 'Cerca nella rete locale',
   'Found on your network': 'Trovati sulla tua rete',
   'No relays found': 'Nessun relè trovato',
+  'Connection': 'Connessione',
+  'Scan': 'Scansiona',
+  'Scanning…': 'Scansione…',
+  'No radio found': 'Nessuna radio trovata',
+  'Enter a valid host:port': 'Inserisci un host:port valido',
+  'Disconnect': 'Disconnetti',
 };

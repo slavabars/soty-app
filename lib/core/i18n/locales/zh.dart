@@ -477,4 +477,10 @@ const Map<String, String> _zh = {
   'Search in local network': '在局域网中搜索',
   'Found on your network': '在您的网络中发现',
   'No relays found': '未找到中继',
+  'Connection': '连接',
+  'Scan': '扫描',
+  'Scanning…': '正在扫描…',
+  'No radio found': '未找到无线电',
+  'Enter a valid host:port': '请输入有效的主机:端口',
+  'Disconnect': '断开连接',
 };

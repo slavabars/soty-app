@@ -518,4 +518,10 @@ const Map<String, String> _bn = {
   'Search in local network': 'স্থানীয় নেটওয়ার্কে খুঁজুন',
   'Found on your network': 'আপনার নেটওয়ার্কে পাওয়া গেছে',
   'No relays found': 'কোনো রিলে পাওয়া যায়নি',
+  'Connection': 'সংযোগ',
+  'Scan': 'স্ক্যান করুন',
+  'Scanning…': 'স্ক্যান হচ্ছে…',
+  'No radio found': 'কোনো রেডিও পাওয়া যায়নি',
+  'Enter a valid host:port': 'বৈধ host:port লিখুন',
+  'Disconnect': 'সংযোগ বিচ্ছিন্ন করুন',
 };

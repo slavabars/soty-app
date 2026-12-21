@@ -516,4 +516,10 @@ const Map<String, String> _vi = {
   'Search in local network': 'Tìm trong mạng cục bộ',
   'Found on your network': 'Tìm thấy trong mạng của bạn',
   'No relays found': 'Không tìm thấy chuyển tiếp',
+  'Connection': 'Kết nối',
+  'Scan': 'Quét',
+  'Scanning…': 'Đang quét…',
+  'No radio found': 'Không tìm thấy radio',
+  'Enter a valid host:port': 'Nhập host:port hợp lệ',
+  'Disconnect': 'Ngắt kết nối',
 };
