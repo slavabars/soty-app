@@ -550,4 +550,11 @@ const Map<String, String> _pt = {
   'Unblock': 'Desbloquear',
   '{n} blocked': '{n} bloqueado(s)',
   'Sender': 'Remetente',
+  'Favorites': 'Favoritos',
+  'Add to favorites': 'Adicionar aos favoritos',
+  'Remove from favorites': 'Remover dos favoritos',
+  '{n} favorites': '{n} favoritos',
+  'No favorites yet.': 'Ainda não há favoritos.',
+  'Source message is no longer available.':
+      'A mensagem original não está mais disponível.',
 };

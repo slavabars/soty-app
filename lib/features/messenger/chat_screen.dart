@@ -26,6 +26,7 @@ import '../../core/security_limits.dart'
         pendingBannerGraceMs;
 import '../../core/share/share_service.dart';
 import '../../core/transport/transport.dart' show Channel;
+import '../../models/conversation.dart' show favoritesConversationId;
 import '../../models/message_payload.dart' show MediaKind, MessagePayload, QuoteRef;
 import '../../models/message_status.dart';
 import '../../models/peer.dart';
@@ -168,6 +169,9 @@ class _ChatScreenState extends State<ChatScreen> {
   /// through the controller.
   List<String> _pinnedIds = const [];
   int _pinIndex = 0;
+
+  /// Source message ids favorited on this device, for bubble marks.
+  Set<String> _favoriteIds = const {};
 
   /// Message briefly highlighted after a jump from the pin bar.
   String? _highlightMessageId;
@@ -419,18 +423,21 @@ class _ChatScreenState extends State<ChatScreen> {
     final title = widget.messenger.chatTitle(_conversationId);
     final pins = await widget.messenger.pinnedMessageIds(_conversationId);
     final pinsChanged = !_samePins(_pinnedIds, pins);
+    final favorites = await widget.messenger.favoriteMessageIds();
+    final favoritesChanged = !_sameSet(_favoriteIds, favorites);
     final unchanged =
         _sameMessages(_messages, messages) && _renderedTitle == title;
     // Read the resting position before the new list lands: whether to follow
     // depends on where the user was, not on where the new bottom is.
     final stick = follow || _isNearBottom;
     final anchor = _unreadAtEntry;
-    if (!unchanged || pinsChanged || _loading) {
+    if (!unchanged || pinsChanged || favoritesChanged || _loading) {
       setState(() {
         if (!unchanged) {
           _messages = messages;
           _renderedTitle = title;
         }
+        if (favoritesChanged) _favoriteIds = favorites;
         if (pinsChanged) {
           _pinnedIds = pins;
           if (_pinnedIds.isEmpty) {
@@ -512,6 +519,9 @@ class _ChatScreenState extends State<ChatScreen> {
       _loadingOlder = false;
     }
   }
+
+  static bool _sameSet(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
 
   static bool _samePins(List<String> a, List<String> b) {
     if (identical(a, b)) return true;
@@ -1429,10 +1439,15 @@ class _ChatScreenState extends State<ChatScreen> {
         enabled: _replyable(message),
         onReply: () => setState(() => _replyingTo = message),
         onLongPress: (position) => _bubbleMenu(message, position),
+        onTap: _isFavorites
+            ? () => unawaited(_openFavoriteSource(message))
+            : null,
         child: child,
       );
 
-  bool _replyable(UiMessage message) => message.body != encryptedPlaceholder &&
+  bool _replyable(UiMessage message) =>
+      !_isFavorites &&
+      message.body != encryptedPlaceholder &&
       isHexOfLength(_authorKey(message), 32) &&
       (!_isGroup || message.corrId.isNotEmpty);
 
@@ -1451,6 +1466,11 @@ class _ChatScreenState extends State<ChatScreen> {
   /// a 1:1 bubble normally leaves the app-bar title to do that, except when
   /// the sender is unknown/unnamed and the encrypted name is all we have.
   String? _senderLabelFor(UiMessage message) {
+    if (_isFavorites) {
+      if (message.senderName.isNotEmpty) return message.senderName;
+      if (message.outgoing) return SotyL10n.tr(context, 'You');
+      return widget.messenger.senderNameFor(_authorKey(message));
+    }
     if (message.outgoing) return null;
     if (_isGroup) {
       if (message.senderName.isNotEmpty) return message.senderName;
@@ -1464,15 +1484,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _bubbleMenu(UiMessage message, Offset globalPos) async {
     final isMedia = message.media != null;
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        globalPos.dx,
-        globalPos.dy,
-        globalPos.dx,
-        globalPos.dy,
-      ),
-      items: [
+    final favoriteLabel = _favoriteIds.contains(message.id)
+        ? SotyL10n.tr(context, 'Remove from favorites')
+        : SotyL10n.tr(context, 'Add to favorites');
+    final items = <PopupMenuEntry<String>>[
+      if (_isFavorites)
+        PopupMenuItem(
+          value: 'unfavorite',
+          child: Text(SotyL10n.tr(context, 'Remove from favorites')),
+        )
+      else ...[
         if (_replyable(message))
           PopupMenuItem(
             value: 'reply',
@@ -1496,6 +1517,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
         const PopupMenuDivider(),
         PopupMenuItem(
+          value: 'favorite',
+          child: Text(favoriteLabel),
+        ),
+        PopupMenuItem(
           value: 'pin',
           child: Text(
             SotyL10n.tr(
@@ -1504,11 +1529,31 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
         ),
+      ],
+      if (_isFavorites && !isMedia) ...[
         PopupMenuItem(
-          value: 'info',
-          child: Text(SotyL10n.tr(context, 'Message info')),
+          value: 'copy',
+          child: Text(SotyL10n.tr(context, 'Copy')),
+        ),
+        PopupMenuItem(
+          value: 'share',
+          child: Text(SotyL10n.tr(context, 'Share')),
         ),
       ],
+      PopupMenuItem(
+        value: 'info',
+        child: Text(SotyL10n.tr(context, 'Message info')),
+      ),
+    ];
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        globalPos.dx,
+        globalPos.dy,
+        globalPos.dx,
+        globalPos.dy,
+      ),
+      items: items,
     );
     if (!mounted || choice == null) return;
     switch (choice) {
@@ -1521,6 +1566,19 @@ class _ChatScreenState extends State<ChatScreen> {
         await Clipboard.setData(ClipboardData(text: message.body));
       case 'share':
         await _share(message.body);
+      case 'favorite':
+        if (_favoriteIds.contains(message.id)) {
+          await widget.messenger.removeFavorite(message.id);
+        } else {
+          await widget.messenger.addFavorite(
+            conversationId: _conversationId,
+            message: message,
+          );
+        }
+        await _reload();
+      case 'unfavorite':
+        await widget.messenger.removeFavorite(message.id);
+        await _reload();
       case 'pin':
         await widget.messenger.pinMessage(
           conversationId: _conversationId,
@@ -1535,6 +1593,43 @@ class _ChatScreenState extends State<ChatScreen> {
           message: message,
         );
     }
+  }
+
+  String _favoriteTimestamp(int milliseconds) {
+    final date = DateTime.fromMillisecondsSinceEpoch(milliseconds).toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(date.day)}.${two(date.month)}.${date.year} '
+        '${two(date.hour)}:${two(date.minute)}';
+  }
+
+  Future<void> _openFavoriteSource(UiMessage message) async {
+    final available =
+        await widget.messenger.favoriteSourceAvailable(message.id);
+    if (!mounted) return;
+    if (!available) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SotyL10n.tr(context, 'Source message is no longer available.'),
+          ),
+        ),
+      );
+      return;
+    }
+    final source =
+        await widget.messenger.favoriteSourceConversation(message.id);
+    if (!mounted) return;
+    if (source == null || source == favoritesConversationId) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          conversationId: source,
+          messenger: widget.messenger,
+          prefs: widget.prefs,
+          onSotyLink: widget.onSotyLink,
+        ),
+      ),
+    );
   }
 
   /// Shares [text] through the system share sheet; desktop has no channel, so
@@ -1554,7 +1649,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// sender did not already share with them.
   Future<void> _forward(UiMessage message) async {
     final candidates = widget.messenger.conversationList
-        .where((c) => c.id != _conversationId)
+        .where((c) => c.id != _conversationId && !c.isFavorites)
         .toList(growable: false);
     if (candidates.isEmpty) {
       if (!mounted) return;
@@ -1871,9 +1966,14 @@ class _ChatScreenState extends State<ChatScreen> {
     return widget.messenger.importPeer(peer);
   }
 
-  String get _peerTitle => widget.messenger.chatTitle(_conversationId);
+  String get _peerTitle => _isFavorites
+      ? SotyL10n.tr(context, 'Favorites')
+      : widget.messenger.chatTitle(_conversationId);
 
   bool get _isGroup => widget.messenger.isGroup(_conversationId);
+
+  bool get _isFavorites =>
+      widget.messenger.isFavoritesConversation(_conversationId);
 
   DtmPeer? get _peer =>
       _isGroup ? null : widget.messenger.peers[_conversationId];
@@ -2178,7 +2278,9 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_peerTitle),
-        actions: [
+        actions: _isFavorites
+            ? const <Widget>[]
+            : [
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: SotyL10n.tr(context, 'Search'),
@@ -2257,7 +2359,11 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : _messages.isEmpty
                     ? Center(
-                        child: Text(SotyL10n.tr(context, 'No messages yet.')),
+                        child: Text(
+                          _isFavorites
+                              ? SotyL10n.tr(context, 'No favorites yet.')
+                              : SotyL10n.tr(context, 'No messages yet.'),
+                        ),
                       )
                     : ListView.builder(
                         controller: _scroll,
@@ -2283,6 +2389,11 @@ class _ChatScreenState extends State<ChatScreen> {
                             message: message,
                             pinned: _pinnedIds.contains(message.id),
                             highlighted: _highlightMessageId == message.id,
+                            favorited: _isFavorites ||
+                                _favoriteIds.contains(message.id),
+                            timestampLabel: _isFavorites
+                                ? _favoriteTimestamp(message.timestamp)
+                                : null,
                             senderLabel: _senderLabelFor(message),
                             onSotyLink: widget.onSotyLink,
                             onDownload: widget.messenger.startTransferDownload,
@@ -2319,6 +2430,9 @@ class _ChatScreenState extends State<ChatScreen> {
           if (!_queueBannerDismissed && _pendingOutgoing > 0) _queueBanner(),
           if (_isBlocked) _blockedBanner(),
           if (_canSend && _emojiOpen) _emojiPanel(),
+          if (_isFavorites)
+            const SizedBox.shrink()
+          else
           SafeArea(
             top: false,
             child: _canSend
@@ -2417,12 +2531,14 @@ class _SwipeReplyBubble extends StatefulWidget {
     required this.enabled,
     required this.onReply,
     required this.onLongPress,
+    this.onTap,
     required this.child,
   });
 
   final bool enabled;
   final VoidCallback onReply;
   final void Function(Offset globalPosition) onLongPress;
+  final VoidCallback? onTap;
   final Widget child;
 
   @override
@@ -2519,6 +2635,7 @@ class _SwipeReplyBubbleState extends State<_SwipeReplyBubble>
           offset: Offset(-_drag, 0),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
             onLongPressStart: (details) =>
                 widget.onLongPress(details.globalPosition),
             onHorizontalDragStart: widget.enabled ? _start : null,
@@ -2541,6 +2658,12 @@ class _MessageBubble extends StatelessWidget {
 
   /// Brief highlight after the pin bar jumped to this message.
   final bool highlighted;
+
+  /// Whether this bubble is a local favorite (or the favorite snapshot view).
+  final bool favorited;
+
+  /// When set, the bubble shows this time (used by the favorites chat).
+  final String? timestampLabel;
 
   /// Name of the author shown above an inbound group message (`null` in a 1:1
   /// chat and for our own bubbles, where the alignment already says who wrote).
@@ -2568,6 +2691,8 @@ class _MessageBubble extends StatelessWidget {
     required this.message,
     this.pinned = false,
     this.highlighted = false,
+    this.favorited = false,
+    this.timestampLabel,
     this.senderLabel,
     this.onSotyLink,
     this.onDownload,
@@ -2607,13 +2732,26 @@ class _MessageBubble extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (pinned)
+            if (pinned || favorited)
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
-                child: Icon(
-                  Icons.push_pin,
-                  size: 13,
-                  color: theme.colorScheme.onSurfaceVariant,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (pinned)
+                      Icon(
+                        Icons.push_pin,
+                        size: 13,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    if (pinned && favorited) const SizedBox(width: 4),
+                    if (favorited)
+                      Icon(
+                        Icons.bookmark,
+                        size: 13,
+                        color: theme.colorScheme.primary,
+                      ),
+                  ],
                 ),
               ),
             if (label != null && label.isNotEmpty)
@@ -2624,6 +2762,17 @@ class _MessageBubble extends StatelessWidget {
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            if (timestampLabel != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  timestampLabel!,
+                  key: ValueKey('timestamp-${message.id}'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),

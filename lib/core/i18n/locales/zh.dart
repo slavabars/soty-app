@@ -492,4 +492,10 @@ const Map<String, String> _zh = {
   'Unblock': '取消屏蔽',
   '{n} blocked': '已屏蔽 {n} 人',
   'Sender': '发送者',
+  'Favorites': '收藏',
+  'Add to favorites': '添加到收藏',
+  'Remove from favorites': '从收藏中移除',
+  '{n} favorites': '{n} 条收藏',
+  'No favorites yet.': '还没有收藏。',
+  'Source message is no longer available.': '原消息已不可用。',
 };

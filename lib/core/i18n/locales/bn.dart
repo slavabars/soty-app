@@ -533,4 +533,10 @@ const Map<String, String> _bn = {
   'Unblock': 'আনব্লক করুন',
   '{n} blocked': '{n} ব্লক করা হয়েছে',
   'Sender': 'প্রেরক',
+  'Favorites': 'পছন্দসই',
+  'Add to favorites': 'পছন্দসইতে যোগ করুন',
+  'Remove from favorites': 'পছন্দসই থেকে সরান',
+  '{n} favorites': '{n}টি পছন্দসই',
+  'No favorites yet.': 'এখনো কোনো পছন্দসই নেই।',
+  'Source message is no longer available.': 'মূল বার্তাটি আর উপলব্ধ নেই।',
 };

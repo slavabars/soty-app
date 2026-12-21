@@ -538,4 +538,10 @@ const Map<String, String> _hi = {
   'Unblock': 'अनब्लॉक करें',
   '{n} blocked': '{n} अवरोधित',
   'Sender': 'प्रेषक',
+  'Favorites': 'पसंदीदा',
+  'Add to favorites': 'पसंदीदा में जोड़ें',
+  'Remove from favorites': 'पसंदीदा से हटाएँ',
+  '{n} favorites': '{n} पसंदीदा',
+  'No favorites yet.': 'अभी कोई पसंदीदा नहीं।',
+  'Source message is no longer available.': 'मूल संदेश अब उपलब्ध नहीं है।',
 };

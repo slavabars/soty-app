@@ -300,6 +300,32 @@ class MessageStatusEvents extends Table {
   Set<Column> get primaryKey => {id, status};
 }
 
+/// Local-only favorites snapshot. A favorite is a copy of one message
+/// (author, body, timestamp and an optional media snapshot) kept in its own
+/// storage so it survives deletion or retention pruning of the source message.
+/// Never synchronized or sent over the network.
+class Favorites extends Table {
+  /// Stable favorite id, equal to [sourceMessageId].
+  TextColumn get id => text()();
+  TextColumn get sourceMessageId => text()();
+  TextColumn get sourceConversationId => text()();
+  TextColumn get authorName => text().withDefault(const Constant(''))();
+  TextColumn get authorPubKey => text().withDefault(const Constant(''))();
+  TextColumn get body => text().withDefault(const Constant(''))();
+  IntColumn get messageTimestamp => integer()();
+  IntColumn get addedAt => integer()();
+  TextColumn get mediaKind => text().withDefault(const Constant(''))();
+  TextColumn get mediaMime => text().withDefault(const Constant(''))();
+  IntColumn get mediaBytes => integer().withDefault(const Constant(0))();
+  IntColumn get mediaDurationMs => integer().withDefault(const Constant(0))();
+
+  /// Snapshot blob id inside `media_blobs`; empty for a text favorite.
+  TextColumn get mediaBlobId => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Synchronized pins of a conversation. One row per (conversation, message),
 /// with an LWW timestamp/actor and a tombstone (`active == false`) so an old
 /// pin operation replayed later cannot resurrect an unpinned message.
@@ -328,6 +354,7 @@ class MessagePins extends Table {
   MessageStatuses,
   MessageStatusEvents,
   MessagePins,
+  Favorites,
   MediaBlobs,
   Transfers,
   TransferParts,
@@ -336,7 +363,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -429,6 +456,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 25) {
         await m.createTable(messagePins);
+      }
+      if (from < 26) {
+        await m.createTable(favorites);
       }
       if (from < 19 && from >= 12) {
         await m.addColumn(mediaBlobs, mediaBlobs.path);

@@ -1,6 +1,9 @@
 import '../../core/security_limits.dart';
 
-enum ConversationKind { dm, group }
+enum ConversationKind { dm, group, favorites }
+
+/// Fixed id and always-present top row of the special local favorites chat.
+const String favoritesConversationId = 'favorites';
 
 /// UI model of one chat. For a 1:1 conversation the natural [id] equals the
 /// peer's X25519 address; groups use a random 32-byte hex id.
@@ -31,13 +34,22 @@ class ConversationView {
   final int unreadCount;
 
   bool get isGroup => kind == ConversationKind.group;
+  bool get isFavorites => kind == ConversationKind.favorites;
 
   static ConversationKind kindFrom(String raw) {
-    return raw == 'group' ? ConversationKind.group : ConversationKind.dm;
+    return switch (raw) {
+      'group' => ConversationKind.group,
+      'favorites' => ConversationKind.favorites,
+      _ => ConversationKind.dm,
+    };
   }
 
   static String kindTo(ConversationKind kind) {
-    return kind == ConversationKind.group ? 'group' : 'dm';
+    return switch (kind) {
+      ConversationKind.group => 'group',
+      ConversationKind.favorites => 'favorites',
+      ConversationKind.dm => 'dm',
+    };
   }
 
   ConversationView copyWith({String? title, int? lastTs, int? unreadCount}) {

@@ -536,4 +536,10 @@ const Map<String, String> _ar = {
   'Unblock': 'إلغاء الحظر',
   '{n} blocked': 'تم حظر {n}',
   'Sender': 'المرسل',
+  'Favorites': 'المفضلة',
+  'Add to favorites': 'إضافة إلى المفضلة',
+  'Remove from favorites': 'إزالة من المفضلة',
+  '{n} favorites': '{n} في المفضلة',
+  'No favorites yet.': 'لا توجد عناصر مفضلة بعد.',
+  'Source message is no longer available.': 'الرسالة الأصلية لم تعد متاحة.',
 };

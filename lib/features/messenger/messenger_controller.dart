@@ -26,6 +26,9 @@ import '../../core/security_limits.dart'
         maxStagingBytes,
         maxUnsolicitedConversations,
         maxConcurrentServesPerPeer,
+        maxFavorites,
+        maxFavoriteMediaBlobBytes,
+        maxFavoriteMediaBytes,
         maxMediaBlobBytes,
         maxMediaCacheBytes,
         maxPeerAddrs,
@@ -40,6 +43,7 @@ import '../../core/security_limits.dart'
         relayedCacheWindowMs,
         pendingBannerGraceMs;
 import '../../core/storage/conversation_dao.dart';
+import '../../core/storage/favorites_dao.dart';
 import '../../core/storage/media_dao.dart';
 import '../../core/storage/message_dao.dart';
 import '../../core/storage/peer_dao.dart';
@@ -266,6 +270,7 @@ class MessengerController {
   final PeerDao peerDao;
   final ConversationDao conversationDao;
   final MediaDao mediaDao;
+  final FavoritesDao favoritesDao;
   final TransferDao transferDao;
   final SettingsDao settingsDao;
   final DtmKeyPair identity;
@@ -281,6 +286,7 @@ class MessengerController {
   final Set<String> _blockedKeys = <String>{};
   final Set<String> _blockedEdKeys = <String>{};
   final Map<String, ConversationView> _conversations = {};
+  int _favoriteCount = 0;
 
   /// Our own outbound plaintext, kept in memory only (never transmitted).
   /// When the user enables the `storeOutgoing` setting it is also mirrored
@@ -350,12 +356,14 @@ class MessengerController {
     required this.identity,
     required this.storeOutgoing,
     MediaDao? mediaDao,
+    FavoritesDao? favoritesDao,
     TransferDao? transferDao,
     SettingsDao? settingsDao,
     bool Function()? readReceipts,
     String Function()? myDisplayName,
     List<Transport>? transports,
   })  : mediaDao = mediaDao ?? MediaDao(dao.attachedDatabase),
+        favoritesDao = favoritesDao ?? FavoritesDao(dao.attachedDatabase),
         transferDao = transferDao ?? TransferDao(dao.attachedDatabase),
         settingsDao = settingsDao ?? SettingsDao(dao.attachedDatabase),
         _transports = transports ?? const [],
@@ -760,13 +768,23 @@ class MessengerController {
     return canonical.toList()..sort();
   }
 
-  /// Cached chat list, newest activity first. Kept in sync whenever the
-  /// conversation tables or the processed messages change.
+  /// Cached chat list: the special local favorites chat is always first, the
+  /// rest newest activity first. Kept in sync whenever conversations, pins or
+  /// favorites change.
   List<ConversationView> get conversationList {
     final out = _conversations.values.toList(growable: false);
-    out.sort((a, b) => b.lastTs.compareTo(a.lastTs));
+    out.sort((a, b) {
+      if (a.isFavorites != b.isFavorites) return a.isFavorites ? -1 : 1;
+      return b.lastTs.compareTo(a.lastTs);
+    });
     return out;
   }
+
+  /// Number of local favorites, for the special chat subtitle.
+  int get favoriteCount => _favoriteCount;
+
+  bool isFavoritesConversation(String conversationId) =>
+      conversationId == favoritesConversationId;
 
   /// The conversation currently on screen, if any. The chat screen owns this
   /// while it is open: it is what makes a notification redundant and what
@@ -816,6 +834,7 @@ class MessengerController {
   /// comes back to it): marks the conversation read, clears the badge, and
   /// tells each counterpart that their messages were read.
   Future<void> markConversationRead(String conversationId) async {
+    if (conversationId == favoritesConversationId) return;
     conversationId = canonicalConversationId(conversationId);
     _visibleConversationId = conversationId;
     onConversationRead?.call(conversationId);
@@ -921,6 +940,7 @@ class MessengerController {
   /// Renames a *chat* without touching the contact's display name. A group
   /// rename is broadcast to all members as a title meta so it propagates.
   Future<void> renameConversation(String conversationId, String title) async {
+    if (conversationId == favoritesConversationId) return;
     if (isGroup(conversationId) && !await isGroupAdmin(conversationId)) {
       return;
     }
@@ -1704,9 +1724,20 @@ class MessengerController {
       myXPubKey: myXPubKey,
       myEdPubKey: myEdPubKey,
     );
+    final favoriteEntries = await favoritesDao.all();
+    _favoriteCount = favoriteEntries.length;
     _conversations
       ..clear()
       ..addEntries([for (final c in conversations) MapEntry(c.id, c)]);
+    _conversations[favoritesConversationId] = ConversationView(
+      id: favoritesConversationId,
+      kind: ConversationKind.favorites,
+      title: '',
+      createdTs: 0,
+      lastTs: favoriteEntries.isEmpty ? 0 : favoriteEntries.first.addedAt,
+      memberKeys: const [],
+      unreadCount: 0,
+    );
     for (final c in conversations) {
       if (c.isGroup) continue;
       final peer = _peers[c.id];
@@ -1791,6 +1822,9 @@ class MessengerController {
     String conversationId, {
     int? limit,
   }) async {
+    if (conversationId == favoritesConversationId) {
+      return _favoriteMessages();
+    }
     final conversation = _conversations[conversationId];
     if (conversation != null && conversation.isGroup) {
       return _groupMessages(conversation, limit: limit);
@@ -1905,6 +1939,195 @@ class MessengerController {
       if (ed != null) _blockedEdKeys.remove(ed.toLowerCase());
     }
     _notifyChange();
+  }
+
+  /// All local favorites, newest added first.
+  Future<List<FavoriteEntry>> favorites() => favoritesDao.all();
+
+  /// Source message ids currently favorited, for bubble marks.
+  Future<Set<String>> favoriteMessageIds() => favoritesDao.sourceIds();
+
+  /// Whether [messageId] is favorited on this device.
+  Future<bool> isFavorite(String messageId) => favoritesDao.exists(messageId);
+
+  /// Conversation that originally held favorite [messageId].
+  Future<String?> favoriteSourceConversation(String messageId) async =>
+      (await favoritesDao.byId(messageId))?.sourceConversationId;
+
+  /// Whether the original message still exists locally.
+  Future<bool> favoriteSourceAvailable(String messageId) async {
+    final meta = await dao.messageMeta(messageId);
+    return meta != null && !meta.control;
+  }
+
+  Future<List<UiMessage>> _favoriteMessages() async {
+    final entries = await favoritesDao.all();
+    // The chat list is newest-at-bottom like every other chat, so the
+    // snapshot list (newest added first) is reversed for rendering.
+    final out = <UiMessage>[];
+    for (final entry in entries.reversed) {
+      MediaAttachment? media;
+      if (entry.mediaBlobId.isNotEmpty && entry.mediaKind != null) {
+        final stored = await mediaDao.get(entry.mediaBlobId);
+        if (stored != null) {
+          media = MediaAttachment(
+            blobId: stored.blobId,
+            kind: stored.kind,
+            mime: stored.mime,
+            byteCount: stored.byteCount,
+            durationMs: stored.durationMs,
+            dataBase64: stored.dataBase64,
+            filePath: stored.filePath,
+          );
+        }
+      }
+      out.add(
+        UiMessage(
+          id: entry.sourceMessageId,
+          outgoing: entry.authorPubKey == myXPubKey,
+          timestamp: entry.messageTimestamp,
+          body: entry.body,
+          senderX: entry.authorPubKey,
+          senderName: entry.authorName,
+          media: media,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Adds a local-only snapshot of [message] to favorites. Idempotent for an
+  /// already favorited message. Returns false for system/placeholder/empty
+  /// messages or when the media snapshot cannot be bounded.
+  Future<bool> addFavorite({
+    required String conversationId,
+    required UiMessage message,
+  }) async {
+    if (conversationId == favoritesConversationId) return false;
+    if (message.isSystem || message.isEmpty) return false;
+    if (message.body == encryptedPlaceholder) return false;
+    if (await favoritesDao.exists(message.id)) return true;
+
+    final media = message.media;
+    if (media != null && media.byteCount > maxFavoriteMediaBlobBytes) {
+      return false;
+    }
+    final addedAt = DateTime.now().toUtc().millisecondsSinceEpoch;
+
+    while (await favoritesDao.count() >= maxFavorites) {
+      final oldest = await favoritesDao.oldestFirst();
+      if (oldest.isEmpty) break;
+      await _deleteFavoriteEntry(oldest.first);
+    }
+    if (media != null) {
+      while ((await favoritesDao.totalMediaBytes()) + media.byteCount >
+          maxFavoriteMediaBytes) {
+        final oldestMedia = (await favoritesDao.oldestFirst())
+            .where((entry) => entry.mediaBlobId.isNotEmpty)
+            .toList(growable: false);
+        if (oldestMedia.isEmpty) return false;
+        await _deleteFavoriteEntry(oldestMedia.first);
+      }
+    }
+
+    var snapshotBlobId = '';
+    if (media != null) {
+      final snapshotId = _newTransferId();
+      final stored = await mediaDao.get(media.blobId);
+      var copied = false;
+      try {
+        if (stored != null && stored.hasFile) {
+          final file = await stored.file();
+          if (file != null && await file.exists()) {
+            await mediaDao.store.writeBlob(snapshotId, file.openRead());
+            await mediaDao.putFile(
+              blobId: snapshotId,
+              kind: media.kind,
+              mime: media.mime,
+              byteCount: media.byteCount,
+              durationMs: media.durationMs,
+              path: 'blobs/$snapshotId',
+              timestamp: addedAt,
+            );
+            copied = true;
+          }
+        }
+        if (!copied) {
+          final data = stored?.dataBase64 ?? media.dataBase64;
+          if (data.isNotEmpty) {
+            await mediaDao.put(
+              blobId: snapshotId,
+              kind: media.kind,
+              mime: media.mime,
+              byteCount: media.byteCount,
+              durationMs: media.durationMs,
+              dataBase64: data,
+              timestamp: addedAt,
+            );
+            copied = true;
+          }
+        }
+      } catch (_) {
+        await mediaDao.deleteIds([snapshotId]);
+        rethrow;
+      }
+      if (!copied) return false;
+      snapshotBlobId = snapshotId;
+    }
+
+    final authorKey = message.outgoing
+        ? myXPubKey
+        : (isHexOfLength(message.senderX, 32)
+            ? message.senderX
+            : (isHexOfLength(conversationId, 32)
+                ? canonicalConversationId(conversationId)
+                : ''));
+    final authorName = message.senderName.isNotEmpty
+        ? message.senderName
+        : (message.outgoing ? _ownName : senderNameFor(authorKey));
+    final entry = FavoriteEntry(
+      id: message.id,
+      sourceMessageId: message.id,
+      sourceConversationId: canonicalConversationId(conversationId),
+      authorName: authorName,
+      authorPubKey: authorKey,
+      body: message.body,
+      messageTimestamp: message.timestamp,
+      addedAt: addedAt,
+      mediaKind: media?.kind,
+      mediaMime: media?.mime ?? '',
+      mediaBytes: media?.byteCount ?? 0,
+      mediaDurationMs: media?.durationMs ?? 0,
+      mediaBlobId: snapshotBlobId,
+    );
+    try {
+      await favoritesDao.insert(entry);
+    } catch (_) {
+      if (snapshotBlobId.isNotEmpty) {
+        await mediaDao.deleteIds([snapshotBlobId]);
+      }
+      rethrow;
+    }
+    await _refreshConversations();
+    _notifyChange();
+    return true;
+  }
+
+  /// Removes one favorite and deletes its local media snapshot.
+  Future<bool> removeFavorite(String messageId) async {
+    final entry = await favoritesDao.byId(messageId);
+    if (entry == null) return false;
+    await _deleteFavoriteEntry(entry);
+    await _refreshConversations();
+    _notifyChange();
+    return true;
+  }
+
+  Future<void> _deleteFavoriteEntry(FavoriteEntry entry) async {
+    await favoritesDao.deleteFavorite(entry.id);
+    if (entry.mediaBlobId.isNotEmpty) {
+      await mediaDao.deleteIds([entry.mediaBlobId]);
+    }
   }
 
   /// Display name carried in a payload container (empty for old containers
@@ -2909,6 +3132,7 @@ class MessengerController {
   /// sender's Ed25519 address) cannot be answered until the peer is imported,
   /// because the device has no X25519 address to encrypt the reply to.
   bool canSendTo(String conversationId) {
+    if (conversationId == favoritesConversationId) return false;
     final conversation = _conversations[conversationId];
     if (conversation != null && conversation.isGroup) {
       return conversation.memberKeys.contains(myXPubKey);

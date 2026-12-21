@@ -522,4 +522,10 @@ const Map<String, String> _th = {
   'Unblock': 'เลิกบล็อก',
   '{n} blocked': 'บล็อกแล้ว {n} รายการ',
   'Sender': 'ผู้ส่ง',
+  'Favorites': 'รายการโปรด',
+  'Add to favorites': 'เพิ่มในรายการโปรด',
+  'Remove from favorites': 'นำออกจากรายการโปรด',
+  '{n} favorites': 'รายการโปรด {n} รายการ',
+  'No favorites yet.': 'ยังไม่มีรายการโปรด',
+  'Source message is no longer available.': 'ข้อความต้นทางไม่พร้อมใช้งานแล้ว',
 };

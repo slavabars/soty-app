@@ -531,4 +531,10 @@ const Map<String, String> _vi = {
   'Unblock': 'Bỏ chặn',
   '{n} blocked': 'Đã chặn {n}',
   'Sender': 'Người gửi',
+  'Favorites': 'Yêu thích',
+  'Add to favorites': 'Thêm vào yêu thích',
+  'Remove from favorites': 'Xóa khỏi yêu thích',
+  '{n} favorites': '{n} mục yêu thích',
+  'No favorites yet.': 'Chưa có mục yêu thích.',
+  'Source message is no longer available.': 'Tin nhắn gốc không còn khả dụng.',
 };

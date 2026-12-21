@@ -590,4 +590,11 @@ const Map<String, String> _ru = {
   'Unblock': 'Разблокировать',
   '{n} blocked': '{n} заблокировано',
   'Sender': 'Отправитель',
+  'Favorites': 'Избранное',
+  'Add to favorites': 'В избранное',
+  'Remove from favorites': 'Убрать из избранного',
+  '{n} favorites': '{n} в избранном',
+  'No favorites yet.': 'В избранном пока ничего нет.',
+  'Source message is no longer available.':
+      'Исходное сообщение больше недоступно.',
 };

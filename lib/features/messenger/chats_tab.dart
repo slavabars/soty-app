@@ -301,17 +301,34 @@ class ChatsTabState extends State<ChatsTab> with AutomaticKeepAliveClientMixin {
         ),
       );
     }
+    final hasRealChats = conversations.any((c) => !c.isFavorites);
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: conversations.length,
+      itemCount: conversations.length + (hasRealChats ? 0 : 1),
       itemBuilder: (ctx, i) {
+        if (i == conversations.length) {
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              SotyL10n.tr(
+                context,
+                'No conversations yet.\nAdd a peer to start.',
+              ),
+              textAlign: TextAlign.center,
+            ),
+          );
+        }
         final conversation = conversations[i];
         final presence = presenceOf(
           widget.messenger.peers[conversation.id],
         );
+        final favorites = conversation.isFavorites;
         return ListTile(
+          key: ValueKey('chat-${conversation.id}'),
           leading: CircleAvatar(
-            backgroundColor: conversation.isGroup
+            backgroundColor: favorites
+                ? Theme.of(context).colorScheme.tertiaryContainer
+                : conversation.isGroup
                 ? Theme.of(context).colorScheme.secondaryContainer
                 : switch (presence) {
                     PeerPresence.online => Colors.green,
@@ -321,29 +338,44 @@ class ChatsTabState extends State<ChatsTab> with AutomaticKeepAliveClientMixin {
                       ).colorScheme.surfaceContainerHighest,
                   },
             child: Icon(
-              conversation.isGroup
+              favorites
+                  ? Icons.bookmark
+                  : conversation.isGroup
                   ? Icons.groups
                   : presence == PeerPresence.online
                   ? Icons.wifi
                   : Icons.wifi_off,
-              color: conversation.isGroup ||
+              color: favorites ||
+                      conversation.isGroup ||
                       presence == PeerPresence.online
                   ? Colors.white
                   : null,
               size: 18,
             ),
           ),
-          title: Text(widget.messenger.chatTitle(conversation.id)),
+          title: Text(
+            favorites
+                ? SotyL10n.tr(context, 'Favorites')
+                : widget.messenger.chatTitle(conversation.id),
+          ),
           subtitle: Text(_subtitle(conversation)),
           trailing: UnreadBadge.maybe(conversation.unreadCount),
           onTap: () => _openChat(conversation.id),
-          onLongPress: () => _renameChat(conversation.id),
+          onLongPress:
+              favorites ? null : () => _renameChat(conversation.id),
         );
       },
     );
   }
 
   String _subtitle(ConversationView conversation) {
+    if (conversation.isFavorites) {
+      return SotyL10n.tr(
+        context,
+        '{n} favorites',
+        {'n': '${widget.messenger.favoriteCount}'},
+      );
+    }
     if (!conversation.isGroup) return _shorten(conversation.id);
     return SotyL10n.tr(
       context,

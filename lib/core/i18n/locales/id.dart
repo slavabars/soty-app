@@ -539,4 +539,10 @@ const Map<String, String> _id = {
   'Unblock': 'Buka blokir',
   '{n} blocked': '{n} diblokir',
   'Sender': 'Pengirim',
+  'Favorites': 'Favorit',
+  'Add to favorites': 'Tambah ke favorit',
+  'Remove from favorites': 'Hapus dari favorit',
+  '{n} favorites': '{n} favorit',
+  'No favorites yet.': 'Belum ada favorit.',
+  'Source message is no longer available.': 'Pesan sumber tidak lagi tersedia.',
 };

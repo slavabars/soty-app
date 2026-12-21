@@ -479,6 +479,13 @@ const int maxMediaCacheBytes = 4 * 1024 * 1024 * 1024;
 /// synchronized pin state a peer can grow.
 const int maxPinnedPerConversation = 100;
 
+/// Favorites are local-only snapshots. The count and media byte caps keep a
+/// long-lived collection bounded; the oldest favorites are evicted first when
+/// a new favorite would exceed them.
+const int maxFavorites = 200;
+const int maxFavoriteMediaBlobBytes = 16 * 1024 * 1024;
+const int maxFavoriteMediaBytes = 32 * 1024 * 1024;
+
 /// Meshtastic Stream API payload ceiling (`DATA_PAYLOAD_LEN` in firmware
 /// 2.7.x). One PRIVATE_APP frame carries at most this many bytes.
 const int loraMeshtasticMaxPayload = 233;

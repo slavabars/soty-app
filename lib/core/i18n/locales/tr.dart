@@ -534,4 +534,11 @@ const Map<String, String> _tr = {
   'Unblock': 'Engellemeyi kaldır',
   '{n} blocked': '{n} engellendi',
   'Sender': 'Gönderen',
+  'Favorites': 'Favoriler',
+  'Add to favorites': 'Favorilere ekle',
+  'Remove from favorites': 'Favorilerden kaldır',
+  '{n} favorites': '{n} favori',
+  'No favorites yet.': 'Henüz favori yok.',
+  'Source message is no longer available.':
+      'Kaynak mesaj artık kullanılamıyor.',
 };

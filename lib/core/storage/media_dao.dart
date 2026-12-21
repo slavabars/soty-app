@@ -89,17 +89,34 @@ class MediaDao extends DatabaseAccessor<AppDatabase> {
     return {for (final row in rows) row.blobId: _toStored(row)};
   }
 
+  /// Blob ids referenced by local favorites snapshots. These copies survive
+  /// retention/LRU pruning of the ordinary media cache.
+  Future<Set<String>> _favoriteBlobIds() async {
+    final rows = await (select(db.favorites)
+          ..where((f) => f.mediaBlobId.isNotValue('')))
+        .get();
+    return {for (final row in rows) row.mediaBlobId};
+  }
+
   /// Deletes every blob stamped strictly before [cutoffTs]. Returns the number
-  /// of rows removed. Never touches an envelope.
+  /// of rows removed. Never touches an envelope or a favorite snapshot.
   Future<int> pruneBefore(int cutoffTs) async {
+    final protected = await _favoriteBlobIds();
     final rows = await (select(db.mediaBlobs)
           ..where((b) => b.timestamp.isSmallerThanValue(cutoffTs)))
         .get();
+    final victims = [
+      for (final row in rows)
+        if (!protected.contains(row.blobId)) row.blobId,
+    ];
+    if (victims.isEmpty) return 0;
     final removed = await (delete(db.mediaBlobs)
-          ..where((b) => b.timestamp.isSmallerThanValue(cutoffTs)))
+          ..where((b) => b.blobId.isIn(victims)))
         .go();
     for (final row in rows) {
-      if (row.path.isNotEmpty) await store.deleteBlob(row.blobId);
+      if (!protected.contains(row.blobId) && row.path.isNotEmpty) {
+        await store.deleteBlob(row.blobId);
+      }
     }
     return removed;
   }
@@ -132,6 +149,7 @@ class MediaDao extends DatabaseAccessor<AppDatabase> {
     if (maxBytes <= 0) return 0;
     var remaining = await totalBytes();
     if (remaining <= maxBytes) return 0;
+    final protected = await _favoriteBlobIds();
     final rows = await (select(db.mediaBlobs)
           ..orderBy([
             (b) => OrderingTerm(expression: b.timestamp),
@@ -140,6 +158,7 @@ class MediaDao extends DatabaseAccessor<AppDatabase> {
     final ids = <String>[];
     for (final row in rows) {
       if (remaining <= maxBytes) break;
+      if (protected.contains(row.blobId)) continue;
       ids.add(row.blobId);
       remaining -= row.byteCount;
     }

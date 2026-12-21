@@ -271,9 +271,26 @@ class ConversationDao extends DatabaseAccessor<AppDatabase> {
   }
 
   Future<void> rename(String id, String title) async {
+    if (id == favoritesConversationId) {
+      throw StateError('the favorites conversation cannot be renamed');
+    }
     assertTitleInLimits(title);
     await (update(db.conversations)..where((c) => c.id.equals(id)))
         .write(ConversationsCompanion(title: Value(title)));
+  }
+
+  /// Deletes a conversation row and its roster. The special favorites chat
+  /// is fixed and can never be deleted or cleared.
+  Future<void> deleteConversation(String id) async {
+    if (id == favoritesConversationId) {
+      throw StateError('the favorites conversation cannot be deleted');
+    }
+    await transaction(() async {
+      await (delete(db.conversationMembers)
+            ..where((m) => m.conversationId.equals(id)))
+          .go();
+      await (delete(db.conversations)..where((c) => c.id.equals(id))).go();
+    });
   }
 
   Future<void> setLastTs(String id, int ts) async {

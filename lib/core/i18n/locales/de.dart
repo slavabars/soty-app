@@ -565,4 +565,11 @@ const Map<String, String> _de = {
   'Unblock': 'Blockierung aufheben',
   '{n} blocked': '{n} blockiert',
   'Sender': 'Absender',
+  'Favorites': 'Favoriten',
+  'Add to favorites': 'Zu Favoriten hinzufügen',
+  'Remove from favorites': 'Aus Favoriten entfernen',
+  '{n} favorites': '{n} Favoriten',
+  'No favorites yet.': 'Noch keine Favoriten.',
+  'Source message is no longer available.':
+      'Die ursprüngliche Nachricht ist nicht mehr verfügbar.',
 };

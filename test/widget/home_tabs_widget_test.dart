@@ -178,7 +178,12 @@ void main() {
 
       expect(find.text('Zorita'), findsOneWidget);
       expect(controller.peers[x]!.displayName, 'Zora');
-      expect(controller.conversationList.single.title, 'Zorita');
+      expect(
+        controller.conversationList
+            .firstWhere((c) => !c.isFavorites)
+            .title,
+        'Zorita',
+      );
     },
   );
 

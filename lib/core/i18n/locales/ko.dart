@@ -521,4 +521,10 @@ const Map<String, String> _ko = {
   'Unblock': '차단 해제',
   '{n} blocked': '{n}명 차단됨',
   'Sender': '보낸 사람',
+  'Favorites': '즐겨찾기',
+  'Add to favorites': '즐겨찾기에 추가',
+  'Remove from favorites': '즐겨찾기에서 삭제',
+  '{n} favorites': '{n}개 즐겨찾기',
+  'No favorites yet.': '아직 즐겨찾기가 없습니다.',
+  'Source message is no longer available.': '원본 메시지를 더 이상 사용할 수 없습니다.',
 };

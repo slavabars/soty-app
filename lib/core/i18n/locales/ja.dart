@@ -516,4 +516,10 @@ const Map<String, String> _ja = {
   'Unblock': 'ブロック解除',
   '{n} blocked': '{n} 件ブロック',
   'Sender': '送信者',
+  'Favorites': 'お気に入り',
+  'Add to favorites': 'お気に入りに追加',
+  'Remove from favorites': 'お気に入りから削除',
+  '{n} favorites': '{n} 件のお気に入り',
+  'No favorites yet.': 'お気に入りはまだありません。',
+  'Source message is no longer available.': '元のメッセージはもう利用できません。',
 };

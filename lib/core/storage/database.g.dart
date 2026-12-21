@@ -4800,6 +4800,782 @@ class MessagePinsCompanion extends UpdateCompanion<MessagePin> {
   }
 }
 
+class $FavoritesTable extends Favorites
+    with TableInfo<$FavoritesTable, Favorite> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FavoritesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMessageIdMeta = const VerificationMeta(
+    'sourceMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceMessageId = GeneratedColumn<String>(
+    'source_message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceConversationIdMeta =
+      const VerificationMeta('sourceConversationId');
+  @override
+  late final GeneratedColumn<String> sourceConversationId =
+      GeneratedColumn<String>(
+        'source_conversation_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _authorNameMeta = const VerificationMeta(
+    'authorName',
+  );
+  @override
+  late final GeneratedColumn<String> authorName = GeneratedColumn<String>(
+    'author_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _authorPubKeyMeta = const VerificationMeta(
+    'authorPubKey',
+  );
+  @override
+  late final GeneratedColumn<String> authorPubKey = GeneratedColumn<String>(
+    'author_pub_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _messageTimestampMeta = const VerificationMeta(
+    'messageTimestamp',
+  );
+  @override
+  late final GeneratedColumn<int> messageTimestamp = GeneratedColumn<int>(
+    'message_timestamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<int> addedAt = GeneratedColumn<int>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mediaKindMeta = const VerificationMeta(
+    'mediaKind',
+  );
+  @override
+  late final GeneratedColumn<String> mediaKind = GeneratedColumn<String>(
+    'media_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _mediaMimeMeta = const VerificationMeta(
+    'mediaMime',
+  );
+  @override
+  late final GeneratedColumn<String> mediaMime = GeneratedColumn<String>(
+    'media_mime',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _mediaBytesMeta = const VerificationMeta(
+    'mediaBytes',
+  );
+  @override
+  late final GeneratedColumn<int> mediaBytes = GeneratedColumn<int>(
+    'media_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _mediaDurationMsMeta = const VerificationMeta(
+    'mediaDurationMs',
+  );
+  @override
+  late final GeneratedColumn<int> mediaDurationMs = GeneratedColumn<int>(
+    'media_duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _mediaBlobIdMeta = const VerificationMeta(
+    'mediaBlobId',
+  );
+  @override
+  late final GeneratedColumn<String> mediaBlobId = GeneratedColumn<String>(
+    'media_blob_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sourceMessageId,
+    sourceConversationId,
+    authorName,
+    authorPubKey,
+    body,
+    messageTimestamp,
+    addedAt,
+    mediaKind,
+    mediaMime,
+    mediaBytes,
+    mediaDurationMs,
+    mediaBlobId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'favorites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Favorite> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('source_message_id')) {
+      context.handle(
+        _sourceMessageIdMeta,
+        sourceMessageId.isAcceptableOrUnknown(
+          data['source_message_id']!,
+          _sourceMessageIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMessageIdMeta);
+    }
+    if (data.containsKey('source_conversation_id')) {
+      context.handle(
+        _sourceConversationIdMeta,
+        sourceConversationId.isAcceptableOrUnknown(
+          data['source_conversation_id']!,
+          _sourceConversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceConversationIdMeta);
+    }
+    if (data.containsKey('author_name')) {
+      context.handle(
+        _authorNameMeta,
+        authorName.isAcceptableOrUnknown(data['author_name']!, _authorNameMeta),
+      );
+    }
+    if (data.containsKey('author_pub_key')) {
+      context.handle(
+        _authorPubKeyMeta,
+        authorPubKey.isAcceptableOrUnknown(
+          data['author_pub_key']!,
+          _authorPubKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('message_timestamp')) {
+      context.handle(
+        _messageTimestampMeta,
+        messageTimestamp.isAcceptableOrUnknown(
+          data['message_timestamp']!,
+          _messageTimestampMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_messageTimestampMeta);
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    if (data.containsKey('media_kind')) {
+      context.handle(
+        _mediaKindMeta,
+        mediaKind.isAcceptableOrUnknown(data['media_kind']!, _mediaKindMeta),
+      );
+    }
+    if (data.containsKey('media_mime')) {
+      context.handle(
+        _mediaMimeMeta,
+        mediaMime.isAcceptableOrUnknown(data['media_mime']!, _mediaMimeMeta),
+      );
+    }
+    if (data.containsKey('media_bytes')) {
+      context.handle(
+        _mediaBytesMeta,
+        mediaBytes.isAcceptableOrUnknown(data['media_bytes']!, _mediaBytesMeta),
+      );
+    }
+    if (data.containsKey('media_duration_ms')) {
+      context.handle(
+        _mediaDurationMsMeta,
+        mediaDurationMs.isAcceptableOrUnknown(
+          data['media_duration_ms']!,
+          _mediaDurationMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('media_blob_id')) {
+      context.handle(
+        _mediaBlobIdMeta,
+        mediaBlobId.isAcceptableOrUnknown(
+          data['media_blob_id']!,
+          _mediaBlobIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Favorite map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Favorite(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      sourceMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_message_id'],
+      )!,
+      sourceConversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_conversation_id'],
+      )!,
+      authorName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_name'],
+      )!,
+      authorPubKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_pub_key'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      messageTimestamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}message_timestamp'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}added_at'],
+      )!,
+      mediaKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_kind'],
+      )!,
+      mediaMime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_mime'],
+      )!,
+      mediaBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}media_bytes'],
+      )!,
+      mediaDurationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}media_duration_ms'],
+      )!,
+      mediaBlobId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_blob_id'],
+      )!,
+    );
+  }
+
+  @override
+  $FavoritesTable createAlias(String alias) {
+    return $FavoritesTable(attachedDatabase, alias);
+  }
+}
+
+class Favorite extends DataClass implements Insertable<Favorite> {
+  /// Stable favorite id, equal to [sourceMessageId].
+  final String id;
+  final String sourceMessageId;
+  final String sourceConversationId;
+  final String authorName;
+  final String authorPubKey;
+  final String body;
+  final int messageTimestamp;
+  final int addedAt;
+  final String mediaKind;
+  final String mediaMime;
+  final int mediaBytes;
+  final int mediaDurationMs;
+
+  /// Snapshot blob id inside `media_blobs`; empty for a text favorite.
+  final String mediaBlobId;
+  const Favorite({
+    required this.id,
+    required this.sourceMessageId,
+    required this.sourceConversationId,
+    required this.authorName,
+    required this.authorPubKey,
+    required this.body,
+    required this.messageTimestamp,
+    required this.addedAt,
+    required this.mediaKind,
+    required this.mediaMime,
+    required this.mediaBytes,
+    required this.mediaDurationMs,
+    required this.mediaBlobId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['source_message_id'] = Variable<String>(sourceMessageId);
+    map['source_conversation_id'] = Variable<String>(sourceConversationId);
+    map['author_name'] = Variable<String>(authorName);
+    map['author_pub_key'] = Variable<String>(authorPubKey);
+    map['body'] = Variable<String>(body);
+    map['message_timestamp'] = Variable<int>(messageTimestamp);
+    map['added_at'] = Variable<int>(addedAt);
+    map['media_kind'] = Variable<String>(mediaKind);
+    map['media_mime'] = Variable<String>(mediaMime);
+    map['media_bytes'] = Variable<int>(mediaBytes);
+    map['media_duration_ms'] = Variable<int>(mediaDurationMs);
+    map['media_blob_id'] = Variable<String>(mediaBlobId);
+    return map;
+  }
+
+  FavoritesCompanion toCompanion(bool nullToAbsent) {
+    return FavoritesCompanion(
+      id: Value(id),
+      sourceMessageId: Value(sourceMessageId),
+      sourceConversationId: Value(sourceConversationId),
+      authorName: Value(authorName),
+      authorPubKey: Value(authorPubKey),
+      body: Value(body),
+      messageTimestamp: Value(messageTimestamp),
+      addedAt: Value(addedAt),
+      mediaKind: Value(mediaKind),
+      mediaMime: Value(mediaMime),
+      mediaBytes: Value(mediaBytes),
+      mediaDurationMs: Value(mediaDurationMs),
+      mediaBlobId: Value(mediaBlobId),
+    );
+  }
+
+  factory Favorite.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Favorite(
+      id: serializer.fromJson<String>(json['id']),
+      sourceMessageId: serializer.fromJson<String>(json['sourceMessageId']),
+      sourceConversationId: serializer.fromJson<String>(
+        json['sourceConversationId'],
+      ),
+      authorName: serializer.fromJson<String>(json['authorName']),
+      authorPubKey: serializer.fromJson<String>(json['authorPubKey']),
+      body: serializer.fromJson<String>(json['body']),
+      messageTimestamp: serializer.fromJson<int>(json['messageTimestamp']),
+      addedAt: serializer.fromJson<int>(json['addedAt']),
+      mediaKind: serializer.fromJson<String>(json['mediaKind']),
+      mediaMime: serializer.fromJson<String>(json['mediaMime']),
+      mediaBytes: serializer.fromJson<int>(json['mediaBytes']),
+      mediaDurationMs: serializer.fromJson<int>(json['mediaDurationMs']),
+      mediaBlobId: serializer.fromJson<String>(json['mediaBlobId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sourceMessageId': serializer.toJson<String>(sourceMessageId),
+      'sourceConversationId': serializer.toJson<String>(sourceConversationId),
+      'authorName': serializer.toJson<String>(authorName),
+      'authorPubKey': serializer.toJson<String>(authorPubKey),
+      'body': serializer.toJson<String>(body),
+      'messageTimestamp': serializer.toJson<int>(messageTimestamp),
+      'addedAt': serializer.toJson<int>(addedAt),
+      'mediaKind': serializer.toJson<String>(mediaKind),
+      'mediaMime': serializer.toJson<String>(mediaMime),
+      'mediaBytes': serializer.toJson<int>(mediaBytes),
+      'mediaDurationMs': serializer.toJson<int>(mediaDurationMs),
+      'mediaBlobId': serializer.toJson<String>(mediaBlobId),
+    };
+  }
+
+  Favorite copyWith({
+    String? id,
+    String? sourceMessageId,
+    String? sourceConversationId,
+    String? authorName,
+    String? authorPubKey,
+    String? body,
+    int? messageTimestamp,
+    int? addedAt,
+    String? mediaKind,
+    String? mediaMime,
+    int? mediaBytes,
+    int? mediaDurationMs,
+    String? mediaBlobId,
+  }) => Favorite(
+    id: id ?? this.id,
+    sourceMessageId: sourceMessageId ?? this.sourceMessageId,
+    sourceConversationId: sourceConversationId ?? this.sourceConversationId,
+    authorName: authorName ?? this.authorName,
+    authorPubKey: authorPubKey ?? this.authorPubKey,
+    body: body ?? this.body,
+    messageTimestamp: messageTimestamp ?? this.messageTimestamp,
+    addedAt: addedAt ?? this.addedAt,
+    mediaKind: mediaKind ?? this.mediaKind,
+    mediaMime: mediaMime ?? this.mediaMime,
+    mediaBytes: mediaBytes ?? this.mediaBytes,
+    mediaDurationMs: mediaDurationMs ?? this.mediaDurationMs,
+    mediaBlobId: mediaBlobId ?? this.mediaBlobId,
+  );
+  Favorite copyWithCompanion(FavoritesCompanion data) {
+    return Favorite(
+      id: data.id.present ? data.id.value : this.id,
+      sourceMessageId: data.sourceMessageId.present
+          ? data.sourceMessageId.value
+          : this.sourceMessageId,
+      sourceConversationId: data.sourceConversationId.present
+          ? data.sourceConversationId.value
+          : this.sourceConversationId,
+      authorName: data.authorName.present
+          ? data.authorName.value
+          : this.authorName,
+      authorPubKey: data.authorPubKey.present
+          ? data.authorPubKey.value
+          : this.authorPubKey,
+      body: data.body.present ? data.body.value : this.body,
+      messageTimestamp: data.messageTimestamp.present
+          ? data.messageTimestamp.value
+          : this.messageTimestamp,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+      mediaKind: data.mediaKind.present ? data.mediaKind.value : this.mediaKind,
+      mediaMime: data.mediaMime.present ? data.mediaMime.value : this.mediaMime,
+      mediaBytes: data.mediaBytes.present
+          ? data.mediaBytes.value
+          : this.mediaBytes,
+      mediaDurationMs: data.mediaDurationMs.present
+          ? data.mediaDurationMs.value
+          : this.mediaDurationMs,
+      mediaBlobId: data.mediaBlobId.present
+          ? data.mediaBlobId.value
+          : this.mediaBlobId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Favorite(')
+          ..write('id: $id, ')
+          ..write('sourceMessageId: $sourceMessageId, ')
+          ..write('sourceConversationId: $sourceConversationId, ')
+          ..write('authorName: $authorName, ')
+          ..write('authorPubKey: $authorPubKey, ')
+          ..write('body: $body, ')
+          ..write('messageTimestamp: $messageTimestamp, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('mediaKind: $mediaKind, ')
+          ..write('mediaMime: $mediaMime, ')
+          ..write('mediaBytes: $mediaBytes, ')
+          ..write('mediaDurationMs: $mediaDurationMs, ')
+          ..write('mediaBlobId: $mediaBlobId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sourceMessageId,
+    sourceConversationId,
+    authorName,
+    authorPubKey,
+    body,
+    messageTimestamp,
+    addedAt,
+    mediaKind,
+    mediaMime,
+    mediaBytes,
+    mediaDurationMs,
+    mediaBlobId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Favorite &&
+          other.id == this.id &&
+          other.sourceMessageId == this.sourceMessageId &&
+          other.sourceConversationId == this.sourceConversationId &&
+          other.authorName == this.authorName &&
+          other.authorPubKey == this.authorPubKey &&
+          other.body == this.body &&
+          other.messageTimestamp == this.messageTimestamp &&
+          other.addedAt == this.addedAt &&
+          other.mediaKind == this.mediaKind &&
+          other.mediaMime == this.mediaMime &&
+          other.mediaBytes == this.mediaBytes &&
+          other.mediaDurationMs == this.mediaDurationMs &&
+          other.mediaBlobId == this.mediaBlobId);
+}
+
+class FavoritesCompanion extends UpdateCompanion<Favorite> {
+  final Value<String> id;
+  final Value<String> sourceMessageId;
+  final Value<String> sourceConversationId;
+  final Value<String> authorName;
+  final Value<String> authorPubKey;
+  final Value<String> body;
+  final Value<int> messageTimestamp;
+  final Value<int> addedAt;
+  final Value<String> mediaKind;
+  final Value<String> mediaMime;
+  final Value<int> mediaBytes;
+  final Value<int> mediaDurationMs;
+  final Value<String> mediaBlobId;
+  final Value<int> rowid;
+  const FavoritesCompanion({
+    this.id = const Value.absent(),
+    this.sourceMessageId = const Value.absent(),
+    this.sourceConversationId = const Value.absent(),
+    this.authorName = const Value.absent(),
+    this.authorPubKey = const Value.absent(),
+    this.body = const Value.absent(),
+    this.messageTimestamp = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.mediaKind = const Value.absent(),
+    this.mediaMime = const Value.absent(),
+    this.mediaBytes = const Value.absent(),
+    this.mediaDurationMs = const Value.absent(),
+    this.mediaBlobId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FavoritesCompanion.insert({
+    required String id,
+    required String sourceMessageId,
+    required String sourceConversationId,
+    this.authorName = const Value.absent(),
+    this.authorPubKey = const Value.absent(),
+    this.body = const Value.absent(),
+    required int messageTimestamp,
+    required int addedAt,
+    this.mediaKind = const Value.absent(),
+    this.mediaMime = const Value.absent(),
+    this.mediaBytes = const Value.absent(),
+    this.mediaDurationMs = const Value.absent(),
+    this.mediaBlobId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       sourceMessageId = Value(sourceMessageId),
+       sourceConversationId = Value(sourceConversationId),
+       messageTimestamp = Value(messageTimestamp),
+       addedAt = Value(addedAt);
+  static Insertable<Favorite> custom({
+    Expression<String>? id,
+    Expression<String>? sourceMessageId,
+    Expression<String>? sourceConversationId,
+    Expression<String>? authorName,
+    Expression<String>? authorPubKey,
+    Expression<String>? body,
+    Expression<int>? messageTimestamp,
+    Expression<int>? addedAt,
+    Expression<String>? mediaKind,
+    Expression<String>? mediaMime,
+    Expression<int>? mediaBytes,
+    Expression<int>? mediaDurationMs,
+    Expression<String>? mediaBlobId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sourceMessageId != null) 'source_message_id': sourceMessageId,
+      if (sourceConversationId != null)
+        'source_conversation_id': sourceConversationId,
+      if (authorName != null) 'author_name': authorName,
+      if (authorPubKey != null) 'author_pub_key': authorPubKey,
+      if (body != null) 'body': body,
+      if (messageTimestamp != null) 'message_timestamp': messageTimestamp,
+      if (addedAt != null) 'added_at': addedAt,
+      if (mediaKind != null) 'media_kind': mediaKind,
+      if (mediaMime != null) 'media_mime': mediaMime,
+      if (mediaBytes != null) 'media_bytes': mediaBytes,
+      if (mediaDurationMs != null) 'media_duration_ms': mediaDurationMs,
+      if (mediaBlobId != null) 'media_blob_id': mediaBlobId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FavoritesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? sourceMessageId,
+    Value<String>? sourceConversationId,
+    Value<String>? authorName,
+    Value<String>? authorPubKey,
+    Value<String>? body,
+    Value<int>? messageTimestamp,
+    Value<int>? addedAt,
+    Value<String>? mediaKind,
+    Value<String>? mediaMime,
+    Value<int>? mediaBytes,
+    Value<int>? mediaDurationMs,
+    Value<String>? mediaBlobId,
+    Value<int>? rowid,
+  }) {
+    return FavoritesCompanion(
+      id: id ?? this.id,
+      sourceMessageId: sourceMessageId ?? this.sourceMessageId,
+      sourceConversationId: sourceConversationId ?? this.sourceConversationId,
+      authorName: authorName ?? this.authorName,
+      authorPubKey: authorPubKey ?? this.authorPubKey,
+      body: body ?? this.body,
+      messageTimestamp: messageTimestamp ?? this.messageTimestamp,
+      addedAt: addedAt ?? this.addedAt,
+      mediaKind: mediaKind ?? this.mediaKind,
+      mediaMime: mediaMime ?? this.mediaMime,
+      mediaBytes: mediaBytes ?? this.mediaBytes,
+      mediaDurationMs: mediaDurationMs ?? this.mediaDurationMs,
+      mediaBlobId: mediaBlobId ?? this.mediaBlobId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sourceMessageId.present) {
+      map['source_message_id'] = Variable<String>(sourceMessageId.value);
+    }
+    if (sourceConversationId.present) {
+      map['source_conversation_id'] = Variable<String>(
+        sourceConversationId.value,
+      );
+    }
+    if (authorName.present) {
+      map['author_name'] = Variable<String>(authorName.value);
+    }
+    if (authorPubKey.present) {
+      map['author_pub_key'] = Variable<String>(authorPubKey.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (messageTimestamp.present) {
+      map['message_timestamp'] = Variable<int>(messageTimestamp.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<int>(addedAt.value);
+    }
+    if (mediaKind.present) {
+      map['media_kind'] = Variable<String>(mediaKind.value);
+    }
+    if (mediaMime.present) {
+      map['media_mime'] = Variable<String>(mediaMime.value);
+    }
+    if (mediaBytes.present) {
+      map['media_bytes'] = Variable<int>(mediaBytes.value);
+    }
+    if (mediaDurationMs.present) {
+      map['media_duration_ms'] = Variable<int>(mediaDurationMs.value);
+    }
+    if (mediaBlobId.present) {
+      map['media_blob_id'] = Variable<String>(mediaBlobId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FavoritesCompanion(')
+          ..write('id: $id, ')
+          ..write('sourceMessageId: $sourceMessageId, ')
+          ..write('sourceConversationId: $sourceConversationId, ')
+          ..write('authorName: $authorName, ')
+          ..write('authorPubKey: $authorPubKey, ')
+          ..write('body: $body, ')
+          ..write('messageTimestamp: $messageTimestamp, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('mediaKind: $mediaKind, ')
+          ..write('mediaMime: $mediaMime, ')
+          ..write('mediaBytes: $mediaBytes, ')
+          ..write('mediaDurationMs: $mediaDurationMs, ')
+          ..write('mediaBlobId: $mediaBlobId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MediaBlobsTable extends MediaBlobs
     with TableInfo<$MediaBlobsTable, MediaBlob> {
   @override
@@ -6503,6 +7279,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MessageStatusEventsTable messageStatusEvents =
       $MessageStatusEventsTable(this);
   late final $MessagePinsTable messagePins = $MessagePinsTable(this);
+  late final $FavoritesTable favorites = $FavoritesTable(this);
   late final $MediaBlobsTable mediaBlobs = $MediaBlobsTable(this);
   late final $TransfersTable transfers = $TransfersTable(this);
   late final $TransferPartsTable transferParts = $TransferPartsTable(this);
@@ -6535,6 +7312,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     messageStatuses,
     messageStatusEvents,
     messagePins,
+    favorites,
     mediaBlobs,
     transfers,
     transferParts,
@@ -9177,6 +9955,368 @@ typedef $$MessagePinsTableProcessedTableManager =
       MessagePin,
       PrefetchHooks Function()
     >;
+typedef $$FavoritesTableCreateCompanionBuilder =
+    FavoritesCompanion Function({
+      required String id,
+      required String sourceMessageId,
+      required String sourceConversationId,
+      Value<String> authorName,
+      Value<String> authorPubKey,
+      Value<String> body,
+      required int messageTimestamp,
+      required int addedAt,
+      Value<String> mediaKind,
+      Value<String> mediaMime,
+      Value<int> mediaBytes,
+      Value<int> mediaDurationMs,
+      Value<String> mediaBlobId,
+      Value<int> rowid,
+    });
+typedef $$FavoritesTableUpdateCompanionBuilder =
+    FavoritesCompanion Function({
+      Value<String> id,
+      Value<String> sourceMessageId,
+      Value<String> sourceConversationId,
+      Value<String> authorName,
+      Value<String> authorPubKey,
+      Value<String> body,
+      Value<int> messageTimestamp,
+      Value<int> addedAt,
+      Value<String> mediaKind,
+      Value<String> mediaMime,
+      Value<int> mediaBytes,
+      Value<int> mediaDurationMs,
+      Value<String> mediaBlobId,
+      Value<int> rowid,
+    });
+
+class $$FavoritesTableFilterComposer
+    extends Composer<_$AppDatabase, $FavoritesTable> {
+  $$FavoritesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceMessageId => $composableBuilder(
+    column: $table.sourceMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceConversationId => $composableBuilder(
+    column: $table.sourceConversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorName => $composableBuilder(
+    column: $table.authorName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorPubKey => $composableBuilder(
+    column: $table.authorPubKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get messageTimestamp => $composableBuilder(
+    column: $table.messageTimestamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaKind => $composableBuilder(
+    column: $table.mediaKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaMime => $composableBuilder(
+    column: $table.mediaMime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mediaBytes => $composableBuilder(
+    column: $table.mediaBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mediaDurationMs => $composableBuilder(
+    column: $table.mediaDurationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaBlobId => $composableBuilder(
+    column: $table.mediaBlobId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FavoritesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FavoritesTable> {
+  $$FavoritesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceMessageId => $composableBuilder(
+    column: $table.sourceMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceConversationId => $composableBuilder(
+    column: $table.sourceConversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorName => $composableBuilder(
+    column: $table.authorName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorPubKey => $composableBuilder(
+    column: $table.authorPubKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get messageTimestamp => $composableBuilder(
+    column: $table.messageTimestamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaKind => $composableBuilder(
+    column: $table.mediaKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaMime => $composableBuilder(
+    column: $table.mediaMime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get mediaBytes => $composableBuilder(
+    column: $table.mediaBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get mediaDurationMs => $composableBuilder(
+    column: $table.mediaDurationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaBlobId => $composableBuilder(
+    column: $table.mediaBlobId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FavoritesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FavoritesTable> {
+  $$FavoritesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceMessageId => $composableBuilder(
+    column: $table.sourceMessageId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceConversationId => $composableBuilder(
+    column: $table.sourceConversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get authorName => $composableBuilder(
+    column: $table.authorName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get authorPubKey => $composableBuilder(
+    column: $table.authorPubKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<int> get messageTimestamp => $composableBuilder(
+    column: $table.messageTimestamp,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaKind =>
+      $composableBuilder(column: $table.mediaKind, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaMime =>
+      $composableBuilder(column: $table.mediaMime, builder: (column) => column);
+
+  GeneratedColumn<int> get mediaBytes => $composableBuilder(
+    column: $table.mediaBytes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get mediaDurationMs => $composableBuilder(
+    column: $table.mediaDurationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mediaBlobId => $composableBuilder(
+    column: $table.mediaBlobId,
+    builder: (column) => column,
+  );
+}
+
+class $$FavoritesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FavoritesTable,
+          Favorite,
+          $$FavoritesTableFilterComposer,
+          $$FavoritesTableOrderingComposer,
+          $$FavoritesTableAnnotationComposer,
+          $$FavoritesTableCreateCompanionBuilder,
+          $$FavoritesTableUpdateCompanionBuilder,
+          (Favorite, BaseReferences<_$AppDatabase, $FavoritesTable, Favorite>),
+          Favorite,
+          PrefetchHooks Function()
+        > {
+  $$FavoritesTableTableManager(_$AppDatabase db, $FavoritesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FavoritesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FavoritesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FavoritesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> sourceMessageId = const Value.absent(),
+                Value<String> sourceConversationId = const Value.absent(),
+                Value<String> authorName = const Value.absent(),
+                Value<String> authorPubKey = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<int> messageTimestamp = const Value.absent(),
+                Value<int> addedAt = const Value.absent(),
+                Value<String> mediaKind = const Value.absent(),
+                Value<String> mediaMime = const Value.absent(),
+                Value<int> mediaBytes = const Value.absent(),
+                Value<int> mediaDurationMs = const Value.absent(),
+                Value<String> mediaBlobId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FavoritesCompanion(
+                id: id,
+                sourceMessageId: sourceMessageId,
+                sourceConversationId: sourceConversationId,
+                authorName: authorName,
+                authorPubKey: authorPubKey,
+                body: body,
+                messageTimestamp: messageTimestamp,
+                addedAt: addedAt,
+                mediaKind: mediaKind,
+                mediaMime: mediaMime,
+                mediaBytes: mediaBytes,
+                mediaDurationMs: mediaDurationMs,
+                mediaBlobId: mediaBlobId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String sourceMessageId,
+                required String sourceConversationId,
+                Value<String> authorName = const Value.absent(),
+                Value<String> authorPubKey = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                required int messageTimestamp,
+                required int addedAt,
+                Value<String> mediaKind = const Value.absent(),
+                Value<String> mediaMime = const Value.absent(),
+                Value<int> mediaBytes = const Value.absent(),
+                Value<int> mediaDurationMs = const Value.absent(),
+                Value<String> mediaBlobId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FavoritesCompanion.insert(
+                id: id,
+                sourceMessageId: sourceMessageId,
+                sourceConversationId: sourceConversationId,
+                authorName: authorName,
+                authorPubKey: authorPubKey,
+                body: body,
+                messageTimestamp: messageTimestamp,
+                addedAt: addedAt,
+                mediaKind: mediaKind,
+                mediaMime: mediaMime,
+                mediaBytes: mediaBytes,
+                mediaDurationMs: mediaDurationMs,
+                mediaBlobId: mediaBlobId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FavoritesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FavoritesTable,
+      Favorite,
+      $$FavoritesTableFilterComposer,
+      $$FavoritesTableOrderingComposer,
+      $$FavoritesTableAnnotationComposer,
+      $$FavoritesTableCreateCompanionBuilder,
+      $$FavoritesTableUpdateCompanionBuilder,
+      (Favorite, BaseReferences<_$AppDatabase, $FavoritesTable, Favorite>),
+      Favorite,
+      PrefetchHooks Function()
+    >;
 typedef $$MediaBlobsTableCreateCompanionBuilder =
     MediaBlobsCompanion Function({
       required String blobId,
@@ -10036,6 +11176,8 @@ class $AppDatabaseManager {
       $$MessageStatusEventsTableTableManager(_db, _db.messageStatusEvents);
   $$MessagePinsTableTableManager get messagePins =>
       $$MessagePinsTableTableManager(_db, _db.messagePins);
+  $$FavoritesTableTableManager get favorites =>
+      $$FavoritesTableTableManager(_db, _db.favorites);
   $$MediaBlobsTableTableManager get mediaBlobs =>
       $$MediaBlobsTableTableManager(_db, _db.mediaBlobs);
   $$TransfersTableTableManager get transfers =>

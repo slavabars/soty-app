@@ -631,7 +631,12 @@ void main() {
       expect(parsed[aX]!.corrId, parsed[bX]!.corrId);
       expect(parsed[aX]!.corrId, isNotEmpty);
       expect(controller.isGroup(id), isTrue);
-      expect(controller.conversationList.single.title, 'Crew');
+      expect(
+        controller.conversationList
+            .firstWhere((c) => !c.isFavorites)
+            .title,
+        'Crew',
+      );
     });
 
     test('pinning a group message fans out pin sync to every member',
@@ -733,7 +738,11 @@ void main() {
         plaintext: container,
       );
       await processor.process(inbound, source: TransportSource.mesh, hops: 0);
-      await waitUntil(() => controller.conversationList.isEmpty);
+      await waitUntil(
+        () => controller.conversationList
+            .where((c) => !c.isFavorites)
+            .isEmpty,
+      );
 
       expect(controller.isGroup(id), isFalse);
       expect(await controller.messagesFor(id), isEmpty);
@@ -793,7 +802,12 @@ void main() {
         plaintext: container,
       );
       await processor.process(hostile, source: TransportSource.mesh, hops: 0);
-      await waitUntil(() => controller.conversationList.length == 1);
+      await waitUntil(
+        () => controller.conversationList
+                .where((c) => !c.isFavorites)
+                .length ==
+            1,
+      );
 
       expect(await controller.messagesFor(id), isEmpty);
       expect(controller.isGroup(id), isTrue);
@@ -824,7 +838,9 @@ void main() {
         () => controller.conversationList.any((c) => c.id == id),
       );
 
-      final list = controller.conversationList;
+      final list = controller.conversationList
+          .where((c) => !c.isFavorites)
+          .toList();
       expect(list.map((c) => c.id), [id]);
       expect(list.map((c) => c.id), isNot(contains(aX)));
     });
@@ -1468,7 +1484,9 @@ void main() {
     await processor.process(inbound, source: TransportSource.mesh, hops: 0);
     await waitUntil(() => controller.conversationList.isNotEmpty);
 
-    final list = controller.conversationList;
+    final list = controller.conversationList
+        .where((c) => !c.isFavorites)
+        .toList();
     expect(list, hasLength(1));
     expect(list.single.id, remoteX);
 
@@ -2790,7 +2808,7 @@ void main() {
       );
     }
     final direct = controller.conversationList
-        .where((c) => !c.isGroup)
+        .where((c) => !c.isGroup && !c.isFavorites)
         .length;
     expect(direct, lessThanOrEqualTo(maxUnsolicitedConversations + 1));
   });
