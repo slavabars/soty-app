@@ -162,6 +162,7 @@ class PeerDao extends DatabaseAccessor<AppDatabase> {
               row.verifiedAt!,
               isUtc: true,
             ),
+      blocked: row.blocked,
     );
   }
 

@@ -521,6 +521,7 @@ class MessengerController {
       isContact: prev.isContact || incoming.isContact,
       verifiedEdPubKey: prev.verifiedEdPubKey,
       verifiedAt: prev.verifiedAt,
+      blocked: prev.blocked,
     );
   }
 
@@ -581,6 +582,21 @@ class MessengerController {
     return all;
   }
 
+  /// Blocked contacts for the settings page, sorted by name then key.
+  List<DtmPeer> get blockedContacts {
+    final all = _peers.values
+        .where((p) => _blockedKeys.contains(p.pubKey))
+        .toList(growable: false);
+    all.sort((a, b) {
+      final byName = a.displayName
+          .toLowerCase()
+          .compareTo(b.displayName.toLowerCase());
+      if (byName != 0) return byName;
+      return a.pubKey.compareTo(b.pubKey);
+    });
+    return all;
+  }
+
   /// Registers a peer from a handshake (QR / paste / invite). Persists it to
   /// the peer book. Returns `false` when the pub key is not a valid 32-byte
   /// hex key (rejected, not imported).
@@ -599,6 +615,7 @@ class MessengerController {
         .copyWith(
           verifiedEdPubKey: prev?.verifiedEdPubKey,
           verifiedAt: prev?.verifiedAt,
+          blocked: prev?.blocked ?? peer.blocked,
         );
     _peers[cleaned.pubKey] = cleaned;
     await peerDao.upsert(cleaned);
@@ -1840,6 +1857,8 @@ class MessengerController {
       throw const FormatException('peer key is not 32-byte hex');
     }
     await peerDao.setBlocked(pubKey, blocked);
+    final peer = _peers[pubKey];
+    if (peer != null) _peers[pubKey] = peer.copyWith(blocked: blocked);
     final ed = _peers[pubKey]?.edPubKey ??
         (await peerDao.find(pubKey))?.edPubKey;
     if (blocked) {

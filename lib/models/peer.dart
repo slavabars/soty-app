@@ -24,6 +24,10 @@ class DtmPeer {
   final String? verifiedEdPubKey;
   final DateTime? verifiedAt;
 
+  /// Local-only block flag. Blocked contacts still exist in the peer book and
+  /// keep their history; only their inbound envelopes are dropped.
+  final bool blocked;
+
   const DtmPeer({
     required this.pubKey,
     this.edPubKey,
@@ -35,6 +39,7 @@ class DtmPeer {
     this.isContact = false,
     this.verifiedEdPubKey,
     this.verifiedAt,
+    this.blocked = false,
   });
 
   /// The current Ed25519 binding is the one the user confirmed.
@@ -55,6 +60,7 @@ class DtmPeer {
     bool? isContact,
     String? verifiedEdPubKey,
     DateTime? verifiedAt,
+    bool? blocked,
   }) {
     return DtmPeer(
       pubKey: pubKey,
@@ -67,6 +73,7 @@ class DtmPeer {
       isContact: isContact ?? this.isContact,
       verifiedEdPubKey: verifiedEdPubKey ?? this.verifiedEdPubKey,
       verifiedAt: verifiedAt ?? this.verifiedAt,
+      blocked: blocked ?? this.blocked,
     );
   }
 

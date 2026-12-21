@@ -539,4 +539,8 @@ const Map<String, String> _it = {
   'Unpin': 'Rimuovi fissa',
   'Pinned messages': 'Messaggi fissati',
   'Pinned message': 'Messaggio fissato',
+  'Blocked users': 'Utenti bloccati',
+  'No blocked users': 'Nessun utente bloccato',
+  'Unblock': 'Sblocca',
+  '{n} blocked': '{n} bloccati',
 };

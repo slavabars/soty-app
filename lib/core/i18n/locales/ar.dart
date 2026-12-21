@@ -531,4 +531,8 @@ const Map<String, String> _ar = {
   'Unpin': 'إلغاء التثبيت',
   'Pinned messages': 'الرسائل المثبتة',
   'Pinned message': 'رسالة مثبتة',
+  'Blocked users': 'المستخدمون المحظورون',
+  'No blocked users': 'لا يوجد مستخدمون محظورون',
+  'Unblock': 'إلغاء الحظر',
+  '{n} blocked': 'تم حظر {n}',
 };

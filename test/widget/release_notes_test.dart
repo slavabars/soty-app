@@ -103,7 +103,7 @@ void main() {
       settings: SettingsDao(f.db),
     );
 
-    tester.view.physicalSize = const Size(600, 3200);
+    tester.view.physicalSize = const Size(600, 3600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -144,7 +144,7 @@ void main() {
       settings: settings,
     );
 
-    tester.view.physicalSize = const Size(600, 3200);
+    tester.view.physicalSize = const Size(600, 3600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

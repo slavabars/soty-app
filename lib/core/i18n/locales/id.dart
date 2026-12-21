@@ -534,4 +534,8 @@ const Map<String, String> _id = {
   'Unpin': 'Lepas sematan',
   'Pinned messages': 'Pesan disematkan',
   'Pinned message': 'Pesan disematkan',
+  'Blocked users': 'Pengguna diblokir',
+  'No blocked users': 'Tidak ada pengguna yang diblokir',
+  'Unblock': 'Buka blokir',
+  '{n} blocked': '{n} diblokir',
 };

@@ -516,4 +516,8 @@ const Map<String, String> _ko = {
   'Unpin': '고정 해제',
   'Pinned messages': '고정된 메시지',
   'Pinned message': '고정된 메시지',
+  'Blocked users': '차단된 사용자',
+  'No blocked users': '차단된 사용자가 없습니다',
+  'Unblock': '차단 해제',
+  '{n} blocked': '{n}명 차단됨',
 };

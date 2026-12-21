@@ -42,6 +42,7 @@ import '../update/release_notes_view.dart';
 import '../update/update_banner.dart';
 import 'app_lock_controller.dart';
 import 'backup_dialogs.dart';
+import 'blocked_users_screen.dart';
 import 'lora_link_picker_dialog.dart';
 import 'my_qr_screen.dart';
 import 'relays_screen.dart';
@@ -486,6 +487,14 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
       ),
     );
     setState(() {});
+  }
+
+  Future<void> _openBlockedUsers() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BlockedUsersScreen(messenger: widget.messenger),
+      ),
+    );
   }
 
   Future<void> _openRelays() async {
@@ -1064,6 +1073,19 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                     onChanged: (v) => unawaited(_toggleBiometric(v)),
                   ),
                 ],
+                const Divider(height: 1),
+                ListTile(
+                  key: const ValueKey('blockedRow'),
+                  leading: const Icon(Icons.block),
+                  title: Text(tr('Blocked users')),
+                  subtitle: Text(
+                    tr('{n} blocked', {
+                      'n': '${widget.messenger.blockedContacts.length}',
+                    }),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(_openBlockedUsers()),
+                ),
               ],
             ),
           ),

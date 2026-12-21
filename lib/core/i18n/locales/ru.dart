@@ -585,4 +585,8 @@ const Map<String, String> _ru = {
   'Unpin': 'Открепить',
   'Pinned messages': 'Закреплённые сообщения',
   'Pinned message': 'Закреплённое сообщение',
+  'Blocked users': 'Заблокированные пользователи',
+  'No blocked users': 'Нет заблокированных пользователей',
+  'Unblock': 'Разблокировать',
+  '{n} blocked': '{n} заблокировано',
 };

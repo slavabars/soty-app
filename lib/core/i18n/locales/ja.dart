@@ -511,4 +511,8 @@ const Map<String, String> _ja = {
   'Unpin': 'ピン留めを解除',
   'Pinned messages': 'ピン留めされたメッセージ',
   'Pinned message': 'ピン留めされたメッセージ',
+  'Blocked users': 'ブロックしたユーザー',
+  'No blocked users': 'ブロックしたユーザーはいません',
+  'Unblock': 'ブロック解除',
+  '{n} blocked': '{n} 件ブロック',
 };

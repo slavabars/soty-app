@@ -517,4 +517,8 @@ const Map<String, String> _th = {
   'Unpin': 'เลิกปักหมุด',
   'Pinned messages': 'ข้อความที่ปักหมุด',
   'Pinned message': 'ข้อความที่ปักหมุด',
+  'Blocked users': 'ผู้ใช้ที่ถูกบล็อก',
+  'No blocked users': 'ไม่มีผู้ใช้ที่ถูกบล็อก',
+  'Unblock': 'เลิกบล็อก',
+  '{n} blocked': 'บล็อกแล้ว {n} รายการ',
 };

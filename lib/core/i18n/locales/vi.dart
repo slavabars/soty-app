@@ -526,4 +526,8 @@ const Map<String, String> _vi = {
   'Unpin': 'Bỏ ghim',
   'Pinned messages': 'Tin nhắn đã ghim',
   'Pinned message': 'Tin nhắn đã ghim',
+  'Blocked users': 'Người dùng bị chặn',
+  'No blocked users': 'Không có người dùng bị chặn',
+  'Unblock': 'Bỏ chặn',
+  '{n} blocked': 'Đã chặn {n}',
 };

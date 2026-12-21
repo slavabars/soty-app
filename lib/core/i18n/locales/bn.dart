@@ -528,4 +528,8 @@ const Map<String, String> _bn = {
   'Unpin': 'আনপিন করুন',
   'Pinned messages': 'পিন করা বার্তা',
   'Pinned message': 'পিন করা বার্তা',
+  'Blocked users': 'ব্লক করা ব্যবহারকারী',
+  'No blocked users': 'কোনো ব্লক করা ব্যবহারকারী নেই',
+  'Unblock': 'আনব্লক করুন',
+  '{n} blocked': '{n} ব্লক করা হয়েছে',
 };

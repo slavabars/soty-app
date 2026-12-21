@@ -529,4 +529,8 @@ const Map<String, String> _tr = {
   'Unpin': 'Sabitlemeyi kaldır',
   'Pinned messages': 'Sabitlenen mesajlar',
   'Pinned message': 'Sabitlenen mesaj',
+  'Blocked users': 'Engellenen kullanıcılar',
+  'No blocked users': 'Engellenen kullanıcı yok',
+  'Unblock': 'Engellemeyi kaldır',
+  '{n} blocked': '{n} engellendi',
 };

@@ -339,6 +339,40 @@ void main() {
       );
     }
 
+    testWidgets('the blocked users tile opens the blocked list and unblocks',
+        (tester) async {
+      final remote = await DtmKeyPair.generate();
+      final x = await remote.x25519PublicKeyHex;
+      await messenger.importPeer(
+        DtmPeer(
+          pubKey: x,
+          displayName: 'Zora',
+          lastSeen: DateTime.now(),
+        ),
+      );
+      await messenger.setPeerBlocked(x, true);
+      await pumpSettings(tester);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('blockedRow')),
+        300,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('blockedRow')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 blocked'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('blockedRow')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Blocked users'), findsOneWidget);
+      expect(find.text('Zora'), findsOneWidget);
+      await tester.tap(find.text('Unblock'));
+      await tester.pumpAndSettle();
+
+      expect(messenger.isPeerBlocked(x), isFalse);
+      expect(find.text('No blocked users'), findsOneWidget);
+    });
+
     testWidgets('enabling the lock requires a new password', (tester) async {
       await pumpSettings(tester);
       expect(lock.isEnabled, isFalse);

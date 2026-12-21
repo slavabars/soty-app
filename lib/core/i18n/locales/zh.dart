@@ -487,4 +487,8 @@ const Map<String, String> _zh = {
   'Unpin': '取消置顶',
   'Pinned messages': '已置顶消息',
   'Pinned message': '已置顶消息',
+  'Blocked users': '已屏蔽用户',
+  'No blocked users': '没有已屏蔽的用户',
+  'Unblock': '取消屏蔽',
+  '{n} blocked': '已屏蔽 {n} 人',
 };

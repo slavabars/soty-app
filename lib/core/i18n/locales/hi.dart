@@ -533,4 +533,8 @@ const Map<String, String> _hi = {
   'Unpin': 'अनपिन करें',
   'Pinned messages': 'पिन किए गए संदेश',
   'Pinned message': 'पिन किया गया संदेश',
+  'Blocked users': 'अवरोधित उपयोगकर्ता',
+  'No blocked users': 'कोई अवरोधित उपयोगकर्ता नहीं',
+  'Unblock': 'अनब्लॉक करें',
+  '{n} blocked': '{n} अवरोधित',
 };
