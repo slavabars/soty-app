@@ -537,4 +537,5 @@ const Map<String, String> _hi = {
   'No blocked users': 'कोई अवरोधित उपयोगकर्ता नहीं',
   'Unblock': 'अनब्लॉक करें',
   '{n} blocked': '{n} अवरोधित',
+  'Sender': 'प्रेषक',
 };

@@ -589,4 +589,5 @@ const Map<String, String> _ru = {
   'No blocked users': 'Нет заблокированных пользователей',
   'Unblock': 'Разблокировать',
   '{n} blocked': '{n} заблокировано',
+  'Sender': 'Отправитель',
 };

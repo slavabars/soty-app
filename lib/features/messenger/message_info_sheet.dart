@@ -111,6 +111,12 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
                     widget.message.id,
                     mono: true,
                   ),
+                  if (widget.message.senderName.isNotEmpty)
+                    _row(
+                      context,
+                      SotyL10n.tr(context, 'Sender'),
+                      widget.message.senderName,
+                    ),
                   if (meta != null) ...[
                     _copyRow(context, 'From', meta.senderPubKey, mono: true),
                     _copyRow(context, 'To', meta.recipientPubKey, mono: true),

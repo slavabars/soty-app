@@ -95,13 +95,19 @@ Future<Fixture> makeFixture({
   return Fixture(controller, processor, remote, peerX, db);
 }
 
-Future<void> sendInbound(Fixture f, String text, {int? timestamp}) async {
+Future<void> sendInbound(
+  Fixture f,
+  String text, {
+  int? timestamp,
+  String? senderName,
+}) async {
   final envelope = await createEnvelopeForPubKey(
     sender: f.remote,
     recipientX25519PubKeyHex: f.controller.myXPubKey,
     plaintext: MessagePayload.composeDirect(
       senderX: await f.remote.x25519PublicKeyHex,
       text: text,
+      senderName: senderName,
     ),
     timestamp: timestamp,
   );
@@ -168,8 +174,9 @@ Future<void> sendLegacyGroupInbound(
 Future<void> sendGroupMemberMessage(
   Fixture f,
   ({String groupId, DtmKeyPair member, String memberX}) group,
-  String text,
-) async {
+  String text, {
+  String? senderName,
+}) async {
   final envelope = await createEnvelopeForPubKey(
     sender: group.member,
     recipientX25519PubKeyHex: f.controller.myXPubKey,
@@ -178,6 +185,7 @@ Future<void> sendGroupMemberMessage(
       corrId: 'c' * 64,
       senderX: group.memberX,
       text: text,
+      senderName: senderName,
     ),
   );
   await f.processor.process(envelope, source: TransportSource.mesh, hops: 0);

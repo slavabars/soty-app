@@ -533,4 +533,5 @@ const Map<String, String> _tr = {
   'No blocked users': 'Engellenen kullanıcı yok',
   'Unblock': 'Engellemeyi kaldır',
   '{n} blocked': '{n} engellendi',
+  'Sender': 'Gönderen',
 };

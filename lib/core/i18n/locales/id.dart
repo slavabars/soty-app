@@ -538,4 +538,5 @@ const Map<String, String> _id = {
   'No blocked users': 'Tidak ada pengguna yang diblokir',
   'Unblock': 'Buka blokir',
   '{n} blocked': '{n} diblokir',
+  'Sender': 'Pengirim',
 };

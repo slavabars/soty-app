@@ -491,4 +491,5 @@ const Map<String, String> _zh = {
   'No blocked users': '没有已屏蔽的用户',
   'Unblock': '取消屏蔽',
   '{n} blocked': '已屏蔽 {n} 人',
+  'Sender': '发送者',
 };

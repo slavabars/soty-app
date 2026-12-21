@@ -420,4 +420,60 @@ void main() {
 
     expect(service.cancelled, [groupId]);
   });
+
+  group('sender names', () {
+    test('payload name titles an unknown direct sender', () async {
+      final raw = MessagePayload.composeDirect(
+        senderX: 'a' * 64,
+        text: 'hello',
+        senderName: 'Alice',
+      );
+      inbox.add(_message(plaintext: raw));
+      await pumpEventQueue();
+      expect(service.shown.single.title, 'Alice');
+      expect(service.shown.single.body, 'hello');
+    });
+
+    test('a local contact name wins over the payload name', () async {
+      final stream = StreamController<DecryptedMessage>.broadcast();
+      final named = ChatNotifications(
+        service: service,
+        onDecrypted: () => stream.stream,
+        resolvePeerPubKey: (ed) => resolvedKey,
+        resolveTitle: (ed) => resolvedTitle,
+        resolveLocalName: (ed) => ed == 'e' * 64 ? 'Local Zora' : null,
+        resolveGroup: (id) => null,
+        isConversationVisible: (_) => false,
+      );
+      named.start();
+      stream.add(
+        _message(
+          plaintext: MessagePayload.composeDirect(
+            senderX: 'a' * 64,
+            text: 'hello',
+            senderName: 'Alice',
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(service.shown.single.title, 'Local Zora');
+      await named.stop();
+      await stream.close();
+    });
+
+    test('a group banner prefixes the encrypted sender name', () async {
+      final raw = MessagePayload.composeGroupMessage(
+        conversationId: groupId,
+        corrId: groupCorr,
+        senderX: groupMemberKey,
+        text: 'в группу',
+        senderName: 'Alice',
+      );
+      inbox.add(_message(sender: groupMemberKey, plaintext: raw));
+      await pumpEventQueue();
+      expect(service.shown.single.title, groupTitle);
+      expect(service.shown.single.body, 'Alice: в группу');
+    });
+  });
+
 }

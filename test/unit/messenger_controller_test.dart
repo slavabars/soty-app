@@ -111,6 +111,7 @@ void main() {
   late String myXPubKey;
   late String myEdPubKey;
   late bool receiptsEnabled;
+  late String myDisplayNameValue;
   late Directory mediaDir;
 
   setUp(() async {
@@ -124,6 +125,7 @@ void main() {
     processor = EnvelopeProcessor(identity: identity, dao: dao);
     transport = SpyTransport();
     receiptsEnabled = true;
+    myDisplayNameValue = '';
     controller = MessengerController(
       processor: processor,
       dao: dao,
@@ -134,6 +136,7 @@ void main() {
       transports: [transport],
       storeOutgoing: () => false,
       readReceipts: () => receiptsEnabled,
+      myDisplayName: () => myDisplayNameValue,
     );
     await controller.init();
     myXPubKey = controller.myXPubKey;
@@ -3085,6 +3088,118 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(await controller.pinnedMessageIds(remoteX), [messageId]);
+    });
+  });
+
+
+  group('sender names', () {
+    test('outgoing messages carry our display name inside the payload',
+        () async {
+      controller.startListening();
+      processor.registerTransport(transport);
+      await transport.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Self',
+      );
+      final remote = await importRemote('Peer');
+      final remoteX = await remote.x25519PublicKeyHex;
+      myDisplayNameValue = 'Alice';
+
+      await controller.sendText(
+        recipientPubKey: remoteX,
+        plaintext: 'hello',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final sent = transport.sent.last;
+      final raw = await decryptPayload(
+        envelope: sent,
+        recipientX25519KeyPair: remote.xKeyPair,
+        senderEd25519PubKeyHex: myEdPubKey,
+      );
+      final payload = MessagePayload.parse(raw!) as DirectPayload;
+      expect(payload.text, 'hello');
+      expect(payload.senderName, 'Alice');
+      final message = (await controller.messagesFor(remoteX)).last;
+      expect(message.senderName, 'Alice');
+    });
+
+    test('a local contact rename wins over the name in the payload',
+        () async {
+      controller.startListening();
+      final remote = await importRemote('Zora');
+      final remoteX = await remote.x25519PublicKeyHex;
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composeDirect(
+            senderX: remoteX,
+            text: 'hi',
+            senderName: 'Alice',
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      final message = (await controller.messagesFor(remoteX)).single;
+      expect(message.senderName, 'Zora');
+      expect(controller.peers[remoteX]!.displayName, 'Zora');
+    });
+
+    test('a peer with no local name learns the valid payload name',
+        () async {
+      controller.startListening();
+      final remote = await importRemote('');
+      final remoteX = await remote.x25519PublicKeyHex;
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composeDirect(
+            senderX: remoteX,
+            text: 'hi',
+            senderName: '  Bob  ',
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (controller.peers[remoteX]?.displayName != 'Bob' &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(controller.peers[remoteX]!.displayName, 'Bob');
+      final message = (await controller.messagesFor(remoteX)).single;
+      expect(message.senderName, 'Bob');
+    });
+
+    test('an unknown sender is titled and labelled by the payload name',
+        () async {
+      controller.startListening();
+      final stranger = await DtmKeyPair.generate();
+      final strangerX = await stranger.x25519PublicKeyHex;
+      final strangerEd = await stranger.ed25519PublicKeyHex;
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: stranger,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composeDirect(
+            senderX: strangerX,
+            text: 'from nowhere',
+            senderName: 'Neo',
+          ),
+        ),
+        source: TransportSource.mesh,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      final messages = await controller.messagesFor(strangerEd);
+      expect(messages.single.senderName, 'Neo');
+      expect(messages.single.body, 'from nowhere');
+      expect(controller.chatTitle(strangerEd), 'Neo');
     });
   });
 

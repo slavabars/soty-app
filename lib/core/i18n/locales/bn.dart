@@ -532,4 +532,5 @@ const Map<String, String> _bn = {
   'No blocked users': 'কোনো ব্লক করা ব্যবহারকারী নেই',
   'Unblock': 'আনব্লক করুন',
   '{n} blocked': '{n} ব্লক করা হয়েছে',
+  'Sender': 'প্রেরক',
 };

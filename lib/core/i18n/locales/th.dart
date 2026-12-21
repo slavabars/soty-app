@@ -521,4 +521,5 @@ const Map<String, String> _th = {
   'No blocked users': 'ไม่มีผู้ใช้ที่ถูกบล็อก',
   'Unblock': 'เลิกบล็อก',
   '{n} blocked': 'บล็อกแล้ว {n} รายการ',
+  'Sender': 'ผู้ส่ง',
 };

@@ -498,6 +498,7 @@ class SotyCore extends ChangeNotifier {
       transports: transports,
       storeOutgoing: () => prefs.storeOutgoing,
       readReceipts: () => prefs.readReceipts,
+      myDisplayName: () => identity.displayName,
     );
     this.messenger = messenger;
     this.p2p = p2p;
@@ -557,6 +558,10 @@ class SotyCore extends ChangeNotifier {
         final peer = messenger.peerByEdPubKey(ed);
         if (peer?.displayName.isNotEmpty == true) return peer!.displayName;
         return _shortenKey(ed);
+      },
+      resolveLocalName: (ed) {
+        final peer = messenger.peerByEdPubKey(ed);
+        return peer?.displayName;
       },
       resolveGroup: messenger.groupTarget,
       isConversationVisible: (peerPubKey) =>

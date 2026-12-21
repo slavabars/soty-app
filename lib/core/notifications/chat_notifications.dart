@@ -16,6 +16,11 @@ class ChatNotifications {
   final String Function(String senderEdPubKey) resolvePeerPubKey;
   final String Function(String senderEdPubKey) resolveTitle;
 
+  /// Local contact name for [senderEdPubKey], or null when the contact has no
+  /// local name yet. When provided, a local rename wins over the name carried
+  /// encrypted in the message payload.
+  final String? Function(String senderEdPubKey)? resolveLocalName;
+
   /// Resolves a group container to its conversation id and title when this
   /// device is a member of that group; `null` drops the banner entirely, so a
   /// stranger's container can never raise one. Groups are addressed by the
@@ -46,6 +51,7 @@ class ChatNotifications {
     required this.onDecrypted,
     required this.resolvePeerPubKey,
     required this.resolveTitle,
+    this.resolveLocalName,
     required this.resolveGroup,
     required this.isConversationVisible,
     this.encryptedBody = '',
@@ -81,14 +87,22 @@ class ChatNotifications {
     if (text == null) return;
     final body = _body(text);
     if (body == null) return;
-    final target = _target(payload, message.senderPubKey);
+    final senderName = _payloadSenderName(payload);
+    final target = _target(payload, message.senderPubKey, senderName);
     if (target == null) return;
     if (isConversationVisible(target.id)) return;
+    final isGroup = (payload is GroupMessagePayload &&
+            payload.kind == GroupContainerKind.message) ||
+        (payload is MediaPayload && payload.conversationId.isNotEmpty) ||
+        (payload is FileManifestPayload && payload.conversationId.isNotEmpty);
+    final shownBody = isGroup && senderName.isNotEmpty
+        ? '$senderName: $body'
+        : body;
     try {
       await service.showChatMessage(
         peerPubKey: target.id,
         title: target.title,
-        body: body,
+        body: shownBody,
       );
     } catch (_) {
       // Notifications are best-effort; a platform failure must not crash.
@@ -101,6 +115,7 @@ class ChatNotifications {
   ({String id, String title})? _target(
     MessagePayload payload,
     String senderEdPubKey,
+    String senderName,
   ) {
     if (payload is GroupMessagePayload) {
       return resolveGroup(payload.conversationId);
@@ -108,11 +123,27 @@ class ChatNotifications {
     if (payload is MediaPayload && payload.conversationId.isNotEmpty) {
       return resolveGroup(payload.conversationId);
     }
-    return (
-      id: resolvePeerPubKey(senderEdPubKey),
-      title: resolveTitle(senderEdPubKey),
-    );
+    if (payload is FileManifestPayload && payload.conversationId.isNotEmpty) {
+      return resolveGroup(payload.conversationId);
+    }
+    final local = resolveLocalName?.call(senderEdPubKey)?.trim() ?? '';
+    final title = local.isNotEmpty
+        ? local
+        : (senderName.isNotEmpty
+            ? senderName
+            : resolveTitle(senderEdPubKey));
+    return (id: resolvePeerPubKey(senderEdPubKey), title: title);
   }
+
+  /// Encrypted display name carried by a payload container, or empty for old
+  /// containers and control frames.
+  static String _payloadSenderName(MessagePayload payload) => switch (payload) {
+        DirectPayload(:final senderName) => senderName,
+        GroupMessagePayload(:final senderName) => senderName,
+        MediaPayload(:final senderName) => senderName,
+        FileManifestPayload(:final senderName) => senderName,
+        _ => '',
+      };
 
   /// The prose a container carries, or `null` when the container is not a
   /// message at all (a title meta or a receipt).

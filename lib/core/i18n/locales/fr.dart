@@ -553,4 +553,5 @@ const Map<String, String> _fr = {
   'No blocked users': 'Aucun utilisateur bloqué',
   'Unblock': 'Débloquer',
   '{n} blocked': '{n} bloqué(s)',
+  'Sender': 'Expéditeur',
 };

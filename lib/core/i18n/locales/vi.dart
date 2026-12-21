@@ -530,4 +530,5 @@ const Map<String, String> _vi = {
   'No blocked users': 'Không có người dùng bị chặn',
   'Unblock': 'Bỏ chặn',
   '{n} blocked': 'Đã chặn {n}',
+  'Sender': 'Người gửi',
 };

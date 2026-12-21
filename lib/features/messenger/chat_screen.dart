@@ -1447,6 +1447,21 @@ class _ChatScreenState extends State<ChatScreen> {
     return bound?.pubKey ?? _conversationId;
   }
 
+  /// Author label for an inbound bubble. Groups always name the author;
+  /// a 1:1 bubble normally leaves the app-bar title to do that, except when
+  /// the sender is unknown/unnamed and the encrypted name is all we have.
+  String? _senderLabelFor(UiMessage message) {
+    if (message.outgoing) return null;
+    if (_isGroup) {
+      if (message.senderName.isNotEmpty) return message.senderName;
+      return widget.messenger.senderNameFor(_authorKey(message));
+    }
+    final peer = widget.messenger.peerByEdPubKey(_conversationId) ??
+        widget.messenger.peers[message.senderX];
+    if (peer != null && peer.displayName.trim().isNotEmpty) return null;
+    return message.senderName.isNotEmpty ? message.senderName : null;
+  }
+
   Future<void> _bubbleMenu(UiMessage message, Offset globalPos) async {
     final isMedia = message.media != null;
     final choice = await showMenu<String>(
@@ -2268,10 +2283,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             message: message,
                             pinned: _pinnedIds.contains(message.id),
                             highlighted: _highlightMessageId == message.id,
-                            senderLabel: _isGroup && !message.outgoing
-                                ? widget.messenger
-                                    .senderNameFor(_authorKey(message))
-                                : null,
+                            senderLabel: _senderLabelFor(message),
                             onSotyLink: widget.onSotyLink,
                             onDownload: widget.messenger.startTransferDownload,
                             mediaCapable:

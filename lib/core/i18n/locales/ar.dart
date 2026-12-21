@@ -535,4 +535,5 @@ const Map<String, String> _ar = {
   'No blocked users': 'لا يوجد مستخدمون محظورون',
   'Unblock': 'إلغاء الحظر',
   '{n} blocked': 'تم حظر {n}',
+  'Sender': 'المرسل',
 };

@@ -153,6 +153,12 @@ class UiMessage {
   /// (`''` for a plain-text fallback or a legacy group container).
   final String senderX;
 
+  /// Display name of the author as resolved for the UI: the local contact
+  /// rename wins, then the name carried encrypted in the message container,
+  /// else empty (the UI falls back to a shortened key). Every outgoing
+  /// container carries our own name for receivers without a local rename.
+  final String senderName;
+
   /// The voice note or photo this message carries, or `null` for text.
   final MediaAttachment? media;
 
@@ -184,6 +190,7 @@ class UiMessage {
     this.systemTarget = '',
     this.quote,
     this.senderX = '',
+    this.senderName = '',
     this.media,
     this.transfer,
     this.channels = const [],
@@ -206,6 +213,7 @@ class UiMessage {
         corrId: corrId,
         quote: quote,
         senderX: senderX,
+        senderName: senderName.isNotEmpty ? senderName : other.senderName,
         media: media ?? other.media,
         transfer: transfer ?? other.transfer,
         channels: _mergedChannels(channels, other.channels),
@@ -323,6 +331,16 @@ class MessengerController {
   /// user's `soty.readReceipts` setting). Defaults to on when unwired.
   final bool Function()? _readReceipts;
 
+  /// Our own display name, injected by the app so every outgoing container
+  /// carries it encrypted. Empty in headless tests/older call sites.
+  final String Function()? _myDisplayName;
+
+  /// Last display name seen in a payload for a conversation/sender whose peer
+  /// record has no local name (unknown sender). Bounded LRU; never persisted.
+  final LruCache<String, String> _fallbackNames = LruCache(
+    maxEntries: maxActivePeersCeiling,
+  );
+
   MessengerController({
     required this.processor,
     required this.dao,
@@ -335,14 +353,22 @@ class MessengerController {
     TransferDao? transferDao,
     SettingsDao? settingsDao,
     bool Function()? readReceipts,
+    String Function()? myDisplayName,
     List<Transport>? transports,
   })  : mediaDao = mediaDao ?? MediaDao(dao.attachedDatabase),
         transferDao = transferDao ?? TransferDao(dao.attachedDatabase),
         settingsDao = settingsDao ?? SettingsDao(dao.attachedDatabase),
         _transports = transports ?? const [],
-        _readReceipts = readReceipts;
+        _readReceipts = readReceipts,
+        _myDisplayName = myDisplayName;
 
   bool get _sendsReadReceipts => _readReceipts?.call() ?? true;
+
+  /// Our own display name for outgoing containers (normalized, may be empty).
+  String get _ownName {
+    final raw = _myDisplayName?.call() ?? '';
+    return raw.trim().isEmpty ? '' : raw.trim();
+  }
 
   /// Fires after any message-related state change, to refresh the UI.
   Stream<void> get onChange => _tick.stream;
@@ -873,6 +899,8 @@ class MessengerController {
     if (peer != null && peer.displayName.isNotEmpty) {
       return peer.displayName;
     }
+    final fallback = _fallbackNames[peerPubKey];
+    if (fallback != null && fallback.isNotEmpty) return fallback;
     return _shorten(peerPubKey);
   }
 
@@ -885,6 +913,8 @@ class MessengerController {
     if (peer != null && peer.displayName.isNotEmpty) {
       return peer.displayName;
     }
+    final fallback = _fallbackNames[peerXKey];
+    if (fallback != null && fallback.isNotEmpty) return fallback;
     return _shorten(peerXKey);
   }
 
@@ -1325,6 +1355,10 @@ class MessengerController {
         payload is PinSyncPayload ||
         payload is DroppedPayload) {
       return;
+    }
+    final learnedName = _payloadSenderName(payload);
+    if (learnedName.isNotEmpty) {
+      await _rememberInboundName(envelope.senderPubKey, learnedName);
     }
     if (payload is FileManifestPayload) {
       await _acceptFileManifest(envelope, payload);
@@ -1873,6 +1907,66 @@ class MessengerController {
     _notifyChange();
   }
 
+  /// Display name carried in a payload container (empty for old containers
+  /// or control frames).
+  static String _payloadSenderName(MessagePayload payload) => switch (payload) {
+        DirectPayload(:final senderName) => senderName,
+        GroupMessagePayload(:final senderName) => senderName,
+        MediaPayload(:final senderName) => senderName,
+        FileManifestPayload(:final senderName) => senderName,
+        _ => '',
+      };
+
+  static String _payloadSenderX(MessagePayload payload) => switch (payload) {
+        DirectPayload(:final senderX) => senderX,
+        GroupMessagePayload(:final senderX) => senderX,
+        MediaPayload(:final senderX) => senderX,
+        FileManifestPayload(:final senderX) => senderX,
+        _ => '',
+      };
+
+  /// Resolves the sender label for one message: local contact name wins, then
+  /// the encrypted name from the container, then empty (shortened key in UI).
+  String _resolveSenderName({
+    required bool outgoing,
+    required String senderEdPubKey,
+    required String payloadName,
+    String? senderX,
+  }) {
+    if (outgoing) return _ownName;
+    final peer = peerByEdPubKey(senderEdPubKey) ??
+        (senderX != null && senderX.isNotEmpty ? _peers[senderX] : null);
+    if (peer != null && peer.displayName.trim().isNotEmpty) {
+      return peer.displayName;
+    }
+    return payloadName;
+  }
+
+  /// Remembers a valid sender name for a known peer that has no local name
+  /// yet. An existing local rename is never overwritten.
+  Future<void> _rememberInboundName(String edPubKey, String name) async {
+    if (name.trim().isEmpty || edPubKey == myEdPubKey) return;
+    final peer = peerByEdPubKey(edPubKey);
+    if (peer == null) return;
+    if (peer.displayName.trim().isNotEmpty) return;
+    if (peer.displayName == name) return;
+    final updated = peer.copyWith(displayName: name);
+    _peers[updated.pubKey] = updated;
+    await peerDao.upsert(updated);
+    for (final t in _transports) {
+      if (t is PeerImportable) (t as PeerImportable).importPeer(updated);
+    }
+  }
+
+  /// Caches a payload name for an unknown sender so the chat header can show
+  /// it before/without a peer record. A local peer name always wins.
+  void _cacheFallbackName(String key, String name) {
+    if (key.isEmpty || name.isEmpty) return;
+    final peer = _peers[key];
+    if (peer != null && peer.displayName.trim().isNotEmpty) return;
+    _fallbackNames[key] = name;
+  }
+
   Future<UiMessage?> _render(
     Envelope envelope,
     MessageStatus? status, {
@@ -1890,6 +1984,11 @@ class MessengerController {
         timestamp: envelope.timestamp,
         body: encryptedPlaceholder,
         status: outgoing ? status : null,
+        senderName: _resolveSenderName(
+          outgoing: outgoing,
+          senderEdPubKey: envelope.senderPubKey,
+          payloadName: '',
+        ),
         channels: outgoing ? channels : const [],
       );
     }
@@ -1902,6 +2001,16 @@ class MessengerController {
         outgoing: outgoing,
         channels: channels,
       );
+    }
+    final resolvedName = _resolveSenderName(
+      outgoing: outgoing,
+      senderEdPubKey: envelope.senderPubKey,
+      payloadName: _payloadSenderName(payload),
+    );
+    if (!outgoing && resolvedName.isNotEmpty) {
+      final chatId = peerByEdPubKey(envelope.senderPubKey)?.pubKey ??
+          envelope.senderPubKey;
+      _cacheFallbackName(chatId, resolvedName);
     }
     if (payload is MediaPayload) {
       final media = await _attachMedia(payload);
@@ -1916,6 +2025,7 @@ class MessengerController {
         senderX: outgoing
             ? myXPubKey
             : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
+        senderName: resolvedName,
         media: media,
         channels: outgoing ? channels : const [],
       );
@@ -1937,6 +2047,7 @@ class MessengerController {
       senderX: outgoing
           ? myXPubKey
           : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
+      senderName: resolvedName,
       channels: outgoing ? channels : const [],
     );
   }
@@ -1978,6 +2089,20 @@ class MessengerController {
         channels: channels,
       );
     }
+    final resolvedName = _resolveSenderName(
+      outgoing: outgoing,
+      senderEdPubKey: envelope.senderPubKey,
+      payloadName: _payloadSenderName(payload),
+      senderX: _payloadSenderX(payload),
+    );
+    if (!outgoing && resolvedName.isNotEmpty) {
+      final senderKey = peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? '';
+      final payloadSenderX = _payloadSenderX(payload);
+      _cacheFallbackName(
+        senderKey.isNotEmpty ? senderKey : payloadSenderX,
+        resolvedName,
+      );
+    }
     if (payload is MediaPayload) {
       final media = await _attachMedia(payload);
       if (media == null) return null;
@@ -1992,6 +2117,7 @@ class MessengerController {
         senderX: outgoing
             ? myXPubKey
             : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
+        senderName: resolvedName,
         media: media,
         channels: outgoing ? channels : const [],
       );
@@ -2011,6 +2137,7 @@ class MessengerController {
             ? myXPubKey
             : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
         systemTarget: payload.value,
+        senderName: resolvedName,
       );
     }
     return UiMessage(
@@ -2024,6 +2151,7 @@ class MessengerController {
       senderX: outgoing
           ? myXPubKey
           : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? ''),
+      senderName: resolvedName,
       channels: outgoing ? channels : const [],
     );
   }
@@ -2042,6 +2170,7 @@ class MessengerController {
         senderX: myXPubKey,
         text: plaintext,
         quote: quote,
+        senderName: _ownName,
       ),
     );
     await _noteChat(recipientPubKey, envelope.timestamp);
@@ -2167,11 +2296,13 @@ class MessengerController {
           senderX: myXPubKey,
           text: text,
           quote: quote,
+          senderName: _ownName,
         ),
       GroupContainerKind.title => MessagePayload.composeGroupTitle(
           conversationId: conversationId,
           senderX: myXPubKey,
           title: text,
+          senderName: _ownName,
         ),
       GroupContainerKind.roster => throw UnsupportedError(
           'roster events use _sendGroupSync',
@@ -2201,6 +2332,20 @@ class MessengerController {
     final senderX = outgoing
         ? myXPubKey
         : (peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? '');
+    final senderName = _resolveSenderName(
+      outgoing: outgoing,
+      senderEdPubKey: envelope.senderPubKey,
+      payloadName: payload.senderName,
+      senderX: _payloadSenderX(payload),
+    );
+    if (!outgoing && senderName.isNotEmpty) {
+      final senderKey = peerByEdPubKey(envelope.senderPubKey)?.pubKey ?? '';
+      final payloadSenderX = _payloadSenderX(payload);
+      _cacheFallbackName(
+        senderKey.isNotEmpty ? senderKey : payloadSenderX,
+        senderName,
+      );
+    }
     final stored = await mediaDao.get(payload.manifest.blobId);
     if (stored != null) {
       return UiMessage(
@@ -2212,6 +2357,7 @@ class MessengerController {
         status: outgoing ? status : null,
         quote: payload.quote,
         senderX: senderX,
+        senderName: senderName,
         channels: outgoing ? channels : const [],
         media: MediaAttachment(
           blobId: stored.blobId,
@@ -2242,6 +2388,7 @@ class MessengerController {
       corrId: payload.corrId,
       quote: payload.quote,
       senderX: senderX,
+      senderName: senderName,
       transfer: TransferInfo(
         transferId: transfer.transferId,
         kind: payload.kind,
@@ -2382,11 +2529,13 @@ class MessengerController {
             senderX: myXPubKey,
             manifest: manifest,
             quote: quote,
+            senderName: _ownName,
           )
         : MessagePayload.composeFileManifestDirect(
             senderX: myXPubKey,
             manifest: manifest,
             quote: quote,
+            senderName: _ownName,
           );
     final pushSlices = byteCount <= senderPushBytes;
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -2587,6 +2736,7 @@ class MessengerController {
       durationMs: durationMs,
       dataBase64: dataBase64,
       quote: quote,
+      senderName: _ownName,
     );
     final envelope = await _sendMediaPayload(recipient, container);
     await _cacheSentMedia(
@@ -2625,6 +2775,7 @@ class MessengerController {
       durationMs: durationMs,
       dataBase64: dataBase64,
       quote: quote,
+      senderName: _ownName,
     );
     var lastTs = conversation.lastTs;
     for (final member in conversation.memberKeys) {

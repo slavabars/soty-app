@@ -520,4 +520,5 @@ const Map<String, String> _ko = {
   'No blocked users': '차단된 사용자가 없습니다',
   'Unblock': '차단 해제',
   '{n} blocked': '{n}명 차단됨',
+  'Sender': '보낸 사람',
 };

@@ -1,4 +1,6 @@
-import 'package:dtm_app/core/security_limits.dart' show maxReceiptIds;
+import 'package:dtm_app/core/media/chunked_transfer.dart' show ChunkManifest;
+import 'package:dtm_app/core/security_limits.dart'
+    show maxDisplayNameLength, maxReceiptIds;
 import 'package:dtm_app/models/group_payload.dart'
     show GroupContainerKind;
 import 'package:dtm_app/models/message_payload.dart';
@@ -379,6 +381,168 @@ void main() {
       expect(delivered.ids, [key, key2]);
       final read = MessagePayload.parse('r1\n$key');
       expect((read as ReceiptPayload).kind, ReceiptKind.read);
+    });
+  });
+
+
+  group('sender name in every container', () {
+    test('direct and reply round-trip the sender name and keep the text', () {
+      final direct = MessagePayload.parse(
+        MessagePayload.composeDirect(
+          senderX: key,
+          text: 'hello',
+          senderName: 'Alice',
+        ),
+      ) as DirectPayload;
+      expect(direct.senderX, key);
+      expect(direct.text, 'hello');
+      expect(direct.senderName, 'Alice');
+
+      final reply = MessagePayload.parse(
+        MessagePayload.composeDirect(
+          senderX: key,
+          text: 'answer',
+          senderName: 'Alice',
+          quote: QuoteRef(
+            refId: key2,
+            authorX: conv,
+            preview: 'quoted',
+          ),
+        ),
+      ) as DirectPayload;
+      expect(reply.text, 'answer');
+      expect(reply.quote?.preview, 'quoted');
+      expect(reply.senderName, 'Alice');
+    });
+
+    test('group message round-trips the sender name', () {
+      final raw = MessagePayload.composeGroupMessage(
+        conversationId: conv,
+        corrId: corr,
+        senderX: key,
+        text: 'team',
+        senderName: 'Ann',
+      );
+      final group = MessagePayload.parse(raw) as GroupMessagePayload;
+      expect(group.value, 'team');
+      expect(group.senderName, 'Ann');
+    });
+
+    test('media and file manifests round-trip the sender name', () {
+      final media = MessagePayload.parse(
+        MessagePayload.composeMediaDirect(
+          senderX: key,
+          blobId: key2,
+          kind: MediaKind.photo,
+          mime: 'image/png',
+          byteCount: 3,
+          durationMs: 0,
+          dataBase64: 'AAAA',
+          senderName: 'Alice',
+        ),
+      ) as MediaPayload;
+      expect(media.senderName, 'Alice');
+      expect(media.dataBase64, 'AAAA');
+
+      final groupMedia = MessagePayload.parse(
+        MessagePayload.composeMediaGroup(
+          conversationId: conv,
+          corrId: corr,
+          senderX: key,
+          blobId: key2,
+          kind: MediaKind.photo,
+          mime: 'image/png',
+          byteCount: 3,
+          durationMs: 0,
+          dataBase64: 'AAAA',
+          senderName: 'Alice',
+        ),
+      ) as MediaPayload;
+      expect(groupMedia.senderName, 'Alice');
+
+      final manifest = ChunkManifest(
+        transferId: key,
+        blobId: key2,
+        kind: 'file',
+        mime: 'application/pdf',
+        byteCount: 3,
+        chunkSize: 3,
+        chunkCount: 1,
+        sha256: key,
+        durationMs: 0,
+      );
+      final file = MessagePayload.parse(
+        MessagePayload.composeFileManifestDirect(
+          senderX: key,
+          manifest: manifest,
+          senderName: 'Alice',
+        ),
+      ) as FileManifestPayload;
+      expect(file.senderName, 'Alice');
+      expect(file.manifest.mime, 'application/pdf');
+
+      final groupFile = MessagePayload.parse(
+        MessagePayload.composeFileManifestGroup(
+          conversationId: conv,
+          corrId: corr,
+          senderX: key,
+          manifest: manifest,
+          senderName: 'Alice',
+        ),
+      ) as FileManifestPayload;
+      expect(groupFile.senderName, 'Alice');
+    });
+
+    test('the name is normalized, clamped and cannot inject lines', () {
+      final raw = MessagePayload.composeDirect(
+        senderX: key,
+        text: 'text',
+        senderName: '  Alice\n\t  Smith \u0000 ${'x' * 100}  ',
+      );
+      final payload = MessagePayload.parse(raw) as DirectPayload;
+      expect(payload.senderName, startsWith('Alice Smith '));
+      expect(payload.senderName.contains('\n'), isFalse);
+      expect(payload.senderName.runes.length, maxDisplayNameLength);
+      expect(payload.text, 'text');
+    });
+
+    test('an empty or blank name is omitted', () {
+      final raw = MessagePayload.composeDirect(
+        senderX: key,
+        text: 'text',
+        senderName: ' \n\t ',
+      );
+      expect(raw, 'x1 $key\ntext');
+      expect((MessagePayload.parse(raw) as DirectPayload).senderName, isEmpty);
+    });
+
+    test('old containers without a name still parse normally', () {
+      final old = MessagePayload.parse('x1 $key\nhi') as DirectPayload;
+      expect(old.text, 'hi');
+      expect(old.senderName, isEmpty);
+      final group = MessagePayload.parse(
+        'g2 $conv $corr $key\nhi',
+      ) as GroupMessagePayload;
+      expect(group.senderName, isEmpty);
+    });
+
+    test('a malformed name marker still keeps the message text', () {
+      final raw = 'x1 $key\nhi\n\u2063\u2063';
+      final payload = MessagePayload.parse(raw) as DirectPayload;
+      expect(payload.text, 'hi');
+      expect(payload.senderName, isEmpty);
+    });
+
+    test('new containers keep the legacy header, never an unknown tag', () {
+      final raw = MessagePayload.composeDirect(
+        senderX: key,
+        text: 'hi',
+        senderName: 'Alice',
+      );
+      expect(raw.startsWith('x1 $key\nhi\n'), isTrue);
+      // A legacy parser splits at the first newline and sees the same
+      // container header; it never receives an unknown protocol tag.
+      expect(raw.split('\n').first, 'x1 $key');
     });
   });
 

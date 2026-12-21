@@ -97,4 +97,17 @@ void main() {
     final messages = await f.controller.messagesFor(f.peerX);
     expect(copied, messages.single.id);
   });
+
+  testWidgets('the info sheet shows the sender name', (tester) async {
+    final f = await makeFixture();
+    await sendInbound(f, 'named', senderName: 'Alice');
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+
+    await openInfo(tester, find.text('named'));
+
+    expect(find.text('Sender'), findsOneWidget);
+    expect(find.text('Zora'), findsWidgets);
+  });
+
 }

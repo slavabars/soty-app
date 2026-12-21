@@ -515,4 +515,5 @@ const Map<String, String> _ja = {
   'No blocked users': 'ブロックしたユーザーはいません',
   'Unblock': 'ブロック解除',
   '{n} blocked': '{n} 件ブロック',
+  'Sender': '送信者',
 };

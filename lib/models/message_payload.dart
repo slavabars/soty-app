@@ -5,6 +5,7 @@ import '../core/crypto/hex.dart' show isHexOfLength;
 import '../core/media/chunked_transfer.dart' show ChunkManifest, FileChunk;
 import '../core/security_limits.dart'
     show
+        maxDisplayNameLength,
         maxGroupMembers,
         maxMediaBlobBytes,
         maxMediaMimeLength,
@@ -70,12 +71,19 @@ sealed class MessagePayload {
   static MessagePayload parse(String raw) {
     final newline = raw.indexOf('\n');
     final header = newline == -1 ? raw : raw.substring(0, newline);
-    final body = newline == -1 ? '' : raw.substring(newline + 1);
+    final rawBody = newline == -1 ? '' : raw.substring(newline + 1);
+    final splitName = _splitSenderName(rawBody);
+    final body = splitName.body;
+    final senderName = splitName.senderName;
 
     if (header.startsWith('x1 ')) {
       final senderX = header.substring(3);
       if (isHexOfLength(senderX, 32)) {
-        return DirectPayload(senderX: senderX, text: body);
+        return DirectPayload(
+          senderX: senderX,
+          text: body,
+          senderName: senderName,
+        );
       }
       return TextPayload(raw);
     }
@@ -92,11 +100,16 @@ sealed class MessagePayload {
             senderX: parts[1],
             text: split.$2,
             quote: split.$1,
+            senderName: senderName,
           );
         }
         // A well-formed reply header whose preview line is missing: keep the
         // message, drop the unusable quote.
-        return DirectPayload(senderX: parts[1], text: body);
+        return DirectPayload(
+          senderX: parts[1],
+          text: body,
+          senderName: senderName,
+        );
       }
       return TextPayload(raw);
     }
@@ -127,6 +140,7 @@ sealed class MessagePayload {
           senderX: parts[3],
           kind: GroupContainerKind.message,
           value: body,
+          senderName: senderName,
         );
       }
       return TextPayload(raw);
@@ -176,6 +190,7 @@ sealed class MessagePayload {
             kind: GroupContainerKind.message,
             value: split.$2,
             quote: split.$1,
+            senderName: senderName,
           );
         }
         // Well-formed group reply header with no preview line: keep it in the
@@ -186,6 +201,7 @@ sealed class MessagePayload {
           senderX: parts[3],
           kind: GroupContainerKind.message,
           value: body,
+          senderName: senderName,
         );
       }
       return TextPayload(raw);
@@ -202,13 +218,14 @@ sealed class MessagePayload {
           senderX: parts[2],
           kind: GroupContainerKind.title,
           value: body,
+          senderName: senderName,
         );
       }
       return TextPayload(raw);
     }
 
     if (header.startsWith('f1 ') || header.startsWith('f2 ')) {
-      final manifest = _parseFileManifest(header, body);
+      final manifest = _parseFileManifest(header, body, senderName);
       return manifest ?? const DroppedPayload();
     }
 
@@ -223,7 +240,7 @@ sealed class MessagePayload {
     }
 
     if (header.startsWith('m1 ') || header.startsWith('m2 ')) {
-      final media = _parseMedia(header, body);
+      final media = _parseMedia(header, body, senderName);
       return media ?? const DroppedPayload();
     }
 
@@ -244,14 +261,18 @@ sealed class MessagePayload {
     required String senderX,
     required String text,
     QuoteRef? quote,
+    String? senderName,
   }) {
     if (quote == null ||
         !isHexOfLength(quote.refId, 32) ||
         !isHexOfLength(quote.authorX, 32)) {
-      return 'x1 $senderX\n$text';
+      return _withSenderName('x1 $senderX\n$text', senderName);
     }
     final preview = _sanitizePreview(quote.preview);
-    return 'x2 $senderX ${quote.refId} ${quote.authorX}\n$preview\n$text';
+    return _withSenderName(
+      'x2 $senderX ${quote.refId} ${quote.authorX}\n$preview\n$text',
+      senderName,
+    );
   }
 
   static String composeGroupMessage({
@@ -260,23 +281,34 @@ sealed class MessagePayload {
     required String senderX,
     required String text,
     QuoteRef? quote,
+    String? senderName,
   }) {
     if (quote == null ||
         !isHexOfLength(quote.refId, 32) ||
         !isHexOfLength(quote.authorX, 32)) {
-      return 'g2 $conversationId $corrId $senderX\n$text';
+      return _withSenderName(
+        'g2 $conversationId $corrId $senderX\n$text',
+        senderName,
+      );
     }
     final preview = _sanitizePreview(quote.preview);
-    return 'g3 $conversationId $corrId $senderX ${quote.refId} '
-        '${quote.authorX}\n$preview\n$text';
+    return _withSenderName(
+      'g3 $conversationId $corrId $senderX ${quote.refId} '
+      '${quote.authorX}\n$preview\n$text',
+      senderName,
+    );
   }
 
   static String composeGroupTitle({
     required String conversationId,
     required String senderX,
     required String title,
+    String? senderName,
   }) {
-    return 't1 $conversationId $senderX\n$title';
+    return _withSenderName(
+      't1 $conversationId $senderX\n$title',
+      senderName,
+    );
   }
 
   /// Full-roster sync broadcast by an admin:
@@ -348,10 +380,14 @@ sealed class MessagePayload {
     required int durationMs,
     required String dataBase64,
     QuoteRef? quote,
+    String? senderName,
   }) {
     final head = 'm1 $senderX $blobId ${_kindTag(kind)} '
         '$byteCount $durationMs';
-    return _joinMedia(head, mime, dataBase64, quote);
+    return _withSenderName(
+      _joinMedia(head, mime, dataBase64, quote),
+      senderName,
+    );
   }
 
   /// Group variant of [composeMediaDirect]; [corrId] collapses every member
@@ -367,10 +403,14 @@ sealed class MessagePayload {
     required int durationMs,
     required String dataBase64,
     QuoteRef? quote,
+    String? senderName,
   }) {
     final head = 'm2 $conversationId $corrId $senderX $blobId '
         '${_kindTag(kind)} $byteCount $durationMs';
-    return _joinMedia(head, mime, dataBase64, quote);
+    return _withSenderName(
+      _joinMedia(head, mime, dataBase64, quote),
+      senderName,
+    );
   }
 
   /// A chunked-file manifest for a 1:1 chat (`f1`). It is the bubble; the
@@ -379,11 +419,15 @@ sealed class MessagePayload {
     required String senderX,
     required ChunkManifest manifest,
     QuoteRef? quote,
+    String? senderName,
   }) {
     final head = 'f1 $senderX ${manifest.transferId} ${manifest.blobId} '
         '${manifest.kind} ${manifest.byteCount} ${manifest.chunkSize} '
         '${manifest.chunkCount} ${manifest.sha256} ${manifest.durationMs}';
-    return _joinFileManifest(head, manifest.mime, quote);
+    return _withSenderName(
+      _joinFileManifest(head, manifest.mime, quote),
+      senderName,
+    );
   }
 
   /// Group variant of [composeFileManifestDirect].
@@ -393,12 +437,16 @@ sealed class MessagePayload {
     required String senderX,
     required ChunkManifest manifest,
     QuoteRef? quote,
+    String? senderName,
   }) {
     final head = 'f2 $conversationId $corrId $senderX '
         '${manifest.transferId} ${manifest.blobId} ${manifest.kind} '
         '${manifest.byteCount} ${manifest.chunkSize} ${manifest.chunkCount} '
         '${manifest.sha256} ${manifest.durationMs}';
-    return _joinFileManifest(head, manifest.mime, quote);
+    return _withSenderName(
+      _joinFileManifest(head, manifest.mime, quote),
+      senderName,
+    );
   }
 
   static String _joinFileManifest(
@@ -484,6 +532,7 @@ sealed class MessagePayload {
   static FileManifestPayload? _parseFileManifest(
     String header,
     String body,
+    String senderName,
   ) {
     final isGroup = header.startsWith('f2 ');
     final parts = header.split(' ');
@@ -574,6 +623,7 @@ sealed class MessagePayload {
         durationMs: durationMs,
       ),
       quote: quote,
+      senderName: senderName,
     );
   }
 
@@ -645,7 +695,11 @@ sealed class MessagePayload {
   /// disagrees with the decoded data or exceeds [maxMediaBlobBytes] — makes
   /// the container plain text, so a hostile sender can neither crash the
   /// parser nor make a message disappear.
-  static MediaPayload? _parseMedia(String header, String body) {
+  static MediaPayload? _parseMedia(
+    String header,
+    String body,
+    String senderName,
+  ) {
     final parts = header.split(' ');
     final isGroup = header.startsWith('m2 ');
     // Field layout after the tag:
@@ -710,6 +764,7 @@ sealed class MessagePayload {
       durationMs: durationMs,
       dataBase64: rest,
       quote: quote,
+      senderName: senderName,
     );
   }
 
@@ -740,6 +795,58 @@ sealed class MessagePayload {
     } catch (_) {
       return false;
     }
+  }
+
+  static const String _senderNameMark = '\u2063\u2063';
+
+  /// Appends the encrypted sender name as a final body line. The container
+  /// header stays unchanged so older clients still see a normal message, while
+  /// an unknown protocol tag can never surface as raw text.
+  static String _withSenderName(String raw, String? senderName) {
+    final name = _sanitizeSenderName(senderName);
+    if (name == null) return raw;
+    return '$raw\n$_senderNameMark$name';
+  }
+
+  /// Splits the trailing name line (if any) from a container body. A marker
+  /// with an empty/invalid name is still removed so it cannot pollute text.
+  static ({String body, String senderName}) _splitSenderName(String body) {
+    if (body.isEmpty) return (body: body, senderName: '');
+    final nl = body.lastIndexOf('\n');
+    final start = nl == -1 ? 0 : nl + 1;
+    if (start >= body.length) return (body: body, senderName: '');
+    final line = body.substring(start);
+    if (!line.startsWith(_senderNameMark)) return (body: body, senderName: '');
+    final name = _sanitizeSenderName(line.substring(_senderNameMark.length));
+    final stripped = nl == -1 ? '' : body.substring(0, nl);
+    return (body: stripped, senderName: name ?? '');
+  }
+
+  /// Normalizes a display name for the wire: one line, no control characters,
+  /// collapsed whitespace and bounded to [maxDisplayNameLength] characters.
+  static String? _sanitizeSenderName(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final out = StringBuffer();
+    var pendingSpace = false;
+    var count = 0;
+    for (final rune in raw.runes) {
+      if (rune == 0x0A || rune == 0x0D || rune == 0x09 || rune == 0x20) {
+        if (out.isNotEmpty) pendingSpace = true;
+        continue;
+      }
+      if (rune < 0x20 || rune == 0x7F || rune == 0x2063) continue;
+      if (pendingSpace) {
+        if (count >= maxDisplayNameLength) break;
+        out.write(' ');
+        count++;
+        pendingSpace = false;
+      }
+      if (count >= maxDisplayNameLength) break;
+      out.writeCharCode(rune);
+      count++;
+    }
+    final result = out.toString().trim();
+    return result.isEmpty ? null : result;
   }
 
   static (QuoteRef, String)? _splitQuote(
@@ -791,12 +898,17 @@ class FileManifestPayload extends MessagePayload {
   final ChunkManifest manifest;
   final QuoteRef? quote;
 
+  /// Display name carried encrypted inside the container (empty for old
+  /// messages). A local contact rename always takes precedence in the UI.
+  final String senderName;
+
   const FileManifestPayload({
     required this.conversationId,
     required this.corrId,
     required this.senderX,
     required this.manifest,
     this.quote,
+    this.senderName = '',
   });
 
   /// The media kind parsed from the wire tag.
@@ -855,10 +967,15 @@ class DirectPayload extends MessagePayload {
   /// Reply target, or `null` for a plain message.
   final QuoteRef? quote;
 
+  /// Display name carried encrypted inside the container (empty for old
+  /// messages).
+  final String senderName;
+
   const DirectPayload({
     required this.senderX,
     required this.text,
     this.quote,
+    this.senderName = '',
   });
 }
 
@@ -879,6 +996,10 @@ class GroupMessagePayload extends MessagePayload {
   /// Reply target, or `null` for a plain message.
   final QuoteRef? quote;
 
+  /// Display name carried encrypted inside the container (empty for old
+  /// messages).
+  final String senderName;
+
   const GroupMessagePayload({
     required this.conversationId,
     required this.corrId,
@@ -888,6 +1009,7 @@ class GroupMessagePayload extends MessagePayload {
     this.rosterAction = '',
     this.rosterKeys = const [],
     this.quote,
+    this.senderName = '',
   });
 }
 
@@ -977,6 +1099,10 @@ class MediaPayload extends MessagePayload {
   /// Reply target, or `null` for a plain message.
   final QuoteRef? quote;
 
+  /// Display name carried encrypted inside the container (empty for old
+  /// messages).
+  final String senderName;
+
   const MediaPayload({
     required this.conversationId,
     required this.corrId,
@@ -988,6 +1114,7 @@ class MediaPayload extends MessagePayload {
     required this.durationMs,
     required this.dataBase64,
     this.quote,
+    this.senderName = '',
   });
 
   Uint8List get bytes => base64Decode(dataBase64);
