@@ -26,6 +26,81 @@ void main() {
     expect(find.text('Share'), findsOneWidget);
   });
 
+  testWidgets('swiping a message left starts a reply', (tester) async {
+    final f = await makeFixture();
+    await sendInbound(f, 'swipe me');
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('swipe me'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reply'), findsWidgets);
+    expect(find.text('swipe me'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField), 'swiped answer');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+
+    final outgoing = (await f.controller.messagesFor(f.peerX))
+        .singleWhere((m) => m.outgoing);
+    expect(outgoing.body, 'swiped answer');
+    expect(outgoing.quote?.preview, 'swipe me');
+  });
+
+  testWidgets('swiping right does nothing', (tester) async {
+    final f = await makeFixture();
+    await sendInbound(f, 'right swipe');
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('right swipe'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reply'), findsNothing);
+  });
+
+  testWidgets('a short left swipe snaps back without replying',
+      (tester) async {
+    final f = await makeFixture();
+    await sendInbound(f, 'short swipe');
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('short swipe'), const Offset(-8, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reply'), findsNothing);
+  });
+
+  testWidgets('swipe does not reply to an undecryptable message',
+      (tester) async {
+    final f = await makeFixture();
+    await sendInbound(f, '🔒 Encrypted');
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('🔒 Encrypted'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Reply'), findsNothing);
+  });
+
+  testWidgets('swipe does not reply to a legacy group message',
+      (tester) async {
+    final f = await makeFixture();
+    final group = await makeGroup(f);
+    await sendLegacyGroupInbound(
+      f,
+      group.groupId,
+      'legacy swipe',
+      member: group.member,
+    );
+    await tester.pumpWidget(wrap(chat(f, conversationId: group.groupId)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('legacy swipe'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Reply'), findsNothing);
+  });
+
   testWidgets('replying to a message quotes it on send', (tester) async {
     final f = await makeFixture();
     await sendInbound(f, 'original text');

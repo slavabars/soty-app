@@ -1255,14 +1255,14 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  /// The message action menu, offered on a long press on any bubble. Reply is
-  /// withheld when there is nothing to quote by: an undecryptable bubble, a
-  /// legacy group container with no correlation id, or a plain-text fallback
-  /// whose container carried no author key.
-  Widget _bubble(UiMessage message, Widget child) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onLongPressStart: (details) =>
-            _bubbleMenu(message, details.globalPosition),
+  /// Wraps a bubble with long-press actions and a left swipe that starts a
+  /// reply when the message can be quoted. Swiping right is deliberately a
+  /// no-op.
+  Widget _bubble(UiMessage message, Widget child) => _SwipeReplyBubble(
+        key: ValueKey('bubble-${message.id}'),
+        enabled: _replyable(message),
+        onReply: () => setState(() => _replyingTo = message),
+        onLongPress: (position) => _bubbleMenu(message, position),
         child: child,
       );
 
@@ -2199,6 +2199,134 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Horizontal swipe-left gesture for replying to a message.
+///
+/// The bubble follows the finger with resistance, reveals a reply arrow on
+/// the trailing side and snaps back when the drag is too short. A drag past
+/// the threshold opens the existing reply composer state; dragging right does
+/// nothing.
+class _SwipeReplyBubble extends StatefulWidget {
+  const _SwipeReplyBubble({
+    super.key,
+    required this.enabled,
+    required this.onReply,
+    required this.onLongPress,
+    required this.child,
+  });
+
+  final bool enabled;
+  final VoidCallback onReply;
+  final void Function(Offset globalPosition) onLongPress;
+  final Widget child;
+
+  @override
+  State<_SwipeReplyBubble> createState() => _SwipeReplyBubbleState();
+}
+
+class _SwipeReplyBubbleState extends State<_SwipeReplyBubble>
+    with SingleTickerProviderStateMixin {
+  static const double _maxDrag = 96;
+  static const double _threshold = 56;
+
+  late final AnimationController _snap;
+  double _drag = 0;
+  double _snapFrom = 0;
+  double _snapTo = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _snap = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+    );
+    _snap.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _drag = _snapFrom +
+            (_snapTo - _snapFrom) * Curves.easeOut.transform(_snap.value);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _snap.dispose();
+    super.dispose();
+  }
+
+  void _start(DragStartDetails details) {
+    if (!widget.enabled) return;
+    _snap.stop();
+    setState(() => _drag = _drag.clamp(0.0, _maxDrag).toDouble());
+  }
+
+  void _update(DragUpdateDetails details) {
+    if (!widget.enabled) return;
+    setState(() {
+      // Negative dx (left) increases the drag distance; right pulls back.
+      _drag = (_drag - details.delta.dx).clamp(0.0, _maxDrag).toDouble();
+    });
+  }
+
+  void _end(DragEndDetails details) {
+    if (!widget.enabled) return;
+    final fired = _drag >= _threshold;
+    if (fired) widget.onReply();
+    _snapFrom = _drag;
+    _snapTo = 0;
+    _snap.forward(from: 0);
+  }
+
+  void _cancel() {
+    if (!widget.enabled) return;
+    _snapFrom = _drag;
+    _snapTo = 0;
+    _snap.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final progress = (_drag / _threshold).clamp(0.0, 1.0).toDouble();
+    return Stack(
+      children: [
+        if (widget.enabled && progress > 0)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Opacity(
+                    opacity: progress,
+                    child: Icon(
+                      Icons.reply,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Transform.translate(
+          offset: Offset(-_drag, 0),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onLongPressStart: (details) =>
+                widget.onLongPress(details.globalPosition),
+            onHorizontalDragStart: widget.enabled ? _start : null,
+            onHorizontalDragUpdate: widget.enabled ? _update : null,
+            onHorizontalDragEnd: widget.enabled ? _end : null,
+            onHorizontalDragCancel: widget.enabled ? _cancel : null,
+            child: widget.child,
+          ),
+        ),
+      ],
     );
   }
 }
