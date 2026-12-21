@@ -12,10 +12,18 @@ import 'pruned_roots_dao.dart' show rootSignatureData;
 
 /// One delivery-status transition, with the moment it happened (UTC epoch ms).
 class DeliveryEvent {
-  const DeliveryEvent({required this.status, required this.at});
+  const DeliveryEvent({
+    required this.status,
+    required this.at,
+    this.channel = '',
+  });
 
   final MessageStatus status;
   final int at;
+
+  /// Channel that carried the receipt for this transition, empty when the
+  /// status was set without one (queued/sent or legacy rows).
+  final String channel;
 }
 
 /// Local envelope metadata a chat bubble does not carry: the transport that
@@ -213,7 +221,11 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
   /// can never undo a later one. The row is created on first use. Every real
   /// advance also appends a [DeliveryEvent], which is what the message-info
   /// view shows as "when was it sent / delivered / read".
-  Future<void> setStatus(String id, MessageStatus status) async {
+  Future<void> setStatus(
+    String id,
+    MessageStatus status, {
+    String channel = '',
+  }) async {
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await transaction(() async {
       final current = await statusFor(id);
@@ -223,6 +235,7 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
           id: id,
           status: status.index,
           at: now,
+          channel: Value(channel),
         ),
         mode: InsertMode.insertOrIgnore,
       );
@@ -257,6 +270,7 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
         DeliveryEvent(
           status: MessageStatus.fromOrdinal(row.status),
           at: row.at,
+          channel: row.channel,
         ),
     ];
   }
@@ -315,21 +329,34 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
   /// Records which channels accepted an outgoing envelope, in attempt order.
   /// Local-only delivery metadata; the envelope itself is untouched.
   Future<void> setChannels(String id, Iterable<Channel> channels) async {
-    final encoded = channels.map((channel) => channel.wireName).join(',');
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-    await into(db.messageStatuses).insert(
-      MessageStatusesCompanion.insert(
-        id: id,
-        channels: Value(encoded),
-        updatedAt: Value(now),
-      ),
-      onConflict: DoUpdate(
-        (_) => MessageStatusesCompanion(
+    await transaction(() async {
+      final existing = await (select(db.messageStatuses)
+            ..where((s) => s.id.equals(id)))
+          .getSingleOrNull();
+      final merged = <Channel>[];
+      if (existing != null && existing.channels.isNotEmpty) {
+        merged.addAll(_decodeChannels(existing.channels));
+      }
+      for (final channel in channels) {
+        if (!merged.contains(channel)) merged.add(channel);
+      }
+      final encoded = merged.map((channel) => channel.wireName).join(',');
+      if (existing != null && existing.channels == encoded) return;
+      await into(db.messageStatuses).insert(
+        MessageStatusesCompanion.insert(
+          id: id,
           channels: Value(encoded),
           updatedAt: Value(now),
         ),
-      ),
-    );
+        onConflict: DoUpdate(
+          (_) => MessageStatusesCompanion(
+            channels: Value(encoded),
+            updatedAt: Value(now),
+          ),
+        ),
+      );
+    });
   }
 
   /// Channels that accepted each outgoing envelope. Ids with no channel yet

@@ -486,11 +486,15 @@ void main() {
     await tester.pumpWidget(wrap(chat(f)));
     await tester.pumpAndSettle();
 
-    // The badge shows the first channel; the tooltip lists all of them.
+    // The badge shows every channel; the tooltip lists their names.
     final badge = find.byTooltip('Sent via Peer-to-peer, Relay');
     expect(badge, findsOneWidget);
     expect(
       find.descendant(of: badge, matching: find.byIcon(Icons.link)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: badge, matching: find.byIcon(Icons.cloud_outlined)),
       findsOneWidget,
     );
     // A handed-over message waits for the peer's receipt, not "sent".

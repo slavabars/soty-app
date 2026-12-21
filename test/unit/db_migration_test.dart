@@ -74,7 +74,7 @@ void main() {
     );
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final cols = await _columns(db, 'messages');
     expect(
@@ -111,7 +111,7 @@ void main() {
     );
   });
 
-  test('a v2 database is upgraded to v23 in eleven hops', () async {
+  test('a v2 database is upgraded to v24 in eleven hops', () async {
     _writeV2Schema('${tempDir.path}/dtm.sqlite');
 
     final db = await AppDatabase.open(tempDir.path);
@@ -130,7 +130,7 @@ void main() {
     );
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final cols = await _columns(db, 'messages');
     expect(
@@ -165,14 +165,14 @@ void main() {
     );
   });
 
-  test('a v3 database is upgraded to v23 with chain tracking', () async {
+  test('a v3 database is upgraded to v24 with chain tracking', () async {
     _writeV3Schema('${tempDir.path}/dtm.sqlite');
 
     final db = await AppDatabase.open(tempDir.path);
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final cols = await _columns(db, 'messages');
     expect(
@@ -207,14 +207,14 @@ void main() {
     );
   });
 
-  test('a v7 database is upgraded to v23 with peers.is_contact', () async {
+  test('a v7 database is upgraded to v24 with peers.is_contact', () async {
     _writeV7Schema('${tempDir.path}/dtm.sqlite');
 
     final db = await AppDatabase.open(tempDir.path);
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final cols = await _columns(db, 'peers');
     expect(
@@ -244,7 +244,7 @@ void main() {
     expect(conversations.single.read<int>('read_at'), 100);
   });
 
-  test('a v8 database is upgraded to v23 and backfills read_at with last_ts',
+  test('a v8 database is upgraded to v24 and backfills read_at with last_ts',
       () async {
     _writeV8Schema('${tempDir.path}/dtm.sqlite');
 
@@ -252,7 +252,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final rows = await db.customSelect(
       'SELECT id, last_ts, read_at FROM conversations',
@@ -274,7 +274,7 @@ void main() {
   });
 
   test(
-      'a v9 database is upgraded to v23 with the control flag and '
+      'a v9 database is upgraded to v24 with the control flag and '
       'message_statuses, keeping existing messages plain', () async {
     _writeV9Schema('${tempDir.path}/dtm.sqlite');
 
@@ -282,7 +282,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final cols = await _columns(db, 'messages');
     expect(cols, contains('control'));
@@ -317,7 +317,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     final cols = await _columns(db, 'messages');
     expect(cols, contains('group_payload'));
@@ -337,7 +337,7 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     expect(await _tables(db), contains('media_blobs'));
 
@@ -380,12 +380,12 @@ void main() {
     addTearDown(db.close);
 
     final versionRows = await db.customSelect('PRAGMA user_version').get();
-    expect(versionRows.single.read<int>('user_version'), 23);
+    expect(versionRows.single.read<int>('user_version'), 24);
 
     expect(await _tables(db), contains('message_status_events'));
     expect(
       await _columns(db, 'message_status_events'),
-      containsAll(['id', 'status', 'at']),
+      containsAll(['id', 'status', 'at', 'channel']),
     );
 
     final status = await db
@@ -396,6 +396,44 @@ void main() {
       await db.customSelect('SELECT * FROM message_status_events').get(),
       isEmpty,
     );
+  });
+
+  test('a v23 database gains the receipt channel and keeps its timeline',
+      () async {
+    _writeV22Schema('${tempDir.path}/dtm.sqlite');
+    _resolveSqlite3();
+    final raw = sqlite3_pkg.sqlite3.open('${tempDir.path}/dtm.sqlite');
+    raw.execute(
+      'CREATE TABLE message_status_events ('
+      'id TEXT NOT NULL, status INTEGER NOT NULL, at INTEGER NOT NULL, '
+      'PRIMARY KEY (id, status))',
+    );
+    raw.execute(
+      "INSERT INTO message_status_events (id, status, at) VALUES "
+      "('${'a' * 64}', 2, 99)",
+    );
+    raw.execute('PRAGMA user_version = 23');
+    raw.dispose();
+
+    final db = await AppDatabase.open(tempDir.path);
+    addTearDown(db.close);
+
+    expect(
+      (await db.customSelect('PRAGMA user_version').get())
+          .single
+          .read<int>('user_version'),
+      24,
+    );
+    expect(
+      await _columns(db, 'message_status_events'),
+      containsAll(['id', 'status', 'at', 'channel']),
+    );
+    final rows = await db
+        .customSelect('SELECT status, channel FROM message_status_events')
+        .get();
+    expect(rows, hasLength(1));
+    expect(rows.single.read<int>('status'), 2);
+    expect(rows.single.read<String>('channel'), '');
   });
 }
 

@@ -1600,6 +1600,32 @@ void main() {
       );
     });
 
+    test('a receipt records the channel that carried it', () async {
+      controller.startListening();
+      final remote = await importRemote('Remote');
+      final remoteX = await remote.x25519PublicKeyHex;
+      await controller.sendText(recipientPubKey: remoteX, plaintext: 'ping');
+      final sentId = (await controller.messagesFor(remoteX)).single.id;
+
+      await processor.process(
+        await createEnvelopeForPubKey(
+          sender: remote,
+          recipientX25519PubKeyHex: myXPubKey,
+          plaintext: MessagePayload.composeReceipt(
+            kind: ReceiptKind.delivered,
+            ids: [sentId],
+          ),
+        ),
+        source: TransportSource.lora,
+        hops: 0,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final events = await controller.deliveryEventsFor(sentId);
+      expect(events.last.status, MessageStatus.delivered);
+      expect(events.last.channel, 'lora');
+    });
+
     test('a receipt from a third party is ignored', () async {
       controller.startListening();
       final recipient = await importRemote('B');

@@ -292,6 +292,10 @@ class MessageStatusEvents extends Table {
   IntColumn get status => integer()();
   IntColumn get at => integer()();
 
+  /// Local-only: channel that delivered the receipt which advanced this
+  /// status (`Channel.wireName`), empty for statuses set without a receipt.
+  TextColumn get channel => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id, status};
 }
@@ -316,7 +320,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -403,6 +407,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 23) {
         await m.createTable(messageStatusEvents);
+      }
+      if (from < 24 && from >= 23) {
+        await m.addColumn(messageStatusEvents, messageStatusEvents.channel);
       }
       if (from < 19 && from >= 12) {
         await m.addColumn(mediaBlobs, mediaBlobs.path);

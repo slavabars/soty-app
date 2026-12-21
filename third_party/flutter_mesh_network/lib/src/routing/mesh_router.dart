@@ -148,6 +148,35 @@ class MeshRouter {
     String senderName, {
     String? targetId,
   }) async {
+    final result = await _sendTextInternal(
+      text,
+      senderName,
+      targetId: targetId,
+    );
+    return result.$1;
+  }
+
+  /// Same as [sendText], but also returns how many transport receivers
+  /// accepted the broadcast. A zero count means no peer or GATT subscriber
+  /// heard it, so a caller doing fallback dispatch can try the next channel.
+  Future<int> sendTextWithCount(
+    String text,
+    String senderName, {
+    String? targetId,
+  }) async {
+    final result = await _sendTextInternal(
+      text,
+      senderName,
+      targetId: targetId,
+    );
+    return result.$2;
+  }
+
+  Future<(MeshMessage, int)> _sendTextInternal(
+    String text,
+    String senderName, {
+    String? targetId,
+  }) async {
     final msg = _createMessage(
       type: MessageType.text,
       priority: MessagePriority.normal,
@@ -156,8 +185,8 @@ class MeshRouter {
       targetId: targetId,
       ttl: _config.messageTtl,
     );
-    await _dispatch(msg);
-    return msg;
+    final delivered = await _dispatch(msg);
+    return (msg, delivered);
   }
 
   /// Creates and dispatches an SOS distress signal, switching to emergency strategy.
@@ -260,15 +289,16 @@ class MeshRouter {
   // Dispatch & Flooding
   // ---------------------------------------------------------------------------
 
-  Future<void> _dispatch(MeshMessage message) async {
+  Future<int> _dispatch(MeshMessage message) async {
     await _storage.insertMessage(message);
     _messageStream.add(message);
-    await _flood(message);
+    final delivered = await _flood(message);
 
     if (message.canForward) _forwardQueue.add(message);
+    return delivered;
   }
 
-  Future<void> _flood(MeshMessage message) async {
+  Future<int> _flood(MeshMessage message) async {
     final types = _selector.select(
       message: message,
       strategy: _strategy,
@@ -278,14 +308,16 @@ class MeshRouter {
       nearbyAvailable: _transportActive(TransportType.nearby),
     );
 
+    var delivered = 0;
     for (final type in types) {
       final transport = _transportFor(type);
       if (transport == null) continue;
 
       final forwarded =
           _userId != null ? message.forwarded(_userId!) : message;
-      await transport.broadcast(forwarded);
+      delivered += await transport.broadcast(forwarded);
     }
+    return delivered;
   }
 
   Future<void> _processForwardQueue() async {

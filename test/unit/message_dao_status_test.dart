@@ -1,6 +1,7 @@
 import 'package:dtm_app/core/crypto/keypair.dart';
 import 'package:dtm_app/core/storage/database.dart';
 import 'package:dtm_app/core/storage/message_dao.dart';
+import 'package:dtm_app/core/transport/transport.dart';
 import 'package:dtm_app/models/message_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -170,6 +171,29 @@ void main() {
       for (var i = 1; i < events.length; i++) {
         expect(events[i].at, greaterThanOrEqualTo(events[i - 1].at));
       }
+    });
+
+    test('a receipt-backed transition records its channel', () async {
+      await seedMessage('a' * 64, ts: 1);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+      await dao.setStatus(
+        'a' * 64,
+        MessageStatus.delivered,
+        channel: 'lora',
+      );
+      final events = await dao.statusEventsFor('a' * 64);
+      expect(events.map((e) => e.channel), ['', 'lora']);
+    });
+
+    test('setChannels unions accepted channels and keeps order', () async {
+      await seedMessage('a' * 64, ts: 1);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+      await dao.setChannels('a' * 64, [Channel.host]);
+      await dao.setChannels('a' * 64, [Channel.host, Channel.p2p]);
+      await dao.setChannels('a' * 64, [Channel.lora]);
+      expect(await dao.channelsFor(['a' * 64]), {
+        'a' * 64: [Channel.host, Channel.p2p, Channel.lora],
+      });
     });
 
     test('a repeated or older status adds no event', () async {

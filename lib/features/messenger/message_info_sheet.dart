@@ -190,11 +190,23 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
       for (final event in events)
         _timelineRow(
           context,
-          SotyL10n.tr(context, _statusLabel(event.status)),
+          event.channel.isEmpty
+              ? SotyL10n.tr(context, _statusLabel(event.status))
+              : '${SotyL10n.tr(context, _statusLabel(event.status))} · '
+                    '${_channelLabel(context, event.channel)}',
           event.at,
         ),
     ];
   }
+
+  static String _channelLabel(BuildContext context, String wireName) =>
+      switch (wireName) {
+        'p2p' => SotyL10n.tr(context, 'Peer-to-peer'),
+        'mesh' => SotyL10n.tr(context, 'Mesh'),
+        'host' => SotyL10n.tr(context, 'Relay'),
+        'lora' => SotyL10n.tr(context, 'Radio'),
+        _ => wireName,
+      };
 
   Widget _timelineRow(BuildContext context, String label, int at) {
     final theme = Theme.of(context);

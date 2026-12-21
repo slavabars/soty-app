@@ -2450,16 +2450,31 @@ class _ChannelBadge extends StatelessWidget {
     final names = channels.map((channel) => _label(context, channel)).join(
           ', ',
         );
+    final shown = channels.take(3).toList(growable: false);
     return Tooltip(
       message: SotyL10n.tr(
         context,
         'Sent via {channels}',
         {'channels': names},
       ),
-      child: Icon(
-        _channelIconFor(channels.first),
-        size: 13,
-        color: theme.colorScheme.onSurfaceVariant,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final channel in shown)
+            Icon(
+              _channelIconFor(channel),
+              size: 13,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          if (channels.length > shown.length)
+            Padding(
+              padding: const EdgeInsets.only(left: 1),
+              child: Text(
+                '+${channels.length - shown.length}',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+              ),
+            ),
+        ],
       ),
     );
   }

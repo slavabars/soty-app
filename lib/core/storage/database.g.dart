@@ -4109,8 +4109,20 @@ class $MessageStatusEventsTable extends MessageStatusEvents
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _channelMeta = const VerificationMeta(
+    'channel',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, status, at];
+  late final GeneratedColumn<String> channel = GeneratedColumn<String>(
+    'channel',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, status, at, channel];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4141,6 +4153,12 @@ class $MessageStatusEventsTable extends MessageStatusEvents
     } else if (isInserting) {
       context.missing(_atMeta);
     }
+    if (data.containsKey('channel')) {
+      context.handle(
+        _channelMeta,
+        channel.isAcceptableOrUnknown(data['channel']!, _channelMeta),
+      );
+    }
     return context;
   }
 
@@ -4162,6 +4180,10 @@ class $MessageStatusEventsTable extends MessageStatusEvents
         DriftSqlType.int,
         data['${effectivePrefix}at'],
       )!,
+      channel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}channel'],
+      )!,
     );
   }
 
@@ -4176,10 +4198,15 @@ class MessageStatusEvent extends DataClass
   final String id;
   final int status;
   final int at;
+
+  /// Local-only: channel that delivered the receipt which advanced this
+  /// status (`Channel.wireName`), empty for statuses set without a receipt.
+  final String channel;
   const MessageStatusEvent({
     required this.id,
     required this.status,
     required this.at,
+    required this.channel,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4187,6 +4214,7 @@ class MessageStatusEvent extends DataClass
     map['id'] = Variable<String>(id);
     map['status'] = Variable<int>(status);
     map['at'] = Variable<int>(at);
+    map['channel'] = Variable<String>(channel);
     return map;
   }
 
@@ -4195,6 +4223,7 @@ class MessageStatusEvent extends DataClass
       id: Value(id),
       status: Value(status),
       at: Value(at),
+      channel: Value(channel),
     );
   }
 
@@ -4207,6 +4236,7 @@ class MessageStatusEvent extends DataClass
       id: serializer.fromJson<String>(json['id']),
       status: serializer.fromJson<int>(json['status']),
       at: serializer.fromJson<int>(json['at']),
+      channel: serializer.fromJson<String>(json['channel']),
     );
   }
   @override
@@ -4216,20 +4246,27 @@ class MessageStatusEvent extends DataClass
       'id': serializer.toJson<String>(id),
       'status': serializer.toJson<int>(status),
       'at': serializer.toJson<int>(at),
+      'channel': serializer.toJson<String>(channel),
     };
   }
 
-  MessageStatusEvent copyWith({String? id, int? status, int? at}) =>
-      MessageStatusEvent(
-        id: id ?? this.id,
-        status: status ?? this.status,
-        at: at ?? this.at,
-      );
+  MessageStatusEvent copyWith({
+    String? id,
+    int? status,
+    int? at,
+    String? channel,
+  }) => MessageStatusEvent(
+    id: id ?? this.id,
+    status: status ?? this.status,
+    at: at ?? this.at,
+    channel: channel ?? this.channel,
+  );
   MessageStatusEvent copyWithCompanion(MessageStatusEventsCompanion data) {
     return MessageStatusEvent(
       id: data.id.present ? data.id.value : this.id,
       status: data.status.present ? data.status.value : this.status,
       at: data.at.present ? data.at.value : this.at,
+      channel: data.channel.present ? data.channel.value : this.channel,
     );
   }
 
@@ -4238,37 +4275,42 @@ class MessageStatusEvent extends DataClass
     return (StringBuffer('MessageStatusEvent(')
           ..write('id: $id, ')
           ..write('status: $status, ')
-          ..write('at: $at')
+          ..write('at: $at, ')
+          ..write('channel: $channel')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, status, at);
+  int get hashCode => Object.hash(id, status, at, channel);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MessageStatusEvent &&
           other.id == this.id &&
           other.status == this.status &&
-          other.at == this.at);
+          other.at == this.at &&
+          other.channel == this.channel);
 }
 
 class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
   final Value<String> id;
   final Value<int> status;
   final Value<int> at;
+  final Value<String> channel;
   final Value<int> rowid;
   const MessageStatusEventsCompanion({
     this.id = const Value.absent(),
     this.status = const Value.absent(),
     this.at = const Value.absent(),
+    this.channel = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessageStatusEventsCompanion.insert({
     required String id,
     required int status,
     required int at,
+    this.channel = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        status = Value(status),
@@ -4277,12 +4319,14 @@ class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
     Expression<String>? id,
     Expression<int>? status,
     Expression<int>? at,
+    Expression<String>? channel,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (status != null) 'status': status,
       if (at != null) 'at': at,
+      if (channel != null) 'channel': channel,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4291,12 +4335,14 @@ class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
     Value<String>? id,
     Value<int>? status,
     Value<int>? at,
+    Value<String>? channel,
     Value<int>? rowid,
   }) {
     return MessageStatusEventsCompanion(
       id: id ?? this.id,
       status: status ?? this.status,
       at: at ?? this.at,
+      channel: channel ?? this.channel,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4313,6 +4359,9 @@ class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
     if (at.present) {
       map['at'] = Variable<int>(at.value);
     }
+    if (channel.present) {
+      map['channel'] = Variable<String>(channel.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4325,6 +4374,7 @@ class MessageStatusEventsCompanion extends UpdateCompanion<MessageStatusEvent> {
           ..write('id: $id, ')
           ..write('status: $status, ')
           ..write('at: $at, ')
+          ..write('channel: $channel, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8293,6 +8343,7 @@ typedef $$MessageStatusEventsTableCreateCompanionBuilder =
       required String id,
       required int status,
       required int at,
+      Value<String> channel,
       Value<int> rowid,
     });
 typedef $$MessageStatusEventsTableUpdateCompanionBuilder =
@@ -8300,6 +8351,7 @@ typedef $$MessageStatusEventsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<int> status,
       Value<int> at,
+      Value<String> channel,
       Value<int> rowid,
     });
 
@@ -8324,6 +8376,11 @@ class $$MessageStatusEventsTableFilterComposer
 
   ColumnFilters<int> get at => $composableBuilder(
     column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get channel => $composableBuilder(
+    column: $table.channel,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -8351,6 +8408,11 @@ class $$MessageStatusEventsTableOrderingComposer
     column: $table.at,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get channel => $composableBuilder(
+    column: $table.channel,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MessageStatusEventsTableAnnotationComposer
@@ -8370,6 +8432,9 @@ class $$MessageStatusEventsTableAnnotationComposer
 
   GeneratedColumn<int> get at =>
       $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get channel =>
+      $composableBuilder(column: $table.channel, builder: (column) => column);
 }
 
 class $$MessageStatusEventsTableTableManager
@@ -8418,11 +8483,13 @@ class $$MessageStatusEventsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<int> status = const Value.absent(),
                 Value<int> at = const Value.absent(),
+                Value<String> channel = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageStatusEventsCompanion(
                 id: id,
                 status: status,
                 at: at,
+                channel: channel,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8430,11 +8497,13 @@ class $$MessageStatusEventsTableTableManager
                 required String id,
                 required int status,
                 required int at,
+                Value<String> channel = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageStatusEventsCompanion.insert(
                 id: id,
                 status: status,
                 at: at,
+                channel: channel,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

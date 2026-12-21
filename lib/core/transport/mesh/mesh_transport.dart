@@ -37,8 +37,15 @@ abstract class MeshBleScanGate {
   Future<void> resumeBleScan();
 }
 
+/// Optional capability for a [MeshSession] that can report how many transport
+/// receivers accepted a broadcast. A zero count means nobody heard it.
+abstract class MeshDeliveryCount {
+  Future<int> sendTextWithCount(String message);
+}
+
 /// Default [MeshSession] wrapping `flutter_mesh_network`'s [MeshNetwork].
-class RealMeshSession implements MeshSession, MeshBleScanGate {
+class RealMeshSession
+    implements MeshSession, MeshBleScanGate, MeshDeliveryCount {
   final MeshNetwork _mesh;
 
   RealMeshSession({MeshConfig? config})
@@ -73,6 +80,10 @@ class RealMeshSession implements MeshSession, MeshBleScanGate {
 
   @override
   Future<void> sendText(String message) => _mesh.sendText(message);
+
+  @override
+  Future<int> sendTextWithCount(String message) =>
+      _mesh.sendTextWithCount(message);
 
   @override
   Future<void> pauseBleScan() => _mesh.pauseBleScan();
@@ -232,9 +243,29 @@ class MeshTransport implements Transport {
       final timeout = payload.length > 4096
           ? const Duration(seconds: 120)
           : const Duration(seconds: 15);
-      await _session.sendText(payload).timeout(timeout);
+      final session = _session;
+      final int delivered;
+      if (session is MeshDeliveryCount) {
+        delivered = await (session as MeshDeliveryCount)
+            .sendTextWithCount(payload)
+            .timeout(timeout);
+      } else {
+        await session.sendText(payload).timeout(timeout);
+        // A session without delivery counts keeps the historical contract
+        // (custom test sessions are treated as accepted).
+        delivered = 1;
+      }
+      if (delivered <= 0) {
+        debugPrint(
+          '[mesh] no receiver accepted id=${envelope.id} '
+          'bytes=${payload.length}',
+        );
+        _seenIds.remove(envelope.id);
+        return null;
+      }
       debugPrint(
-        '[mesh] send dispatched id=${envelope.id} bytes=${payload.length}',
+        '[mesh] send dispatched id=${envelope.id} bytes=${payload.length} '
+        'receivers=$delivered',
       );
       return Channel.mesh;
     } catch (e) {

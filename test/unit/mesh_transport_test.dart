@@ -51,6 +51,22 @@ class FakeMeshSession implements MeshSession {
   }
 }
 
+class CountingMeshSession extends FakeMeshSession
+    implements MeshDeliveryCount {
+  CountingMeshSession({this.delivered = 0});
+
+  int delivered;
+  int countCalls = 0;
+
+  @override
+  Future<int> sendTextWithCount(String message) async {
+    countCalls++;
+    if (failSend) throw StateError('mesh is down');
+    sent.add(message);
+    return delivered;
+  }
+}
+
 class GatedMeshSession extends FakeMeshSession
     implements MeshBleScanGate {
   int pauses = 0;
@@ -398,4 +414,29 @@ void main() {
       await transport.resumeBleScan();
     });
   });
+
+  test('a mesh broadcast delivered to zero receivers is not accepted',
+      () async {
+    final counting = CountingMeshSession(delivered: 0);
+    final mesh = MeshTransport(session: counting);
+    addTearDown(mesh.dispose);
+    addTearDown(counting.dispose);
+    await mesh.start(
+      myEdPubKey: 'ed',
+      myXPubKey: 'x',
+      displayName: 'Me',
+    );
+
+    final first = await mesh.send(envelope);
+    expect(first, isNull);
+    expect(counting.sent, hasLength(1));
+    expect(await mesh.send(envelope), isNull,
+        reason: 'a zero-delivery attempt must not poison the seen set');
+    expect(counting.sent, hasLength(2));
+
+    counting.delivered = 1;
+    expect(await mesh.send(envelope), Channel.mesh);
+    expect(counting.countCalls, 3);
+  });
+
 }

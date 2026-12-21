@@ -8,11 +8,13 @@ import 'package:dtm_app/core/security_limits.dart'
 import 'package:dtm_app/core/storage/database.dart';
 import 'package:dtm_app/core/storage/message_dao.dart';
 import 'package:dtm_app/core/sync/envelope_processor.dart';
+import 'package:dtm_app/core/transport/mesh/mesh_transport.dart';
 import 'package:dtm_app/core/transport/transport.dart';
 import 'package:dtm_app/models/envelope.dart';
 import 'package:dtm_app/models/message_payload.dart';
 import 'package:dtm_app/models/message_status.dart';
 import 'package:dtm_app/models/peer.dart';
+import 'package:flutter_mesh_network/flutter_mesh_network.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -898,6 +900,55 @@ void main() {
       expect(lora.sent, isEmpty);
     });
 
+    test('retrying unions newly accepted channels with earlier ones',
+        () async {
+      final host = NamedTransport('host');
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor.registerTransport(host);
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'union channels',
+      );
+      final first = await processor.redispatch(envelope);
+      expect(first.channels, [Channel.host]);
+
+      processor.unregisterTransport(host);
+      final p2p = NamedTransport('p2p');
+      processor.registerTransport(p2p);
+      final second = await processor.redispatch(envelope);
+      expect(second.channels, [Channel.p2p]);
+      expect(
+        await dao.channelsFor([envelope.id]),
+        {
+          envelope.id: [Channel.host, Channel.p2p],
+        },
+      );
+    });
+
+    test('LoRa fallback runs when mesh delivers to zero peers', () async {
+      final mesh = MeshTransport(session: ZeroMeshSession());
+      addTearDown(mesh.dispose);
+      await mesh.start(
+        myEdPubKey: 'ed',
+        myXPubKey: 'x',
+        displayName: 'Me',
+      );
+      final lora = FallbackStub();
+      final processor = EnvelopeProcessor(identity: recipient, dao: dao);
+      processor
+        ..registerTransport(mesh)
+        ..registerTransport(lora);
+      final envelope = await createEnvelopeForPubKey(
+        sender: sender,
+        recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+        plaintext: 'mesh has no peers',
+      );
+      final outcome = await processor.redispatch(envelope);
+      expect(outcome.channels, [Channel.lora]);
+      expect(lora.sent, [envelope.id]);
+    });
+
     test('an inbound envelope is not re-broadcast on a fallback radio',
         () async {
       final lora = FallbackStub();
@@ -1134,4 +1185,29 @@ class SlowTransport implements Transport {
   void complete() {
     if (!_gate.isCompleted) _gate.complete();
   }
+}
+
+
+/// A mesh session whose broadcasts reach no receiver.
+class ZeroMeshSession implements MeshSession, MeshDeliveryCount {
+  @override
+  Stream<MeshMessage> get onMessage => const Stream.empty();
+
+  @override
+  Stream<MeshNode> get onNodeChanged => const Stream.empty();
+
+  @override
+  Future<void> start({
+    required String userId,
+    required String userName,
+  }) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> sendText(String message) async {}
+
+  @override
+  Future<int> sendTextWithCount(String message) async => 0;
 }

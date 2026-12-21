@@ -28,12 +28,17 @@ class DecryptedMessage {
   final int timestamp;
   final String plaintext;
 
+  /// Transport the envelope arrived through (receipts use this to record the
+  /// channel that delivered the acknowledgement).
+  final TransportSource? source;
+
   const DecryptedMessage({
     required this.id,
     required this.senderPubKey,
     required this.recipientPubKey,
     required this.timestamp,
     required this.plaintext,
+    this.source,
   });
 }
 
@@ -169,6 +174,7 @@ class EnvelopeProcessor implements EnvelopeSink {
           recipientPubKey: envelope.recipientPubKey,
           timestamp: envelope.timestamp,
           plaintext: plaintext,
+          source: source,
         );
         final payload = MessagePayload.parse(plaintext);
         control = payload is ReceiptPayload;

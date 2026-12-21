@@ -1,3 +1,4 @@
+import 'package:dtm_app/models/message_status.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,29 @@ void main() {
     expect(find.text('Outgoing'), findsOneWidget);
     expect(find.text('Queued'), findsWidgets);
     expect(find.text('Message ID'), findsOneWidget);
+  });
+
+  testWidgets('a delivery event shows the channel that carried the receipt',
+      (tester) async {
+    final f = await makeFixture();
+    await f.controller.sendToConversation(
+      conversationId: f.peerX,
+      text: 'via radio',
+    );
+    final id = (await f.controller.messagesFor(f.peerX)).single.id;
+    await f.controller.dao.setStatus(id, MessageStatus.sent);
+    await f.controller.dao.setStatus(
+      id,
+      MessageStatus.delivered,
+      channel: 'lora',
+    );
+    await tester.pumpWidget(wrap(chat(f)));
+    await tester.pumpAndSettle();
+
+    await openInfo(tester, find.text('via radio'));
+
+    expect(find.textContaining('Delivered'), findsWidgets);
+    expect(find.textContaining('Radio'), findsWidgets);
   });
 
   testWidgets('the message id can be copied', (tester) async {

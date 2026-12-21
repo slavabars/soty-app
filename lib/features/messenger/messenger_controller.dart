@@ -1497,7 +1497,7 @@ class MessengerController {
       if (envelope == null) continue;
       if (envelope.senderPubKey != myEdPubKey) continue;
       if (envelope.recipientPubKey != senderX) continue;
-      await dao.setStatus(id, status);
+      await dao.setStatus(id, status, channel: message.source?.name ?? '');
       advanced = true;
     }
     if (advanced) _notifyChange();

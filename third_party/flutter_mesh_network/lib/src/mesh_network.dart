@@ -212,6 +212,13 @@ class MeshNetwork {
     return _router.sendText(text, _userName!, targetId: targetId);
   }
 
+  /// Send a text message and report how many transport receivers accepted it.
+  /// Zero means no peer or GATT subscriber heard the broadcast.
+  Future<int> sendTextWithCount(String text, {String? targetId}) {
+    _ensureRunning();
+    return _router.sendTextWithCount(text, _userName!, targetId: targetId);
+  }
+
   /// Send an SOS distress signal with the user's current position.
   ///
   /// This switches the transport strategy to [TransportStrategy.emergency]
