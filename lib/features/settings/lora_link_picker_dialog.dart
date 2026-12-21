@@ -247,6 +247,9 @@ class _LoraLinkPickerDialogState extends State<LoraLinkPickerDialog> {
                       ? SotyL10n.tr(context, 'Enter a valid host:port')
                       : null,
                 ),
+                onChanged: (_) {
+                  if (_wifiInvalid) setState(() => _wifiInvalid = false);
+                },
                 onSubmitted: (_) => _connectWifi(),
               ),
             ] else

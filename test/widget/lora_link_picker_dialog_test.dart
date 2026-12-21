@@ -64,6 +64,8 @@ void main() {
     expect(result.isCompleted, isFalse);
 
     await tester.enterText(find.byType(TextField), '192.168.1.1:4403');
+    await tester.pump();
+    expect(find.text('Enter a valid host:port'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
     await tester.pumpAndSettle();
     final chosen = await result.future;
