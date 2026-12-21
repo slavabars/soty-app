@@ -32,7 +32,8 @@ class BleTransport implements MeshTransport {
   Timer? _scanTimer;
   StreamSubscription<List<ScanResult>>? _scanSubscription;
   bool _isScanning = false;
-  bool _scanSuspended = false;
+  int _scanSuspensions = 0;
+  bool get _scanSuspended => _scanSuspensions > 0;
   bool _isAdvertising = false;
   bool _isGattRunning = false;
 
@@ -79,7 +80,7 @@ class BleTransport implements MeshTransport {
     // scanner is paused for the duration of the connect→write→disconnect and
     // the periodic rescan is kept from restarting underneath it.
     final wasScanning = _isScanning;
-    if (wasScanning) await _suspendScan();
+    if (wasScanning) await pauseScan();
     try {
       final device = BluetoothDevice.fromId(peerId);
       await device.connect(
@@ -111,7 +112,7 @@ class BleTransport implements MeshTransport {
       MeshLogger.error('BLE', 'Send failed to $peerId', e);
       return false;
     } finally {
-      if (wasScanning) await _resumeScan();
+      if (wasScanning) await resumeScan();
     }
   }
 
@@ -154,6 +155,7 @@ class BleTransport implements MeshTransport {
     await _scanSubscription?.cancel();
     _scanSubscription = null;
     _isScanning = false;
+    _scanSuspensions = 0;
     _isAdvertising = false;
     _isGattRunning = false;
     try {
@@ -205,20 +207,23 @@ class BleTransport implements MeshTransport {
     }
   }
 
-  /// Halts the active scan while a GATT connect is in flight.
-  Future<void> _suspendScan() async {
-    if (_scanSuspended) return;
-    _scanSuspended = true;
+  /// Halts the active scan while another radio operation owns the BLE
+  /// central. Nested suspensions are reference-counted so one caller resuming
+  /// cannot restart the scan underneath another caller.
+  Future<void> pauseScan() async {
+    _scanSuspensions++;
+    if (_scanSuspensions > 1) return;
     try {
       await FlutterBluePlus.stopScan();
     } catch (_) {}
   }
 
-  /// Resumes scanning after the connect window that paused it.
-  Future<void> _resumeScan() async {
-    if (!_scanSuspended) return;
-    _scanSuspended = false;
-    await _performScan();
+  /// Resumes scanning after the last suspension is released.
+  Future<void> resumeScan() async {
+    if (_scanSuspensions == 0) return;
+    _scanSuspensions--;
+    if (_scanSuspensions > 0) return;
+    if (_isScanning) await _performScan();
   }
 
   void _handleScanResult(ScanResult result) {

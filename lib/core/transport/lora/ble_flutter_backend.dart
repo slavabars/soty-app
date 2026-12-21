@@ -130,8 +130,13 @@ class _FlutterBleConnection implements BleConnection {
   }
 
   @override
-  Future<void> writeToRadio(Uint8List bytes) =>
-      _toRadio.write(bytes, withoutResponse: false);
+  Future<void> writeToRadio(Uint8List bytes) => _toRadio.write(
+    bytes,
+    withoutResponse: false,
+    // A fragment normally fits the negotiated MTU; a long write lets a
+    // smaller-MTU fallback still deliver one ToRadio message atomically.
+    allowLongWrite: true,
+  );
 
   @override
   Future<void> setMtu(int mtu) async {

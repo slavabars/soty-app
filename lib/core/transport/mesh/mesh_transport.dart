@@ -30,8 +30,15 @@ abstract class MeshSession {
   Future<void> sendText(String message);
 }
 
+/// Optional capability for a [MeshSession] that shares the platform BLE
+/// scanner and can pause/resume its mesh scan around another BLE operation.
+abstract class MeshBleScanGate {
+  Future<void> pauseBleScan();
+  Future<void> resumeBleScan();
+}
+
 /// Default [MeshSession] wrapping `flutter_mesh_network`'s [MeshNetwork].
-class RealMeshSession implements MeshSession {
+class RealMeshSession implements MeshSession, MeshBleScanGate {
   final MeshNetwork _mesh;
 
   RealMeshSession({MeshConfig? config})
@@ -66,6 +73,12 @@ class RealMeshSession implements MeshSession {
 
   @override
   Future<void> sendText(String message) => _mesh.sendText(message);
+
+  @override
+  Future<void> pauseBleScan() => _mesh.pauseBleScan();
+
+  @override
+  Future<void> resumeBleScan() => _mesh.resumeBleScan();
 }
 
 /// Offline transport over BLE / Wi-Fi Direct via `flutter_mesh_network`.
@@ -179,6 +192,22 @@ class MeshTransport implements Transport {
     await _msgSub?.cancel();
     await _nodeSub?.cancel();
     await _session.stop();
+  }
+
+  /// Pauses the mesh BLE scan while LoRa owns the shared BLE central.
+  Future<void> pauseBleScan() async {
+    final session = _session;
+    if (session is MeshBleScanGate) {
+      await (session as MeshBleScanGate).pauseBleScan();
+    }
+  }
+
+  /// Releases a pause taken with [pauseBleScan].
+  Future<void> resumeBleScan() async {
+    final session = _session;
+    if (session is MeshBleScanGate) {
+      await (session as MeshBleScanGate).resumeBleScan();
+    }
   }
 
   @override

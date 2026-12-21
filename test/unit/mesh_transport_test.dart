@@ -51,6 +51,18 @@ class FakeMeshSession implements MeshSession {
   }
 }
 
+class GatedMeshSession extends FakeMeshSession
+    implements MeshBleScanGate {
+  int pauses = 0;
+  int resumes = 0;
+
+  @override
+  Future<void> pauseBleScan() async => pauses++;
+
+  @override
+  Future<void> resumeBleScan() async => resumes++;
+}
+
 class RecordingSink implements EnvelopeSink {
   final List<Envelope> envelopes = [];
   final List<int> hopCounts = [];
@@ -365,6 +377,25 @@ void main() {
 
       expect(seen, hasLength(1));
       expect(seen.single.pubKey, 'node-1');
+    });
+  });
+
+  group('BLE scan sharing', () {
+    test('pauses and resumes a gated session', () async {
+      final gated = GatedMeshSession();
+      final gatedTransport = MeshTransport(session: gated);
+      addTearDown(gatedTransport.dispose);
+      addTearDown(gated.dispose);
+
+      await gatedTransport.pauseBleScan();
+      expect(gated.pauses, 1);
+      await gatedTransport.resumeBleScan();
+      expect(gated.resumes, 1);
+    });
+
+    test('a session without a gate is a no-op', () async {
+      await transport.pauseBleScan();
+      await transport.resumeBleScan();
     });
   });
 }

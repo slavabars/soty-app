@@ -183,6 +183,26 @@ class MeshNetwork {
   }
 
   // ---------------------------------------------------------------------------
+  // Public API — BLE scanner sharing
+  // ---------------------------------------------------------------------------
+
+  /// Pauses the BLE central scan so another subsystem (for example LoRa
+  /// discovery) can scan or connect without the two scanners fighting over
+  /// the platform radio. Reference-counted against the mesh's own sends.
+  Future<void> pauseBleScan() async {
+    for (final transport in _transports) {
+      if (transport is BleTransport) await transport.pauseScan();
+    }
+  }
+
+  /// Releases a pause taken with [pauseBleScan].
+  Future<void> resumeBleScan() async {
+    for (final transport in _transports) {
+      if (transport is BleTransport) await transport.resumeScan();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Public API — messaging
   // ---------------------------------------------------------------------------
 

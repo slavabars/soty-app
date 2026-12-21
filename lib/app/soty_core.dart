@@ -662,7 +662,7 @@ class SotyCore extends ChangeNotifier {
       current: () => prefs.loraLink,
       ready: () => lora?.link.isReady == true,
       discover: ({bool usb = false, bool ble = false}) =>
-          discovery.discover(wifi: true, usb: usb, ble: ble),
+          _discoverLora(discovery, wifi: true, usb: usb, ble: ble),
       declined: (key) => prefs.loraDeclined.contains(key),
       onFound: (found) async {
         final handler = onLoraFound;
@@ -702,10 +702,30 @@ class SotyCore extends ChangeNotifier {
   }) {
     final discovery = _loraDiscovery ??= LoraDiscovery();
     final scan = _loraScanChain.then(
-      (_) => discovery.discover(wifi: wifi, usb: usb, ble: ble),
+      (_) => _discoverLora(discovery, wifi: wifi, usb: usb, ble: ble),
     );
     _loraScanChain = scan.then<void>((_) {}, onError: (Object _) {});
     return scan;
+  }
+
+  /// Meshtastic BLE discovery and the mesh transport share one platform BLE
+  /// scanner, so the mesh scan is paused while a BLE probe owns the radio.
+  Future<List<LoraCandidate>> _discoverLora(
+    LoraDiscovery discovery, {
+    required bool wifi,
+    required bool usb,
+    required bool ble,
+  }) async {
+    final mesh = this.mesh;
+    if (!ble || mesh == null) {
+      return discovery.discover(wifi: wifi, usb: usb, ble: ble);
+    }
+    await mesh.pauseBleScan();
+    try {
+      return await discovery.discover(wifi: wifi, usb: usb, ble: true);
+    } finally {
+      await mesh.resumeBleScan();
+    }
   }
 
   /// Runs one LoRa discovery pass when the radio is on and no development

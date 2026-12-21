@@ -90,6 +90,9 @@ class MeshtasticBleLink implements LoraLink {
   StreamSubscription<void>? _fromNumSub;
   Completer<void>? _configCompleter;
   Timer? _reconnectTimer;
+  Timer? _configPoll;
+  bool _draining = false;
+  bool _drainAgain = false;
   bool _running = false;
   bool _closing = false;
   int _generation = 0;
@@ -179,6 +182,9 @@ class MeshtasticBleLink implements LoraLink {
       if (generation == _generation) _fail(error);
       return;
     }
+    // FROMNUM notifications are gated until the node reaches
+    // STATE_SEND_PACKETS, so the config dump must be drained by polling.
+    unawaited(_drain());
 
     try {
       await ready.future.timeout(configTimeout);
@@ -201,26 +207,53 @@ class MeshtasticBleLink implements LoraLink {
   }
 
   /// Reads FROMRADIO until it is empty. The node signals availability through
-  /// FROMNUM, but one notification can cover several queued messages.
+  /// FROMNUM once the handshake is done; during the config dump notifications
+  /// are gated, so the poll timer keeps draining until config_complete.
   Future<void> _drain() async {
     final connection = _connection;
     if (connection == null) return;
-    for (var i = 0; i < 8; i++) {
-      final Uint8List data;
-      try {
-        data = await connection.readFromRadio();
-      } catch (error) {
-        _fail(error);
-        return;
-      }
-      if (data.isEmpty) return;
-      if (data.length > loraMaxStreamFrameBytes) {
-        _lastError = 'oversized BLE message dropped';
-        continue;
-      }
-      _onMessage(data);
-      if (!isReady && _configCompleter == null) return;
+    if (_draining) {
+      _drainAgain = true;
+      return;
     }
+    _draining = true;
+    try {
+      do {
+        _drainAgain = false;
+        for (var i = 0; i < 32; i++) {
+          final data = await connection.readFromRadio();
+          if (!identical(_connection, connection)) return;
+          if (data.isEmpty) break;
+          if (data.length > loraMaxStreamFrameBytes) {
+            _lastError = 'oversized BLE message dropped';
+            continue;
+          }
+          _onMessage(data);
+          if (i == 31) _drainAgain = true;
+        }
+      } while (_drainAgain && !_closing && identical(_connection, connection));
+    } catch (error) {
+      if (identical(_connection, connection)) _fail(error);
+      return;
+    } finally {
+      _draining = false;
+    }
+    if (!isReady &&
+        _configCompleter != null &&
+        _running &&
+        !_closing &&
+        identical(_connection, connection)) {
+      _scheduleConfigPoll();
+    }
+  }
+
+  void _scheduleConfigPoll() {
+    _configPoll?.cancel();
+    _configPoll = Timer(const Duration(milliseconds: 50), () {
+      _configPoll = null;
+      if (_configCompleter == null || isReady || !_running || _closing) return;
+      unawaited(_drain());
+    });
   }
 
   void _onMessage(Uint8List data) {
@@ -233,6 +266,8 @@ class MeshtasticBleLink implements LoraLink {
     }
     final complete = message.configCompleteId;
     if (complete != null && complete == _configId) {
+      _configPoll?.cancel();
+      _configPoll = null;
       final completer = _configCompleter;
       if (completer != null && !completer.isCompleted) completer.complete();
     }
@@ -290,6 +325,8 @@ class MeshtasticBleLink implements LoraLink {
     _generation++;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+    _configPoll?.cancel();
+    _configPoll = null;
     final completer = _configCompleter;
     _configCompleter = null;
     if (completer != null && !completer.isCompleted) {
@@ -319,6 +356,8 @@ class MeshtasticBleLink implements LoraLink {
   void _fail(Object error) {
     debugPrint('[ble] link failed: $error');
     _generation++;
+    _configPoll?.cancel();
+    _configPoll = null;
     _lastError = error is LoraLinkException
         ? error.message
         : error.toString();

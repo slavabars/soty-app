@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:dtm_app/core/security_limits.dart';
 import 'package:dtm_app/core/transport/lora/lora_link.dart';
 import 'package:dtm_app/core/transport/lora/meshtastic_ble_link.dart';
 import 'package:dtm_app/core/transport/lora/meshtastic_proto.dart';
@@ -128,6 +129,28 @@ void main() {
     await ready.timeout(const Duration(seconds: 1));
     expect(link.isReady, isTrue);
     expect(link.myNodeNum, 0x1234);
+  });
+
+  test('config handshake polls FROMRADIO while FROMNUM is gated', () async {
+    final ready = link.states.firstWhere((s) => s == LoraLinkState.ready);
+    await link.start();
+    await _until(() => connection.writes.isNotEmpty);
+    final configId = parseWantConfigId(connection.writes.first)!;
+    connection.reads
+      ..add(fromRadioMyInfo(0x1234))
+      ..add(fromRadioConfig(configId));
+    // No fromNumController.add: firmware stays silent until STATE_SEND_PACKETS.
+    await ready.timeout(const Duration(seconds: 1));
+    expect(link.isReady, isTrue);
+    expect(link.myNodeNum, 0x1234);
+  });
+
+  test('the largest fragment fits one acknowledged BLE write', () {
+    final fragment = Uint8List(
+      loraFragmentHeaderBytes + loraMaxFragmentPayload,
+    );
+    final wire = encodePrivateApp(packetId: 1, payload: fragment);
+    expect(wire.length, lessThanOrEqualTo(247 - 3));
   });
 
   test('an inbound PRIVATE_APP reaches the envelope sink', () async {

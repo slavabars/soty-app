@@ -483,9 +483,10 @@ const int loraMeshtasticMaxPayload = 233;
 /// id (4) + index (1) + total (1).
 const int loraFragmentHeaderBytes = 10;
 
-/// Largest envelope slice one Meshtastic frame can carry.
-const int loraMaxFragmentPayload =
-    loraMeshtasticMaxPayload - loraFragmentHeaderBytes;
+/// Largest envelope slice one Meshtastic frame can carry. Kept below the
+/// Meshtastic ceiling so the wrapped ToRadio protobuf fits one acknowledged
+/// BLE write at the 247-byte ATT MTU (247 - 3 = 244 on the wire).
+const int loraMaxFragmentPayload = 200;
 
 /// Largest frame accepted from the Meshtastic TCP stream. Config messages are
 /// larger than a PRIVATE_APP payload, so this is a separate, still bounded

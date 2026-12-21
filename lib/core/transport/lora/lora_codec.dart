@@ -7,7 +7,7 @@ import '../../security_limits.dart' show maxFrameBytes, maxLoraAssemblyBytes;
 
 /// Compact binary envelope profile for LoRa.
 ///
-/// JSON costs ~570 bytes of fixed overhead; the radio has only 223 bytes per
+/// JSON costs ~570 bytes of fixed overhead; the radio has only ~210 bytes per
 /// fragment. This profile stores keys as raw bytes and the base64 ciphertext
 /// as raw bytes, which roughly halves a short envelope. A JSON envelope is
 /// still accepted on receive for older senders; the first byte distinguishes
