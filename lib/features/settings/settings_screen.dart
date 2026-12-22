@@ -1266,7 +1266,6 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                   ListTile(
                     leading: const Icon(Icons.wifi_find),
                     title: Text(tr('Find radio')),
-                    trailing: const Icon(Icons.chevron_right),
                     enabled: _loraEnabled,
                     onTap: _loraEnabled
                         ? () => unawaited(widget.onFindLora!())

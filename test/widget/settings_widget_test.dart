@@ -698,6 +698,7 @@ void main() {
       MeshTransport? meshTransport,
       Future<LoraTransport?> Function()? onLora,
       LoraDiscover? discoverLora,
+      Future<void> Function()? findLora,
     }) async {
       final keyPair = await DtmKeyPair.generate();
       final identity = IdentityController(IdentityDao(db));
@@ -731,6 +732,7 @@ void main() {
               prefs: prefs,
               meshTransport: meshTransport,
               onLoraSettingsChanged: onLora,
+              onFindLora: findLora,
               discoverLora: discoverLora,
             ),
           ),
@@ -743,6 +745,7 @@ void main() {
       MeshTransport? meshTransport,
       Future<LoraTransport?> Function()? onLora,
       LoraDiscover? discoverLora,
+      Future<void> Function()? findLora,
     }) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -755,6 +758,7 @@ void main() {
         meshTransport: meshTransport,
         onLora: onLora,
         discoverLora: discoverLora,
+        findLora: findLora,
       );
     }
 
@@ -772,6 +776,28 @@ void main() {
 
       expect(find.text('Mesh (BLE/Wi-Fi Direct)'), findsOneWidget);
       expect(find.text('Off'), findsOneWidget);
+    });
+
+    testWidgets('the Find radio action has no navigation chevron',
+        (tester) async {
+      await pumpTallSettings(tester, findLora: () async {});
+      await tester.scrollUntilVisible(find.text('Find radio'), 300);
+      await tester.pumpAndSettle();
+      final tile = find.ancestor(
+        of: find.text('Find radio'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        find.descendant(of: tile, matching: find.byIcon(Icons.wifi_find)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.byIcon(Icons.chevron_right),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('the radio switch asks main to rebuild the transport',
