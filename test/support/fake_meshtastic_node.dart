@@ -79,6 +79,25 @@ class FakeMeshtasticNode {
     }
   }
 
+  /// Sends one FromRadio MeshPacket to every connected client, so a test can
+  /// inject a packet with a foreign portnum or a hostile payload.
+  void sendPacket({
+    required int portnum,
+    required Uint8List payload,
+    int from = 0x1000,
+    int id = 1,
+  }) {
+    final wire = _fromRadioPacket(
+      from: from,
+      id: id,
+      portnum: portnum,
+      payload: payload,
+    );
+    for (final client in _clients.toList()) {
+      _send(client, wire);
+    }
+  }
+
   void dropClients() {
     for (final client in _clients.toList()) {
       client.destroy();

@@ -93,6 +93,18 @@ void main() {
       expect(() => LoraFragment.parse(raw), throwsFormatException);
     });
 
+    test('rejects a fragment payload above the fragment ceiling', () {
+      final raw = Uint8List(
+        loraFragmentHeaderBytes + loraMaxFragmentPayload + 1,
+      );
+      raw[0] = LoraFragment.magic0;
+      raw[1] = LoraFragment.magic1;
+      raw[2] = LoraFragment.version;
+      raw[4] = 1;
+      raw[9] = 1;
+      expect(() => LoraFragment.parse(raw), throwsFormatException);
+    });
+
     test('accepts a byte-identical duplicate and rejects a conflict', () {
       final fragments = LoraFragment.split(
         Uint8List.fromList(List<int>.generate(300, (i) => i)),

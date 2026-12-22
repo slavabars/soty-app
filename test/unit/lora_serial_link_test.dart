@@ -187,6 +187,32 @@ void main() {
     expect(packet.payload, <int>[9, 8, 7]);
   });
 
+  test('ignores a malformed serial frame and keeps emitting packets', () async {
+    final backend = FakeSerialBackend();
+    final link = _link(backend);
+    addTearDown(link.dispose);
+
+    await link.start();
+    await _waitFor(() => backend.connections.isNotEmpty);
+    final connection = backend.connections.single;
+    await _waitFor(() => connection.sent.isNotEmpty);
+    final want = parseWantConfigId(_payloadOf(connection.sent.single))!;
+    connection.receive(_frame(_configComplete(want)));
+    await _waitFor(() => link.state == LoraLinkState.ready);
+
+    final inbound = link.inbound.first;
+    // A valid framing header around a truncated protobuf field must be
+    // dropped without tearing down the link.
+    connection.receive(_frame(<int>[0x12, 0x05, 0x01, 0x02]));
+    connection.receive(
+      _frame(_privateAppPacket(77, Uint8List.fromList(<int>[6, 5, 4]))),
+    );
+    final packet = await inbound.timeout(const Duration(seconds: 2));
+    expect(packet.from, 77);
+    expect(packet.payload, <int>[6, 5, 4]);
+    expect(link.state, LoraLinkState.ready);
+  });
+
   test('reports a missing port without crashing', () async {
     final backend = FakeSerialBackend()..ports = <SerialPortInfo>[];
     final link = _link(backend);

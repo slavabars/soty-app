@@ -55,6 +55,22 @@ void main() {
       expect(frames.single, <int>[1]);
     });
 
+    test('resynchronises after a split marker and an oversize header', () {
+      final decoder = MeshtasticFrameDecoder(maxFrameBytes: 32);
+      expect(decoder.add(<int>[0x94]), isEmpty);
+      expect(decoder.add(<int>[0xC3, 0, 2, 1, 2]), <Uint8List>[
+        Uint8List.fromList(<int>[1, 2]),
+      ]);
+
+      final frames = decoder.add(<int>[
+        0x94, 0xC3, 0xFF, 0xFF,
+        ...'junk'.codeUnits,
+        0x94, 0xC3, 0, 1, 9,
+      ]);
+      expect(frames, hasLength(1));
+      expect(frames.single, <int>[9]);
+    });
+
     test('round-trips a frame through the encoder', () {
       final encoder = <int>[0x94, 0xC3];
       final wire = encodeMeshtasticFrame(Uint8List.fromList(<int>[1, 2, 3]));

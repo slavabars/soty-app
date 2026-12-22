@@ -47,6 +47,28 @@ void main() {
     );
   });
 
+  test('ignores a malformed datagram and keeps valid answers', () {
+    final endpoints = <MeshtasticEndpoint>[];
+    final seen = <String>{};
+    // A compression pointer that points at itself must not loop or abort.
+    MeshtasticDiscovery.addDatagram(
+      Uint8List.fromList(
+        <int>[0, 0, 0x84, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0xC0, 0x0C],
+      ),
+      endpoints,
+      seen,
+    );
+    expect(endpoints, isEmpty);
+
+    MeshtasticDiscovery.addDatagram(
+      Uint8List.fromList(hexToBytes(_responseHex)),
+      endpoints,
+      seen,
+    );
+    expect(endpoints, hasLength(1));
+    expect(endpoints.single.authority, '192.168.1.100:4403');
+  });
+
   test('rejects a truncated record instead of reading past the buffer', () {
     expect(
       () => MeshtasticDiscovery.parseMdnsResponse(

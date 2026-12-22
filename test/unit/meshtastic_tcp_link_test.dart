@@ -66,6 +66,34 @@ void main() {
     expect(packet.hopLimit, 3);
   });
 
+  test('ignores packets addressed to a foreign portnum', () async {
+    final node = await FakeMeshtasticNode.start();
+    addTearDown(node.close);
+    final link = _link(node.port);
+    addTearDown(link.dispose);
+    await link.start();
+    await _waitFor(() => link.state == LoraLinkState.ready);
+
+    final received = <List<int>>[];
+    final sub = link.inbound.listen((p) => received.add(p.payload));
+    addTearDown(sub.cancel);
+
+    node.sendPacket(
+      portnum: 1, // TEXT_MESSAGE_APP, not Soty's PRIVATE_APP
+      payload: Uint8List.fromList(<int>[1, 2, 3]),
+    );
+    node.sendPacket(
+      portnum: meshtasticPrivateAppPortnum,
+      payload: Uint8List.fromList(<int>[4, 5, 6]),
+    );
+    await _waitFor(() => received.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(received, <List<int>>[
+      <int>[4, 5, 6],
+    ]);
+  });
+
   test('reports a device that never completes config', () async {
     final node = await FakeMeshtasticNode.start(echo: true);
     addTearDown(node.close);

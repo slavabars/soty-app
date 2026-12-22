@@ -39,14 +39,7 @@ class MeshtasticDiscovery {
       Datagram? datagram;
       while ((datagram = socket.receive()) != null) {
         if (endpoints.length >= 16) return;
-        try {
-          for (final endpoint in parseMdnsResponse(datagram!.data)) {
-            if (endpoints.length >= 16) break;
-            if (seen.add(endpoint.authority)) endpoints.add(endpoint);
-          }
-        } on FormatException {
-          // A malformed or unrelated datagram is ignored.
-        }
+        addDatagram(datagram!.data, endpoints, seen);
       }
     });
     try {
@@ -58,6 +51,25 @@ class MeshtasticDiscovery {
       socket.close();
     }
     return endpoints;
+  }
+
+  /// Adds every endpoint in one datagram to [endpoints]. A malformed or
+  /// unrelated datagram is ignored without throwing, so one hostile packet
+  /// cannot stop the listener from accepting the next valid answer.
+  static void addDatagram(
+    Uint8List data,
+    List<MeshtasticEndpoint> endpoints,
+    Set<String> seen,
+  ) {
+    if (endpoints.length >= 16) return;
+    try {
+      for (final endpoint in parseMdnsResponse(data)) {
+        if (endpoints.length >= 16) break;
+        if (seen.add(endpoint.authority)) endpoints.add(endpoint);
+      }
+    } on FormatException {
+      // A malformed or unrelated datagram is ignored.
+    }
   }
 
   /// Parses one mDNS response. Public so the parser can be tested against a
