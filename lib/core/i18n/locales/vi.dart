@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Vietnamese translations.
 const Map<String, String> _vi = {
+  'Mesh devices': 'Thiết bị mesh',
+  'P2P devices': 'Thiết bị P2P',
+  'No devices visible yet.': 'Chưa có thiết bị nào hiển thị.',
   'Radio found on your network': 'Đã tìm thấy radio trong mạng của bạn',
   'Current channel': 'Kênh hiện tại',
   'Find radio': 'Tìm radio',

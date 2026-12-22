@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Italian translations.
 const Map<String, String> _it = {
+  'Mesh devices': 'Dispositivi mesh',
+  'P2P devices': 'Dispositivi P2P',
+  'No devices visible yet.': 'Nessun dispositivo visibile al momento.',
   'Radio found on your network': 'Radio trovata sulla tua rete',
   'Current channel': 'Canale attuale',
   'Find radio': 'Cerca radio',

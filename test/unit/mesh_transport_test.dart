@@ -380,6 +380,23 @@ void main() {
           reason: 'the radio still heard the node');
     });
 
+    test('visible devices include nodes unknown to the peer book', () async {
+      await runWith((id) async => false);
+      expect(seen, isEmpty);
+      expect(nodeTransport.visibleDevices.map((n) => n.id), ['node-1']);
+      expect(nodeTransport.visibleDevices.single.name, 'Nina');
+
+      final newer = DateTime.now().add(const Duration(seconds: 1));
+      nodeSession.changeNode(
+        MeshNode(id: 'node-2', name: 'Boris', lastSeen: newer),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        nodeTransport.visibleDevices.map((n) => n.id),
+        ['node-2', 'node-1'],
+      );
+    });
+
     test('a failing peer lookup swallows the node instead of crashing',
         () async {
       await runWith((id) async => throw StateError('db closed'));

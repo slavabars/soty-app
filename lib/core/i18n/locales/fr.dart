@@ -1,6 +1,9 @@
 part of '../soty_l10n.dart';
 
 const Map<String, String> _fr = {
+  'Mesh devices': 'Appareils du maillage',
+  'P2P devices': 'Appareils P2P',
+  'No devices visible yet.': 'Aucun appareil visible pour le moment.',
   'Radio found on your network': 'Radio trouvée sur votre réseau',
   'Current channel': 'Canal actuel',
   'Find radio': 'Rechercher une radio',

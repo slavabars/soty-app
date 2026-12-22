@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Korean translations.
 const Map<String, String> _ko = {
+  'Mesh devices': '메시 기기',
+  'P2P devices': 'P2P 기기',
+  'No devices visible yet.': '아직 표시되는 기기가 없습니다.',
   'Radio found on your network': '네트워크에서 무전기를 찾았습니다',
   'Current channel': '현재 채널',
   'Find radio': '무전기 찾기',

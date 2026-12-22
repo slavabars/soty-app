@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Turkish translations.
 const Map<String, String> _tr = {
+  'Mesh devices': 'Mesh cihazları',
+  'P2P devices': 'P2P cihazları',
+  'No devices visible yet.': 'Henüz görünür cihaz yok.',
   'Radio found on your network': 'Ağınızda radyo bulundu',
   'Current channel': 'Geçerli kanal',
   'Find radio': 'Radyo ara',

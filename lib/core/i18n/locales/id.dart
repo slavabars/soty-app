@@ -1,6 +1,9 @@
 part of '../soty_l10n.dart';
 
 const Map<String, String> _id = {
+  'Mesh devices': 'Perangkat mesh',
+  'P2P devices': 'Perangkat P2P',
+  'No devices visible yet.': 'Belum ada perangkat yang terlihat.',
   'Radio found on your network': 'Radio ditemukan di jaringan Anda',
   'Current channel': 'Saluran saat ini',
   'Find radio': 'Cari radio',

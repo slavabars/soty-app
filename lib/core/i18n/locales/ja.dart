@@ -2,6 +2,9 @@ part of '../soty_l10n.dart';
 
 /// Japanese translations.
 const Map<String, String> _ja = {
+  'Mesh devices': 'メッシュデバイス',
+  'P2P devices': 'P2P デバイス',
+  'No devices visible yet.': '表示できるデバイスはまだありません。',
   'Radio found on your network': 'ネットワーク上に無線機が見つかりました',
   'Current channel': '現在のチャンネル',
   'Find radio': '無線機を探す',

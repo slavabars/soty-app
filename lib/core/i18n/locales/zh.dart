@@ -1,6 +1,9 @@
 part of '../soty_l10n.dart';
 
 const Map<String, String> _zh = {
+  'Mesh devices': '网格设备',
+  'P2P devices': 'P2P 设备',
+  'No devices visible yet.': '尚未发现设备。',
   'Radio found on your network': '在您的网络中发现电台',
   'Current channel': '当前通道',
   'Find radio': '查找电台',

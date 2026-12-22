@@ -696,6 +696,7 @@ void main() {
     Future<void> pumpSettings(
       WidgetTester tester, {
       MeshTransport? meshTransport,
+      P2PTransport? p2pTransport,
       Future<LoraTransport?> Function()? onLora,
       LoraDiscover? discoverLora,
       Future<void> Function()? findLora,
@@ -730,6 +731,7 @@ void main() {
               messenger: messenger,
               appLock: lock,
               prefs: prefs,
+              p2pTransport: p2pTransport,
               meshTransport: meshTransport,
               onLoraSettingsChanged: onLora,
               onFindLora: findLora,
@@ -743,6 +745,7 @@ void main() {
     Future<void> pumpTallSettings(
       WidgetTester tester, {
       MeshTransport? meshTransport,
+      P2PTransport? p2pTransport,
       Future<LoraTransport?> Function()? onLora,
       LoraDiscover? discoverLora,
       Future<void> Function()? findLora,
@@ -756,6 +759,7 @@ void main() {
       await pumpSettings(
         tester,
         meshTransport: meshTransport,
+        p2pTransport: p2pTransport,
         onLora: onLora,
         discoverLora: discoverLora,
         findLora: findLora,
@@ -776,6 +780,39 @@ void main() {
 
       expect(find.text('Mesh (BLE/Wi-Fi Direct)'), findsOneWidget);
       expect(find.text('Off'), findsOneWidget);
+    });
+
+    testWidgets('network device rows open the mesh and p2p lists',
+        (tester) async {
+      final peer = await DtmKeyPair.generate();
+      final p2p = P2PTransport(ed25519SeedHex: 'a' * 64);
+      p2p.importPeer(
+        DtmPeer(
+          pubKey: await peer.x25519PublicKeyHex,
+          displayName: 'P2P Pal',
+          lastSeen: DateTime.now(),
+          online: true,
+        ),
+      );
+      await pumpTallSettings(tester, p2pTransport: p2p);
+      await tester.scrollUntilVisible(
+        find.text('Mesh (BLE/Wi-Fi Direct)'),
+        300,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mesh (BLE/Wi-Fi Direct)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mesh devices'), findsOneWidget);
+      expect(find.text('No devices visible yet.'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Peers in network'), 300);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Peers in network'));
+      await tester.pumpAndSettle();
+      expect(find.text('P2P devices'), findsOneWidget);
+      expect(find.text('P2P Pal'), findsOneWidget);
     });
 
     testWidgets('the Find radio action has no navigation chevron',

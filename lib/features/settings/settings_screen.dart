@@ -44,7 +44,9 @@ import 'app_lock_controller.dart';
 import 'backup_dialogs.dart';
 import 'blocked_users_screen.dart';
 import 'lora_link_picker_dialog.dart';
+import 'mesh_devices_screen.dart';
 import 'my_qr_screen.dart';
+import 'p2p_devices_screen.dart';
 import 'relays_screen.dart';
 import 'scan_qr_screen.dart';
 
@@ -493,6 +495,28 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => BlockedUsersScreen(messenger: widget.messenger),
+      ),
+    );
+  }
+
+  Future<void> _openMeshDevices() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MeshDevicesScreen(
+          transport: widget.meshTransport,
+          messenger: widget.messenger,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openP2PDevices() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => P2PDevicesScreen(
+          transport: widget.p2pTransport,
+          messenger: widget.messenger,
+        ),
       ),
     );
   }
@@ -1133,6 +1157,8 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                       'online': '$onlinePeers',
                     }),
                   ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(_openP2PDevices()),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -1147,6 +1173,8 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                       }),
                     ),
                   ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(_openP2PDevices()),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -1162,6 +1190,8 @@ Future<void> _removeHost(HostEndpoint endpoint) async {
                                 ? tr('Off')
                                 : tr('Permission required'),
                   ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(_openMeshDevices()),
                 ),
                 const Divider(height: 1),
                 ListTile(

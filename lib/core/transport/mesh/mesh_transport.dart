@@ -116,9 +116,12 @@ class MeshTransport implements Transport {
   final Map<String, DateTime> _relaySentTo = {};
   String? _myXPubKey;
 
-  /// Transport addresses seen on the mesh, newest last. Bounded: a hostile or
-  /// busy environment must not grow this without limit.
-  final CappedSet<String> _nodeIds = CappedSet();
+  /// Visible mesh nodes by transport address, oldest first so the oldest
+  /// entry can be evicted when the cap is reached. Bounded: a hostile or busy
+  /// environment must not grow this without limit.
+  final Map<String, MeshNode> _nodes = <String, MeshNode>{};
+  final StreamController<MeshNode> _deviceEvents =
+      StreamController<MeshNode>.broadcast();
 
   MeshPermissionStatus? _permissionStatus;
   String? _lastError;
@@ -155,9 +158,22 @@ class MeshTransport implements Transport {
   MeshStatus get status => MeshStatus(
     running: _running,
     permissions: _permissionStatus,
-    nodeCount: _nodeIds.length,
+    nodeCount: _nodes.length,
     lastError: _lastError,
   );
+
+  /// Every node the radio has heard, including devices that are not in the
+  /// contact book. Newest seen first; never exposes anything beyond the
+  /// transport-level node metadata.
+  List<MeshNode> get visibleDevices {
+    final out = _nodes.values.toList(growable: false);
+    out.sort((a, b) => b.lastSeen.compareTo(a.lastSeen));
+    return out;
+  }
+
+  /// Fires for every node announcement/update so the devices screen can
+  /// refresh without polling the transport.
+  Stream<MeshNode> get deviceEvents => _deviceEvents.stream;
 
   @override
   void setEnvelopeSink(EnvelopeSink sink) {
@@ -189,7 +205,7 @@ class MeshTransport implements Transport {
       debugPrint('[mesh] started user=${_keyTag(myXPubKey)}');
       _running = true;
       _lastError = null;
-      debugPrint('Soty mesh ready: nodes=${_nodeIds.length}');
+      debugPrint('Soty mesh ready: nodes=${_nodes.length}');
     } catch (e) {
       _running = false;
       _lastError = e.toString();
@@ -224,7 +240,7 @@ class MeshTransport implements Transport {
   @override
   Future<Channel?> send(Envelope envelope, {bool directOnly = false}) async {
     if (!_running) return null;
-    if (directOnly && !_nodeIds.contains(envelope.recipientPubKey)) {
+    if (directOnly && !_nodes.containsKey(envelope.recipientPubKey)) {
       // Mesh is a broadcast medium: sendText succeeds even when nobody in
       // radio range holds the file. Claiming a direct-only slice was delivered
       // would stop the caller before it tries the relay's live channel, so
@@ -312,13 +328,18 @@ class MeshTransport implements Transport {
   }
 
   void _onNodeChanged(MeshNode node) {
-    _nodeIds.add(node.id);
-    debugPrint('[mesh] node seen nodes=${_nodeIds.length}');
+    _nodes.remove(node.id);
+    _nodes[node.id] = node;
+    while (_nodes.length > limits.maxSeenIds) {
+      _nodes.remove(_nodes.keys.first);
+    }
+    debugPrint('[mesh] node seen nodes=${_nodes.length}');
     // Cooldown timestamps are per transport address; a hostile or busy radio
     // can invent new ids forever, so drop entries the node book no longer has.
     if (_relaySentTo.length > limits.maxSeenIds) {
-      _relaySentTo.removeWhere((id, _) => !_nodeIds.contains(id));
+      _relaySentTo.removeWhere((id, _) => !_nodes.containsKey(id));
     }
+    if (!_deviceEvents.isClosed) _deviceEvents.add(node);
     unawaited(_publishNode(node));
     unawaited(_maybeShareRelays(node.id));
   }
@@ -396,6 +417,7 @@ class MeshTransport implements Transport {
   Future<void> dispose() async {
     await stop();
     await _peers.close();
+    await _deviceEvents.close();
   }
 }
 
