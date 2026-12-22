@@ -17,6 +17,7 @@ class FakeLoraLink implements LoraLink {
   final _inbound = StreamController<LoraPacket>.broadcast();
   final _states = StreamController<LoraLinkState>.broadcast();
   final List<Uint8List> sent = <Uint8List>[];
+  final List<DateTime> sentAt = <DateTime>[];
   LoraLinkState _state = LoraLinkState.disconnected;
   bool failSend = false;
   bool disposed = false;
@@ -49,6 +50,7 @@ class FakeLoraLink implements LoraLink {
   Future<void> send(Uint8List payload) async {
     if (failSend) throw StateError('fake link is down');
     sent.add(payload);
+    sentAt.add(DateTime.now());
   }
 
   @override
@@ -106,6 +108,7 @@ void main() {
   Future<(LoraTransport, FakeLoraLink, RecordingSink)> makeTransport({
     Duration assemblyTtl = loraAssemblyTtl,
     Duration sweepInterval = loraAssemblySweep,
+    Duration fragmentGap = Duration.zero,
     int messageId = 1234,
   }) async {
     final link = FakeLoraLink();
@@ -113,6 +116,7 @@ void main() {
       link: link,
       assemblyTtl: assemblyTtl,
       sweepInterval: sweepInterval,
+      fragmentGap: fragmentGap,
       messageId: () => messageId,
     );
     final sink = RecordingSink();
@@ -209,6 +213,27 @@ void main() {
       }
       expect(assembly.assemble(), LoraEnvelopeCodec.encode(longEnvelope));
     });
+
+    test(
+      'paces consecutive fragments so serial ToRadio frames do not coalesce',
+      () async {
+        final gap = const Duration(milliseconds: 30);
+        final (transport, link, _) = await makeTransport(fragmentGap: gap);
+        final longEnvelope = await createEnvelopeForPubKey(
+          sender: sender,
+          recipientX25519PubKeyHex: await recipient.x25519PublicKeyHex,
+          plaintext: 'p' * 400,
+        );
+
+        expect(await transport.send(longEnvelope), Channel.lora);
+        expect(link.sent.length, greaterThan(1));
+        for (var i = 1; i < link.sentAt.length; i++) {
+          final delta = link.sentAt[i].difference(link.sentAt[i - 1]);
+          expect(delta, greaterThanOrEqualTo(const Duration(milliseconds: 25)));
+        }
+        expect(loraFragmentGap, const Duration(seconds: 2));
+      },
+    );
 
     test('dedups by envelope id', () async {
       final (transport, link, _) = await makeTransport();

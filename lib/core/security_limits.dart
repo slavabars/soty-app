@@ -539,6 +539,12 @@ const int loraInboundGlobalPerWindow = 600;
 /// TCP write budget for one fragment frame.
 const Duration loraSendTimeout = Duration(seconds: 5);
 
+/// Wait between consecutive LoRa fragments. The Meshtastic firmware can drop
+/// a second `ToRadio` frame that arrives in the same USB serial read, so a
+/// short gap keeps multi-fragment envelopes and receipts reliable on real
+/// hardware and through `dtm_lora_gw`.
+const Duration loraFragmentGap = Duration(seconds: 2);
+
 /// Reconnect backoff for a lost Meshtastic TCP link.
 const Duration loraReconnectBase = Duration(seconds: 2);
 const Duration loraReconnectMax = Duration(seconds: 60);

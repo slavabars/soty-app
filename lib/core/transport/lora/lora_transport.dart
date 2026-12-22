@@ -39,15 +39,18 @@ class LoraTransport implements FallbackTransport {
     LoraMode mode = LoraMode.fallback,
     Duration assemblyTtl = limits.loraAssemblyTtl,
     Duration sweepInterval = limits.loraAssemblySweep,
+    Duration fragmentGap = limits.loraFragmentGap,
     int Function()? messageId,
   }) : _mode = mode,
        _assemblyTtl = assemblyTtl,
        _sweepInterval = sweepInterval,
+       _fragmentGap = fragmentGap,
        _messageId = messageId;
 
   final LoraLink link;
   final Duration _assemblyTtl;
   final Duration _sweepInterval;
+  final Duration _fragmentGap;
   final int Function()? _messageId;
   LoraMode _mode;
 
@@ -196,8 +199,11 @@ class LoraTransport implements FallbackTransport {
     if (fragments.length > limits.maxLoraFragments) return null;
 
     try {
-      for (final fragment in fragments) {
-        await link.send(fragment).timeout(limits.loraSendTimeout);
+      for (var index = 0; index < fragments.length; index++) {
+        if (index > 0 && _fragmentGap > Duration.zero) {
+          await Future<void>.delayed(_fragmentGap);
+        }
+        await link.send(fragments[index]).timeout(limits.loraSendTimeout);
         _sentFragments++;
       }
     } catch (error) {
