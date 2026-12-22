@@ -8,8 +8,9 @@ import '../security_limits.dart' show maxAddrLength;
 ///
 /// A plain WebSocket is readable and rewritable by anyone on the path, so a
 /// hardened build sets `SOTY_ALLOW_INSECURE_RELAY=false` and only trusts
-/// `wss://`. It stays opt-out because an existing relay may be served over
-/// plain `ws://` on a private address.
+/// `wss://`. The release default stays permissive for literal private/LAN
+/// addresses only, because the OpenWrt router relay speaks `ws://` inside the
+/// LAN; public `ws://` hosts are rejected regardless.
 const bool allowInsecureRelay = bool.fromEnvironment(
   'SOTY_ALLOW_INSECURE_RELAY',
   defaultValue: true,
