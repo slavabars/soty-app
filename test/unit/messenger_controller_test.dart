@@ -1627,6 +1627,35 @@ void main() {
       );
     });
 
+    test('retryPendingHosts republishes sent envelopes to relay hosts',
+        () async {
+      final remote = await importRemote('Remote');
+      final remoteX = await remote.x25519PublicKeyHex;
+      final host = SpyTransport('host');
+      addTearDown(host.dispose);
+      processor.registerTransport(host);
+      await host.start(
+        myEdPubKey: myEdPubKey,
+        myXPubKey: myXPubKey,
+        displayName: 'Self',
+      );
+
+      await controller.sendText(recipientPubKey: remoteX, plaintext: 'retry');
+      await waitUntil(() => host.sent.length == 1);
+      final before = host.sent.length;
+
+      await controller.retryPendingHosts();
+      await waitUntil(() => host.sent.length > before);
+      expect(
+        host.sent.where((e) => e.recipientPubKey == remoteX).length,
+        greaterThan(1),
+      );
+      expect(
+        (await controller.messagesFor(remoteX)).single.status,
+        MessageStatus.sent,
+      );
+    });
+
     test('a delivered then read receipt advances our own message', () async {
       controller.startListening();
       final remote = await importRemote('Remote');

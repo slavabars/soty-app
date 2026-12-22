@@ -5,7 +5,7 @@ import '../../models/envelope.dart';
 import '../../models/message_status.dart';
 import '../crypto/keypair.dart';
 import '../security_limits.dart'
-    show maxPendingOutbound, maxPinnedPerConversation;
+    show maxPendingOutbound, maxPinnedPerConversation, maxSentOutboundRetry;
 import '../transport/transport.dart' show Channel;
 import 'database.dart';
 import 'merkle.dart';
@@ -398,6 +398,27 @@ class MessageDao extends DatabaseAccessor<AppDatabase> {
           'JOIN messages m ON m.id = s.id '
           'WHERE s.status < ? '
           'ORDER BY m.timestamp ASC, m.id ASC LIMIT ?',
+          variables: [
+            Variable.withInt(MessageStatus.sent.index),
+            Variable.withInt(limit),
+          ],
+        )
+        .get();
+    return rows.map((r) => r.read<String>('id')).toList(growable: false);
+  }
+
+  /// Sent-but-undelivered outgoing ids, newest first, for relay fan-out when
+  /// another host connects. Once a receipt arrives the row moves to delivered
+  /// and leaves this list.
+  Future<List<String>> sentOutboundIds({
+    int limit = maxSentOutboundRetry,
+  }) async {
+    final rows = await db
+        .customSelect(
+          'SELECT s.id AS id FROM message_statuses s '
+          'JOIN messages m ON m.id = s.id '
+          'WHERE s.status = ? '
+          'ORDER BY m.timestamp DESC, m.id DESC LIMIT ?',
           variables: [
             Variable.withInt(MessageStatus.sent.index),
             Variable.withInt(limit),

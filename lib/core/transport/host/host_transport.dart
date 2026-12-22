@@ -14,7 +14,6 @@ import '../../security_limits.dart';
 import '../../storage/settings_dao.dart';
 import '../../sync/gossip_message.dart';
 import '../../util/capped_set.dart';
-import '../send_ledger.dart';
 import '../transport.dart';
 
 const Duration _connectTimeout = Duration(seconds: 8);
@@ -152,7 +151,8 @@ class HostTransport implements Transport {
   final Map<String, int> _usedFailures = <String, int>{};
   final Set<String> _shareable = <String>{};
   final Map<String, _SharedRelay> _shared = <String, _SharedRelay>{};
-  final SendLedger _ledger = SendLedger();
+  final StreamController<void> _readyController =
+      StreamController<void>.broadcast();
   /// Tracker peers already imported, so the import counter counts each device
   /// once. Addresses are re-imported on every peer list: a peer that had only
   /// an unreachable address when first seen would otherwise stay undialable
@@ -237,6 +237,10 @@ class HostTransport implements Transport {
 
   @override
   Stream<DtmPeer> get peers => _peerController.stream;
+
+  /// Fires after a relay completes WELCOME + SUBSCRIBE. The controller uses it
+  /// to fan out still-undelivered envelopes to the relay that just joined.
+  Stream<void> get readyEvents => _readyController.stream;
 
   @override
   void setEnvelopeSink(EnvelopeSink sink) {
@@ -1005,7 +1009,6 @@ class HostTransport implements Transport {
       );
       return answers.any((ok) => ok) ? Channel.host : null;
     }
-    if (_ledger.isDelivered(envelope.id)) return Channel.host;
     final candidates = _conns.values
         .where((c) => c.connected)
         .toList(growable: false);
@@ -1013,14 +1016,24 @@ class HostTransport implements Transport {
       unawaited(_dialFallbacks());
       return null;
     }
-    // Publish to every connected relay at once: waiting for a dead host's ack
-    // before trying the healthy one is exactly the 30-second stall we had.
-    final answers = await Future.wait(
-      candidates.map((conn) => _publishAndWait(conn, envelope)),
+    final alreadyAccepted = candidates.any(
+      (conn) => conn.acceptedEnvelopeIds.contains(envelope.id),
     );
+    final missing = candidates
+        .where((c) => !c.acceptedEnvelopeIds.contains(envelope.id))
+        .toList(growable: false);
+    if (missing.isEmpty) return Channel.host;
+    // Publish to every connected relay that has not accepted this envelope
+    // yet. A relay that connects later gets a retry from the controller; the
+    // per-connection set keeps older connections from receiving duplicates.
+    final answers = await Future.wait(
+      missing.map((conn) => _publishAndWait(conn, envelope)),
+    );
+    for (var i = 0; i < missing.length; i++) {
+      if (answers[i]) missing[i].acceptedEnvelopeIds.add(envelope.id);
+    }
     final acceptedAny = answers.any((ok) => ok);
-    if (acceptedAny) _ledger.markDelivered(envelope.id);
-    return acceptedAny ? Channel.host : null;
+    return acceptedAny || alreadyAccepted ? Channel.host : null;
   }
 
   Future<bool> _publishAndWait(
@@ -1466,6 +1479,7 @@ class HostTransport implements Transport {
       unawaited(_rememberUsed(conn));
     }
     _maybeRequestDiscovery(conn, ws);
+    if (!_readyController.isClosed) _readyController.add(null);
   }
 
   Future<void> _dropAndWait(_HostConnection conn) async {
@@ -1518,6 +1532,9 @@ class _HostConnection {
   String? clientNonce;
   Timer? reconnect;
   final Map<String, Completer<bool>> pending = {};
+
+  /// Envelopes already accepted by this relay on this connection.
+  final CappedSet<String> acceptedEnvelopeIds = CappedSet<String>();
 
   _HostConnection({required this.endpoint});
 }

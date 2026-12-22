@@ -88,6 +88,20 @@ void main() {
       expect(await dao.pendingOutboundIds(limit: 1), ['b' * 64]);
     });
 
+    test('sentOutboundIds lists undelivered sent ids newest first', () async {
+      await seedMessage('a' * 64, ts: 30);
+      await seedMessage('b' * 64, ts: 10);
+      await seedMessage('c' * 64, ts: 20);
+      await seedMessage('d' * 64, ts: 40);
+      await dao.setStatus('a' * 64, MessageStatus.sent);
+      await dao.setStatus('b' * 64, MessageStatus.sent);
+      await dao.setStatus('c' * 64, MessageStatus.delivered);
+      await dao.setStatus('d' * 64, MessageStatus.queued);
+
+      expect(await dao.sentOutboundIds(), ['a' * 64, 'b' * 64]);
+      expect(await dao.sentOutboundIds(limit: 1), ['a' * 64]);
+    });
+
     test('a message without a status row is never pending', () async {
       await seedMessage('a' * 64, ts: 1);
       expect(await dao.pendingOutboundIds(), isEmpty);

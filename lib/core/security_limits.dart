@@ -358,6 +358,11 @@ const Duration updateRequestTimeout = Duration(seconds: 20);
 /// work a long offline stretch can queue up on the next reconnect.
 const int maxPendingOutbound = 256;
 
+/// Sent-but-unconfirmed envelopes reprinted to relays when a new relay
+/// connection becomes ready. Bounded so a long history cannot turn a
+/// reconnect into an unbounded upload.
+const int maxSentOutboundRetry = 64;
+
 /// How long a freshly queued message is still treated as in flight before the
 /// chat shows the "not delivered yet" banner. Without this, every normal send
 /// flashes a red banner while the transport is still acknowledging it.

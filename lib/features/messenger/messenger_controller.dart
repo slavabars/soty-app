@@ -51,6 +51,7 @@ import '../../core/storage/pruned_roots_dao.dart';
 import '../../core/storage/settings_dao.dart';
 import '../../core/storage/transfer_dao.dart';
 import '../../core/sync/envelope_processor.dart';
+import '../../core/transport/host/host_transport.dart';
 import '../../core/transport/transport.dart';
 import '../../core/util/lru_cache.dart';
 import '../../models/conversation.dart';
@@ -449,11 +450,20 @@ class MessengerController {
     }
     await _refreshConversations(backfill: true);
     _background(retryPending);
+    _background(retryPendingHosts);
     _background(_resumeDownloads);
   }
 
   void startListening() {
     for (final t in _transports) {
+      if (t is HostTransport) {
+        _subs.add(
+          t.readyEvents.listen((_) {
+            _background(retryPendingHosts);
+            _background(_resumeDownloads);
+          }),
+        );
+      }
       _subs.add(
         t.peers.listen((incoming) {
           final prev = _peers[incoming.pubKey];
@@ -1682,6 +1692,22 @@ class MessengerController {
     for (final id in await dao.pendingOutboundIds()) {
       final envelope = await dao.envelopeById(id);
       if (envelope != null) await processor.redispatch(envelope);
+    }
+  }
+
+  /// Re-pushes queued and sent-but-undelivered envelopes to relay hosts when
+  /// a relay connection becomes ready. This makes the relay pool redundant
+  /// over time: a message accepted only by the public relay is also copied to
+  /// the LAN relay that connects later, so a recipient on that relay does not
+  /// wait for the sender to reconnect to the first one.
+  Future<void> retryPendingHosts() async {
+    final ids = <String>{
+      ...await dao.pendingOutboundIds(),
+      ...await dao.sentOutboundIds(),
+    };
+    for (final id in ids) {
+      final envelope = await dao.envelopeById(id);
+      if (envelope != null) await processor.redispatchHosts(envelope);
     }
   }
 

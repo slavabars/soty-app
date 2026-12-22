@@ -311,6 +311,12 @@ class EnvelopeProcessor implements EnvelopeSink {
   Future<SendOutcome> redispatch(Envelope envelope) =>
       _dispatchAndRecord(envelope);
 
+  /// Re-pushes an already stored envelope only to relay hosts, for the relay
+  /// fan-out when another host connects. Other transports already dedup by
+  /// envelope id and are not re-dialled here.
+  Future<SendOutcome> redispatchHosts(Envelope envelope) =>
+      _dispatchAndRecord(envelope, onlyChannels: const {Channel.host});
+
   /// Persists the channels accepted so far and nudges the UI, so an early
   /// acceptance is visible before the slowest transport finishes. The status
   /// advances with it: once a transport took the envelope it is sent, even if
@@ -325,8 +331,14 @@ class EnvelopeProcessor implements EnvelopeSink {
     if (!_onStatusChanged.isClosed) _onStatusChanged.add(id);
   }
 
-  Future<SendOutcome> _dispatchAndRecord(Envelope envelope) async {
-    final outcome = await _dispatchOutbound(envelope);
+  Future<SendOutcome> _dispatchAndRecord(
+    Envelope envelope, {
+    Set<Channel>? onlyChannels,
+  }) async {
+    final outcome = await _dispatchOutbound(
+      envelope,
+      onlyChannels: onlyChannels,
+    );
     if (_disposed) return outcome;
     if (outcome.accepted) {
       try {
@@ -353,7 +365,10 @@ class EnvelopeProcessor implements EnvelopeSink {
   /// Concurrency matters for perceived latency: a stalled p2p dial must not
   /// hold the relay copy (and the delivery status) behind it. Each transport is
   /// given [_sendTimeout]; a slow one is treated as a miss for this attempt.
-  Future<SendOutcome> _dispatchOutbound(Envelope envelope) async {
+  Future<SendOutcome> _dispatchOutbound(
+    Envelope envelope, {
+    Set<Channel>? onlyChannels,
+  }) async {
     // A direct-only envelope (a media slice) must never be *stored* by a relay
     // host: hosts keep envelopes for offline delivery, and a file would then
     // sit on the relay instead of waiting for the sender to come online.
@@ -362,7 +377,12 @@ class EnvelopeProcessor implements EnvelopeSink {
     final directOnly = await dao.isDirectOnly(envelope.id);
     final media = await dao.isMedia(envelope.id);
     final running = _transports
-        .where((t) => t.isRunning && (!media || t.capabilities.media))
+        .where(
+          (t) =>
+              t.isRunning &&
+              (!media || t.capabilities.media) &&
+              (onlyChannels == null || onlyChannels.contains(t.channel)),
+        )
         .toList();
     for (final transport in _transports) {
       if (!transport.isRunning) {

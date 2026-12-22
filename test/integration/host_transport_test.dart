@@ -292,6 +292,44 @@ Future<HostTransport> makeTransport({
       expect(fake.inbounds.whereType<PublishMessage>(), isEmpty);
     });
 
+    test('a relay that connects later receives a previously accepted envelope',
+        () async {
+      final second = _FakeHost(identityHex: identityHex);
+      await second.start();
+      addTearDown(second.stop);
+      final transport = await makeTransport();
+      var readyEvents = 0;
+      final readySub = transport.readyEvents.listen((_) => readyEvents++);
+      addTearDown(readySub.cancel);
+
+      await transport.addHost(
+        HostEndpoint(addr: 'ws://127.0.0.1:${fake.port}/ws'),
+      );
+      await _until(() => transport.connectedHosts.isNotEmpty);
+      expect(readyEvents, 1);
+
+      final peer = await DtmKeyPair.generate();
+      final envelope = await createEnvelopeForPubKey(
+        sender: device,
+        recipientX25519PubKeyHex: await peer.x25519PublicKeyHex,
+        plaintext: 'reach the second relay',
+      );
+      expect(await transport.send(envelope), Channel.host);
+      expect(fake.inbounds.whereType<PublishMessage>(), hasLength(1));
+
+      await transport.addHost(
+        HostEndpoint(addr: 'ws://127.0.0.1:${second.port}/ws'),
+      );
+      await _until(() => transport.connectedHosts.length == 2);
+      expect(readyEvents, 2);
+
+      // A retry publishes to the newly connected relay, while the first one
+      // is not spammed with the same envelope again on this connection.
+      expect(await transport.send(envelope), Channel.host);
+      expect(second.inbounds.whereType<PublishMessage>(), hasLength(1));
+      expect(fake.inbounds.whereType<PublishMessage>(), hasLength(1));
+    });
+
     test('send returns false with nothing connected', () async {
       final transport = await makeTransport();
       final peer = await DtmKeyPair.generate();
