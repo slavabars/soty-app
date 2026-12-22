@@ -9,7 +9,7 @@ library;
 /// `major.minor.patch+build`, e.g. `1.1.0+2`.
 const String kSotyVersion = String.fromEnvironment(
   'SOTY_APP_VERSION',
-  defaultValue: '1.7.27+45',
+  defaultValue: '1.7.28+46',
 );
 
 /// Public client source repository.
