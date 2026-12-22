@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'chat_fixture.dart';
 
 void main() {
-  testWidgets('Favorites is the first chat and opens a read-only local chat',
+  testWidgets('Favorites is hidden until the first favorite is added',
       (tester) async {
     final f = await makeFixture();
     await tester.pumpWidget(
@@ -18,17 +18,67 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Favorites'), findsNothing);
+    expect(find.byIcon(Icons.bookmark), findsNothing);
+
+    await sendInbound(f, 'first favorite', timestamp: 100);
+    final message = (await f.controller.messagesFor(f.peerX)).single;
+    expect(
+      await f.controller.addFavorite(
+        conversationId: f.peerX,
+        message: message,
+      ),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('Favorites'), findsOneWidget);
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    expect(find.text('1 favorites'), findsOneWidget);
     await tester.tap(find.text('Favorites'));
     await tester.pumpAndSettle();
 
     expect(find.text('Favorites'), findsWidgets);
-    expect(find.text('0 favorites'), findsNothing);
-    expect(find.text('No favorites yet.'), findsOneWidget);
+    expect(find.text('No favorites yet.'), findsNothing);
+    expect(find.text('first favorite'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Import contact'), findsNothing);
+  });
+
+  testWidgets('the favorites chat searches its local snapshots',
+      (tester) async {
+    final f = await makeFixture();
+    await sendInbound(f, 'keep the needle', timestamp: 100);
+    await sendInbound(f, 'ordinary message', timestamp: 200);
+    final messages = await f.controller.messagesFor(f.peerX);
+    final kept = messages.firstWhere((m) => m.body == 'keep the needle');
+    expect(
+      await f.controller.addFavorite(
+        conversationId: f.peerX,
+        message: kept,
+      ),
+      isTrue,
+    );
+    await f.controller.dao.deleteMessages([kept.id]);
+
+    await tester.pumpWidget(
+      wrap(chat(f, conversationId: favoritesConversationId)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search in this chat'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'needle');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('keep the needle'), findsOneWidget);
+    expect(find.text('Favorites'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'ordinary');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('No messages found'), findsOneWidget);
   });
 
   testWidgets('the message menu adds and removes a favorite with a bubble mark',

@@ -1,5 +1,6 @@
 import 'package:dtm_app/core/crypto/envelope_crypto.dart';
 import 'package:dtm_app/core/crypto/keypair.dart';
+import 'package:dtm_app/core/search/message_search.dart';
 import 'package:dtm_app/core/security_limits.dart';
 import 'package:dtm_app/core/storage/conversation_dao.dart';
 import 'package:dtm_app/core/storage/database.dart';
@@ -87,12 +88,11 @@ void main() {
     return envelope.id;
   }
 
-  test('the special favorites chat is always first and cannot be written to',
+  test('the favorites chat is hidden until a favorite exists and is read-only',
       () async {
-    expect(controller.conversationList.first.id, favoritesConversationId);
     expect(
-      controller.conversationList.first.kind,
-      ConversationKind.favorites,
+      controller.conversationList.any((c) => c.isFavorites),
+      isFalse,
     );
     expect(controller.isFavoritesConversation(favoritesConversationId), isTrue);
     expect(controller.canSendTo(favoritesConversationId), isFalse);
@@ -104,7 +104,6 @@ void main() {
       isFalse,
     );
     await controller.renameConversation(favoritesConversationId, 'Hacked');
-    expect(controller.conversationList.first.title, isEmpty);
     expect(
       () => conversationDao.rename(favoritesConversationId, 'Hacked'),
       throwsStateError,
@@ -113,6 +112,64 @@ void main() {
       () => conversationDao.deleteConversation(favoritesConversationId),
       throwsStateError,
     );
+
+    final id = await receive('keep', timestamp: 100);
+    final message = (await controller.messagesFor(remoteX))
+        .firstWhere((m) => m.id == id);
+    expect(
+      await controller.addFavorite(
+        conversationId: remoteX,
+        message: message,
+      ),
+      isTrue,
+    );
+    expect(controller.conversationList.first.id, favoritesConversationId);
+    expect(
+      controller.conversationList.first.kind,
+      ConversationKind.favorites,
+    );
+    expect(controller.conversationList.first.title, isEmpty);
+
+    await controller.removeFavorite(id);
+    expect(
+      controller.conversationList.any((c) => c.isFavorites),
+      isFalse,
+    );
+  });
+
+  test('searching favorites matches local snapshots after source deletion',
+      () async {
+    final firstId = await receive('favorite alpha', timestamp: 100);
+    await receive('other beta', timestamp: 200);
+    final message = (await controller.messagesFor(remoteX))
+        .firstWhere((m) => m.id == firstId);
+    expect(
+      await controller.addFavorite(
+        conversationId: remoteX,
+        message: message,
+      ),
+      isTrue,
+    );
+    await dao.deleteMessages([firstId]);
+
+    final hits = await controller.searchMessages(
+      const MessageSearch(
+        text: 'alpha',
+        conversationId: favoritesConversationId,
+      ),
+    );
+    expect(hits, hasLength(1));
+    expect(hits.single.id, firstId);
+    expect(hits.single.body, 'favorite alpha');
+    expect(hits.single.conversationId, favoritesConversationId);
+
+    final nonFavorite = await controller.searchMessages(
+      const MessageSearch(
+        text: 'beta',
+        conversationId: favoritesConversationId,
+      ),
+    );
+    expect(nonFavorite, isEmpty);
   });
 
   test('favorites are local snapshots sorted newest first and survive delete',

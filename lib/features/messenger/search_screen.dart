@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/i18n/app_prefs.dart';
 import '../../core/i18n/soty_l10n.dart';
 import '../../core/search/message_search.dart';
+import '../../models/conversation.dart' show favoritesConversationId;
 import '../../models/message_payload.dart' show MediaKind;
 import 'chat_screen.dart';
 import 'messenger_controller.dart';
@@ -208,7 +209,10 @@ class _SearchScreenState extends State<SearchScreen> {
                               return ListTile(
                                 leading: Icon(_iconFor(entry)),
                                 title: Text(
-                                  entry.conversationTitle,
+                                  entry.conversationId ==
+                                          favoritesConversationId
+                                      ? SotyL10n.tr(context, 'Favorites')
+                                      : entry.conversationTitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),

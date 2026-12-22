@@ -2278,9 +2278,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_peerTitle),
-        actions: _isFavorites
-            ? const <Widget>[]
-            : [
+        actions: [
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: SotyL10n.tr(context, 'Search'),
@@ -2297,54 +2295,56 @@ class _ChatScreenState extends State<ChatScreen> {
               );
             },
           ),
-          if (_isGroup)
+          if (!_isFavorites) ...[
+            if (_isGroup)
+              IconButton(
+                icon: const Icon(Icons.group_outlined),
+                tooltip: SotyL10n.tr(context, 'Group info'),
+                onPressed: _openGroupInfo,
+              ),
+            if (!_isGroup)
+              IconButton(
+                icon: const Icon(Icons.shield_outlined),
+                tooltip: SotyL10n.tr(context, 'Safety number'),
+                onPressed: _openSecurity,
+              ),
             IconButton(
-              icon: const Icon(Icons.group_outlined),
-              tooltip: SotyL10n.tr(context, 'Group info'),
-              onPressed: _openGroupInfo,
+              icon: const Icon(Icons.drive_file_rename_outline),
+              tooltip: SotyL10n.tr(context, 'Rename chat'),
+              onPressed: _rename,
             ),
-          if (!_isGroup)
-            IconButton(
-              icon: const Icon(Icons.shield_outlined),
-              tooltip: SotyL10n.tr(context, 'Safety number'),
-              onPressed: _openSecurity,
-            ),
-          IconButton(
-            icon: const Icon(Icons.drive_file_rename_outline),
-            tooltip: SotyL10n.tr(context, 'Rename chat'),
-            onPressed: _rename,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!_isGroup)
-                  Icon(
-                    _presence == PeerPresence.online
-                        ? Icons.wifi
-                        : Icons.wifi_off,
-                    size: 18,
-                    color: switch (_presence) {
-                      PeerPresence.online => Colors.green,
-                      PeerPresence.recent => Colors.orange,
-                      PeerPresence.offline => Colors.grey,
-                    },
-                  ),
-                if (!_isGroup && showPresenceLabel) ...[
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      presenceLabel(context, _peer),
-                      style: _statusStyle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!_isGroup)
+                    Icon(
+                      _presence == PeerPresence.online
+                          ? Icons.wifi
+                          : Icons.wifi_off,
+                      size: 18,
+                      color: switch (_presence) {
+                        PeerPresence.online => Colors.green,
+                        PeerPresence.recent => Colors.orange,
+                        PeerPresence.offline => Colors.grey,
+                      },
                     ),
-                  ),
+                  if (!_isGroup && showPresenceLabel) ...[
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        presenceLabel(context, _peer),
+                        style: _statusStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
       body: Column(

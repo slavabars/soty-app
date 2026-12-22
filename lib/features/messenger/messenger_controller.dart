@@ -1755,15 +1755,19 @@ class MessengerController {
     _conversations
       ..clear()
       ..addEntries([for (final c in conversations) MapEntry(c.id, c)]);
-    _conversations[favoritesConversationId] = ConversationView(
-      id: favoritesConversationId,
-      kind: ConversationKind.favorites,
-      title: '',
-      createdTs: 0,
-      lastTs: favoriteEntries.isEmpty ? 0 : favoriteEntries.first.addedAt,
-      memberKeys: const [],
-      unreadCount: 0,
-    );
+    if (favoriteEntries.isEmpty) {
+      _conversations.remove(favoritesConversationId);
+    } else {
+      _conversations[favoritesConversationId] = ConversationView(
+        id: favoritesConversationId,
+        kind: ConversationKind.favorites,
+        title: '',
+        createdTs: 0,
+        lastTs: favoriteEntries.first.addedAt,
+        memberKeys: const [],
+        unreadCount: 0,
+      );
+    }
     for (final c in conversations) {
       if (c.isGroup) continue;
       final peer = _peers[c.id];
@@ -1788,8 +1792,31 @@ class MessengerController {
   /// Searches decrypted message text. The index is built lazily from the local
   /// history and never persisted, so pruned rows disappear on the next build.
   Future<List<SearchEntry>> searchMessages(MessageSearch query) async {
+    if (query.conversationId == favoritesConversationId) {
+      final entries = await _favoriteSearchEntries();
+      return runSearch(entries, query);
+    }
     final index = await _ensureSearchIndex();
     return runSearch(index, query);
+  }
+
+  /// Favorites are local snapshots, so searching them must not depend on the
+  /// source envelopes still existing in the history index.
+  Future<List<SearchEntry>> _favoriteSearchEntries() async {
+    final favorites = await favoritesDao.all();
+    return [
+      for (final entry in favorites)
+        SearchEntry(
+          id: entry.sourceMessageId,
+          conversationId: favoritesConversationId,
+          conversationTitle: '',
+          body: entry.body,
+          timestamp: entry.messageTimestamp,
+          outgoing: entry.authorPubKey == myXPubKey,
+          unread: false,
+          media: entry.mediaKind,
+        ),
+    ];
   }
 
   /// Forces the next query to rebuild the index (tests, bulk edits).
